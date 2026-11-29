@@ -6,7 +6,7 @@
 const TELEGRAM_POST_RE =
   /^https?:\/\/(?:t\.me|telegram\.me)\/(?:(?:s\/)?[a-zA-Z][a-zA-Z0-9_]{2,31}|c\/\d{5,})(?:\/\d+){1,2}(?:\?[^\s#]*)?$/i;
 
-const ALLOWED_ISSUE_TYPES = new Set(["translation", "explanation", "answer", "image", "other"]);
+const ALLOWED_ISSUE_TYPES = new Set(["translation", "explanation", "answer", "image", "suggestion", "other"]);
 const ALLOWED_REQUEST_KINDS = new Set(["new_subject", "add_to_subject"]);
 const ALLOWED_CONTENT_TYPES = new Set(["full_course", "slides", "summary", "questions", "lab", "other"]);
 
@@ -15,6 +15,7 @@ const ISSUE_LABELS = {
   explanation: "خطأ في الشرح",
   answer: "خطأ في السؤال / الإجابة",
   image: "صورة مقطوعة أو غير واضحة",
+  suggestion: "اقتراح / توصية تحسين",
   other: "مشكلة تقنية / أخرى"
 };
 
@@ -153,8 +154,11 @@ export default async function handler(req, res) {
     if (!subjectCode || !ALLOWED_ISSUE_TYPES.has(issueType)) {
       return res.status(400).json({ ok: false, error: "بيانات البلاغ غير مكتملة." });
     }
-    if (issueType === "other" && description.length < 4) {
-      return res.status(400).json({ ok: false, error: "يرجى كتابة وصف مختصر للمشكلة." });
+    if ((issueType === "other" || issueType === "suggestion") && description.length < 4) {
+      return res.status(400).json({
+        ok: false,
+        error: issueType === "suggestion" ? "يرجى كتابة اقتراحك أو التوصية باختصار." : "يرجى كتابة وصف مختصر للمشكلة."
+      });
     }
 
     const row = {
@@ -170,9 +174,16 @@ export default async function handler(req, res) {
       status: "pending"
     };
 
+    const alertHeading =
+      issueType === "suggestion"
+        ? "[اقتراح / توصية تحسين للمنصة]"
+        : viewType === "general"
+          ? "[بلاغ عام عن الموقع]"
+          : "[بلاغ خطأ في المنصة]";
+
     const lines = [
-      `<b>[بلاغ خطأ في المنصة]</b>`,
-      `<b>المادة:</b> ${escapeHtml(row.subject_name)} (${escapeHtml(row.subject_code.toUpperCase())})`,
+      `<b>${alertHeading}</b>`,
+      `<b>المادة / السياق:</b> ${escapeHtml(row.subject_name)} (${escapeHtml(row.subject_code.toUpperCase())})`,
       `<b>النوع:</b> ${escapeHtml(ISSUE_LABELS[issueType] || issueType)}`
     ];
     if (itemRef || itemLabel) {

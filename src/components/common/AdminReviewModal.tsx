@@ -47,6 +47,7 @@ const ISSUE_TYPE_LABELS: Record<string, string> = {
   explanation: "خطأ شرح",
   answer: "سؤال / إجابة",
   image: "صورة غير واضحة",
+  suggestion: "اقتراح تحسين",
   other: "مشكلة أخرى"
 };
 

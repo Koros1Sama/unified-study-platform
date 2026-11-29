@@ -3,7 +3,7 @@
 // Telegram Post Validation · Vercel API First · Lazy Supabase Fallback
 // ==============================================================================
 
-export type ReportIssueType = "translation" | "explanation" | "answer" | "image" | "other";
+export type ReportIssueType = "translation" | "explanation" | "answer" | "image" | "suggestion" | "other";
 export type SubjectRequestKind = "new_subject" | "add_to_subject";
 export type SubjectContentType = "full_course" | "slides" | "summary" | "questions" | "lab" | "other";
 
@@ -324,7 +324,8 @@ const REPORT_ISSUE_AR: Record<string, string> = {
   explanation: "خطأ في الشرح",
   answer: "خطأ في السؤال / الإجابة",
   image: "صورة غير واضحة أو مقطوعة",
-  other: "مشكلة أخرى"
+  suggestion: "اقتراح / توصية تحسين",
+  other: "مشكلة تقنية / أخرى"
 };
 
 const REQUEST_CONTENT_AR: Record<string, string> = {

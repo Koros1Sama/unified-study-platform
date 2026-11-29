@@ -1615,15 +1615,15 @@ export const App: React.FC = () => {
                   setReportContext({
                     subjectCode: currentSubjectMeta.code,
                     subjectName: currentSubjectMeta.name_ar,
-                    viewType: activeView,
-                    itemRef: activeLectureId !== "all" ? activeLectureId : "",
+                    viewType: "general",
+                    itemRef: "",
                     itemLabel: "",
-                    defaultIssueType: activeView === "questions" ? "answer" : "explanation"
+                    defaultIssueType: "suggestion"
                   })
                 }
               >
                 <Icons.Flag size={13} />
-                <span>الإبلاغ عن خطأ في الصفحة</span>
+                <span>إبلاغ عام أو اقتراح تحسين</span>
               </button>
               <button
                 type="button"

@@ -23,10 +23,12 @@ const ISSUE_OPTIONS: Array<{ id: ReportIssueType; label: string; hint: string }>
   { id: "explanation", label: "خطأ في الشرح", hint: "شرح ناقص أو معلومة بحاجة لتعديل" },
   { id: "answer", label: "خطأ في سؤال / إجابة", hint: "إجابة نموذجية خاطئة أو خيار مكرر" },
   { id: "image", label: "صورة غير واضحة", hint: "صفحة مقطوعة أو غير محمّلة" },
-  { id: "other", label: "مشكلة أخرى", hint: "خلل تقني أو اقتراح تحسين" }
+  { id: "suggestion", label: "اقتراح / توصية تحسين", hint: "ميزة جديدة أو فكرة لتطوير الموقع" },
+  { id: "other", label: "مشكلة تقنية / أخرى", hint: "خلل في العرض أو الأداء أو التصفح" }
 ];
 
 const VIEW_LABELS: Record<string, string> = {
+  general: "عام عن الموقع",
   slides: "الشرائح / الكتاب",
   summary: "الملخص النظري",
   emergency: "ملخص الملخص",
@@ -71,8 +73,12 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
     e.preventDefault();
     if (submitting) return;
 
-    if (issueType === "other" && description.trim().length < 4) {
-      setErrorMsg("يرجى كتابة وصف مختصر للمشكلة حتى نتمكن من إصلاحها.");
+    if ((issueType === "other" || issueType === "suggestion") && description.trim().length < 4) {
+      setErrorMsg(
+        issueType === "suggestion"
+          ? "يرجى كتابة اقتراحك أو التوصية التي تود إضافتها للمنصة."
+          : "يرجى كتابة وصف مختصر للمشكلة حتى نتمكن من إصلاحها."
+      );
       return;
     }
 
@@ -100,8 +106,15 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
     }
 
     setSubmitted(true);
-    onSuccessToast?.("شكراً لك! تم استلام بلاغك وسيتم مراجعته وإصلاحه.");
+    onSuccessToast?.(
+      issueType === "suggestion"
+        ? "شكراً لك! تم استلام اقتراحك وسيتم دراسته في التحديثات القادمة."
+        : "شكراً لك! تم استلام بلاغك وسيتم مراجعته وإصلاحه."
+    );
   };
+
+  const isGeneralMode = context.viewType === "general";
+  const isSuggestion = issueType === "suggestion";
 
   return (
     <div
@@ -109,18 +122,22 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
       className="usp-modal-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="الإبلاغ عن خطأ في المحتوى"
+      aria-label="الإبلاغ عن خطأ أو اقتراح تحسين"
       onClick={onClose}
     >
       <div className="card usp-modal-card usp-submission-modal" onClick={(e) => e.stopPropagation()}>
         <div className="usp-sub-head">
           <div className="usp-sub-title-wrap">
-            <span className="usp-sub-icon is-warn">
-              <Icons.Flag size={18} />
+            <span className={`usp-sub-icon ${isSuggestion ? "is-acc" : "is-warn"}`}>
+              {isSuggestion ? <Icons.Tip size={18} /> : <Icons.Flag size={18} />}
             </span>
             <div>
-              <h2>الإبلاغ عن خطأ أو ملاحظة</h2>
-              <p>ساعدنا في رفع دقة الترجمة والشرح — يُرسل البلاغ مباشرة للمشرف.</p>
+              <h2>{isGeneralMode ? "إبلاغ عام عن الموقع أو اقتراح تحسين" : "الإبلاغ عن خطأ أو ملاحظة"}</h2>
+              <p>
+                {isGeneralMode
+                  ? "شاركنا أي مشكلة تقنية عامة أو توصية وميزة تتمنى إضافتها في المنصة."
+                  : "ساعدنا في رفع دقة الترجمة والشرح — يُرسل البلاغ مباشرة للمشرف."}
+              </p>
             </div>
           </div>
           <button type="button" className="btn btn-icon btn-sm" onClick={onClose} aria-label="إغلاق">
@@ -130,8 +147,11 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
 
         {/* شريط السياق الملتقط تلقائياً */}
         <div className="usp-sub-context">
-          <span className="usp-ctx-chip">{context.subjectName}</span>
+          <span className="usp-ctx-chip">{isGeneralMode ? "المنصة بالكامل" : context.subjectName}</span>
           <span className="usp-ctx-chip is-muted">{VIEW_LABELS[context.viewType] || context.viewType}</span>
+          {isGeneralMode && context.subjectName && (
+            <span className="usp-ctx-chip is-muted">الصفحة الحالية: {context.subjectName}</span>
+          )}
           {context.itemRef && <span className="usp-ctx-chip is-ref">{context.itemRef}</span>}
           {context.itemLabel && (
             <span className="usp-ctx-label" title={context.itemLabel}>
@@ -145,8 +165,12 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
             <div className="usp-sub-success-ic">
               <Icons.Check size={24} />
             </div>
-            <h3>تم استلام بلاغك بنجاح</h3>
-            <p>شكراً لمساهمتك في تحسين المنصة. تم تسجيل الموضع تلقائياً وسيتم فحصه وتصحيحه في أقرب وقت.</p>
+            <h3>{isSuggestion ? "تم استلام اقتراحك بنجاح" : "تم استلام بلاغك بنجاح"}</h3>
+            <p>
+              {isSuggestion
+                ? "شكراً لمشاركتك! وصلت توصيتك للمشرف وسيتم أخذها بعين الاعتبار في التحديثات القادمة."
+                : "شكراً لمساهمتك في تحسين المنصة. تم تسجيل الموضع تلقائياً وسيتم فحصه وتصحيحه في أقرب وقت."}
+            </p>
             <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
               إغلاق والعودة للمذاكرة
             </button>
@@ -166,7 +190,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
             />
 
             <div className="usp-field">
-              <label>نوع الخطأ أو الملاحظة</label>
+              <label>نوع البلاغ أو التوصية</label>
               <div className="usp-issue-grid">
                 {ISSUE_OPTIONS.map((opt) => (
                   <button
@@ -184,7 +208,9 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
 
             <div className="usp-field">
               <label htmlFor="reportDescInput">
-                تفاصيل الخطأ {issueType === "other" ? "(مطلوب)" : "(اختياري — لكن يساعدنا كثيراً)"}
+                {isSuggestion
+                  ? "اكتب اقتراحك أو التوصية (مطلوب)"
+                  : `تفاصيل الخطأ ${issueType === "other" ? "(مطلوب)" : "(اختياري — لكن يساعدنا كثيراً)"}`}
               </label>
               <textarea
                 id="reportDescInput"
@@ -192,7 +218,11 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
                 maxLength={1500}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="مثال: الجملة الثانية في الشريحة مترجمة بشكل خاطئ، أو الإجابة الصحيحة هي B بدلاً من C..."
+                placeholder={
+                  isSuggestion
+                    ? "مثال: أتمنى إضافة ميزة كذا أو تحسين ترتيب كذا في الجوال..."
+                    : "مثال: الجملة الثانية في الشريحة مترجمة بشكل خاطئ، أو الإجابة الصحيحة هي B بدلاً من C..."
+                }
               />
             </div>
 
@@ -221,7 +251,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
               </button>
               <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
                 <Icons.Send size={14} />
-                <span>{submitting ? "جارٍ الإرسال..." : "إرسال البلاغ"}</span>
+                <span>{submitting ? "جارٍ الإرسال..." : isSuggestion ? "إرسال الاقتراح" : "إرسال البلاغ"}</span>
               </button>
             </div>
           </form>

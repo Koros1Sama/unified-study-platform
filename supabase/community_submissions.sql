@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.content_reports (
   view_type TEXT NOT NULL DEFAULT 'slides',
   item_ref TEXT NOT NULL DEFAULT '',
   item_label TEXT NOT NULL DEFAULT '',
-  issue_type TEXT NOT NULL CHECK (issue_type IN ('translation', 'explanation', 'answer', 'image', 'other')),
+  issue_type TEXT NOT NULL CHECK (issue_type IN ('translation', 'explanation', 'answer', 'image', 'suggestion', 'other')),
   description TEXT NOT NULL DEFAULT '',
   page_url TEXT NOT NULL DEFAULT '',
   reporter_name TEXT NOT NULL DEFAULT '',
