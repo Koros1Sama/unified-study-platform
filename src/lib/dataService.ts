@@ -271,6 +271,7 @@ const BACKUP_PREF_KEYS = [
   "unified_bm_labels",
   "unified_exp_mode",
   "unified_slide_img_mode_v2",
+  "unified_smart_trigger",
   "unified_book_layout",
   "unified_book_paper"
 ] as const;

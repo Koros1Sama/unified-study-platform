@@ -21,6 +21,7 @@ import type {
   ExplanationMode,
   SlideImageMode,
   SlideItem,
+  SmartBandTrigger,
   UnifiedQuestion,
   UserStudyProgress
 } from "../../types";
@@ -116,6 +117,10 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     if (saved === "ar" || saved === "hover" || saved === "en") return saved;
     return "hover";
   });
+  const [smartTrigger, setSmartTrigger] = useState<SmartBandTrigger>(() => {
+    const saved = localStorage.getItem("unified_smart_trigger");
+    return saved === "tap" ? "tap" : "scroll";
+  });
   const [paperFilter, setPaperFilter] = useState<BookPaperFilter>(() => {
     const saved = localStorage.getItem("unified_book_paper");
     return saved === "warm" || saved === "night" ? saved : "original";
@@ -144,6 +149,13 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setFlippedSlides({});
     try {
       localStorage.setItem("unified_slide_img_mode_v2", nextMode);
+    } catch {}
+  }, []);
+
+  const handleChangeSmartTrigger = useCallback((nextTrigger: SmartBandTrigger) => {
+    setSmartTrigger(nextTrigger);
+    try {
+      localStorage.setItem("unified_smart_trigger", nextTrigger);
     } catch {}
   }, []);
 
@@ -802,6 +814,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         arabicOnly={arabicOnly}
         slideImageMode={arabicOnly ? "en" : slideImageMode}
         onChangeSlideImageMode={handleChangeSlideImageMode}
+        smartTrigger={smartTrigger}
+        onChangeSmartTrigger={handleChangeSmartTrigger}
         canTranslateSlide={canTranslateSlide}
         isSlideFlipped={isSlideFlipped}
         onToggleSlideFlip={handleToggleSlideFlip}

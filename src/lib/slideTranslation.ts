@@ -10,6 +10,7 @@ export interface SlideTranslationEntry {
   status: "translated" | "skipped_arabic" | "failed";
   ar_key?: string;
   lang?: string;
+  rv?: number;
 }
 
 export interface SlideTranslationManifest {
@@ -48,7 +49,9 @@ export function resolveTranslatedSlideUrl(imageUrl?: string, renderVersion?: num
     : base.lastIndexOf(".") > base.lastIndexOf("/")
       ? `${base.slice(0, base.lastIndexOf("."))}.ar.webp`
       : `${base}.ar.webp`;
-  const rv = renderVersion ?? cachedManifest?.render_version ?? 3;
+  const key = normalizeSlideKey(imageUrl);
+  const entryRv = cachedManifest?.slides?.[key]?.rv;
+  const rv = renderVersion ?? entryRv ?? cachedManifest?.render_version ?? 3;
   if (suffix) return `${arBase}${suffix}`;
   return `${arBase}?rv=${rv}`;
 }

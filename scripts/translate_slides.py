@@ -393,6 +393,74 @@ def apply_clean_renderer_patches():
         tr.composite(canvas, tile, px, py)
 
     orig_render_paragraph = tr._render_paragraph
+    orig_render_overlay = tr.render_translation_overlay
+    page_layout_ctx: Dict[str, Any] = {"col_bounds": None, "para_boxes": []}
+
+    def _compute_page_layout_context(text_obj, img_w: int, img_h: int) -> None:
+        page_layout_ctx["col_bounds"] = None
+        page_layout_ctx["para_boxes"] = []
+        if not text_obj or img_w <= 0 or img_h <= 0:
+            return
+        try:
+            paragraphs = []
+            if hasattr(text_obj, "paragraphs"):
+                paragraphs = list(text_obj.paragraphs)
+            elif hasattr(text_obj, "text_layout") and hasattr(text_obj.text_layout, "paragraphs"):
+                paragraphs = list(text_obj.text_layout.paragraphs)
+            elif hasattr(text_obj, "overlay_data") and hasattr(text_obj.overlay_data, "text_layout"):
+                paragraphs = list(text_obj.overlay_data.text_layout.paragraphs)
+
+            body_cols: List[Tuple[float, float]] = []
+            all_boxes: List[Tuple[float, float, float, float]] = []
+            for p in paragraphs:
+                line_boxes = []
+                for ln in getattr(p, "lines", []):
+                    if not ln.HasField("geometry"):
+                        continue
+                    b = ln.geometry.bounding_box
+                    bw_l, bh_l = b.width * img_w, b.height * img_h
+                    if bw_l < 1 or bh_l < 1:
+                        continue
+                    cx_l, cy_l = b.center_x * img_w, b.center_y * img_h
+                    line_boxes.append((cx_l - bw_l / 2.0, cy_l - bh_l / 2.0, cx_l + bw_l / 2.0, cy_l + bh_l / 2.0))
+                if not line_boxes:
+                    continue
+                px1 = min(b[0] for b in line_boxes)
+                py1 = min(b[1] for b in line_boxes)
+                px2 = max(b[2] for b in line_boxes)
+                py2 = max(b[3] for b in line_boxes)
+                all_boxes.append((px1, py1, px2, py2))
+                if len(line_boxes) >= 2 and (px2 - px1) >= img_w * 0.36:
+                    body_cols.append((px1, px2))
+
+            page_layout_ctx["para_boxes"] = all_boxes
+            if body_cols:
+                lefts = sorted(c[0] for c in body_cols)
+                rights = sorted(c[1] for c in body_cols)
+                col_l = lefts[len(lefts) // 2]
+                col_r = rights[len(rights) // 2]
+                if col_r - col_l >= img_w * 0.36:
+                    page_layout_ctx["col_bounds"] = (col_l, col_r)
+        except Exception:
+            page_layout_ctx["col_bounds"] = None
+            page_layout_ctx["para_boxes"] = []
+
+    def context_aware_render_overlay(*args, **kwargs):
+        try:
+            img_obj = args[0] if len(args) > 0 else kwargs.get("image")
+            w_img = getattr(img_obj, "width", 0)
+            h_img = getattr(img_obj, "height", 0)
+            if not w_img and isinstance(img_obj, (str, Path)) and os.path.exists(str(img_obj)):
+                with Image.open(str(img_obj)) as _im:
+                    w_img, h_img = _im.size
+            for candidate in list(args[1:]) + list(kwargs.values()):
+                if hasattr(candidate, "paragraphs") or hasattr(candidate, "text_layout") or hasattr(candidate, "overlay_data"):
+                    _compute_page_layout_context(candidate, w_img, h_img)
+                    break
+        except Exception:
+            page_layout_ctx["col_bounds"] = None
+            page_layout_ctx["para_boxes"] = []
+        return orig_render_overlay(*args, **kwargs)
 
     def _should_skip_source_paragraph(paragraph, data) -> bool:
         # 1. Skip Lens-detected mathematical formulas (word.type == FORMULA = 2)
@@ -455,7 +523,70 @@ def apply_clean_renderer_patches():
         if len(data.line) == len(paragraph.lines):
             vertical = data.writing_direction == tr._WRITING_DIRECTION_TOP_TO_BOTTOM
             use_hull = scene.draw_background and scene.erase_mode == "hull"
-            if vertical or use_hull or len(data.line) <= 1 or not scene.draw_background:
+            if vertical or use_hull or not scene.draw_background:
+                return orig_render_paragraph(scene, index, paragraph, data)
+
+            # Safe RTL alignment for left-aligned single-line English headings (e.g. "INFORMATION CONTENT IN A SIGNAL"):
+            # Only shifts to the page's dominant body right margin when aligned with col_left AND right band is empty.
+            if len(data.line) == 1:
+                is_rtl_s = (
+                    data.writing_direction == tr._WRITING_DIRECTION_RTL
+                    or data.target_language.split("-")[0].lower() in tr.RTL_LANGUAGES
+                )
+                align_s = tr._paragraph_alignment(scene, data, is_rtl_s)
+                col_bounds = page_layout_ctx.get("col_bounds")
+                sline0 = paragraph.lines[0]
+                tline0 = data.line[0]
+                if is_rtl_s and align_s == "right" and col_bounds and sline0.HasField("geometry"):
+                    b0 = sline0.geometry.bounding_box
+                    bw0, bh0 = b0.width * scene.width, b0.height * scene.height
+                    deg0 = -math.degrees(b0.rotation_z)
+                    cx0, cy0 = b0.center_x * scene.width, b0.center_y * scene.height
+                    x1_0, y1_0 = cx0 - bw0 / 2.0, cy0 - bh0 / 2.0
+                    x2_0, y2_0 = cx0 + bw0 / 2.0, cy0 + bh0 / 2.0
+                    col_l, col_r = col_bounds
+                    col_w = col_r - col_l
+                    dst_single = tr.build_line_text(data.translation, tline0, None).strip()
+                    has_right_neighbor = any(
+                        not (oy2 < y1_0 - bh0 * 0.35 or oy1 > y2_0 + bh0 * 0.35)
+                        and ox1 >= x1_0 + bw0 * 0.45
+                        and ox2 > x2_0 + bw0 * 0.08
+                        for (ox1, oy1, ox2, oy2) in page_layout_ctx.get("para_boxes", [])
+                    )
+                    if (
+                        dst_single
+                        and abs(deg0) < 1.5
+                        and col_w >= scene.width * 0.36
+                        and abs(x1_0 - col_l) <= scene.width * 0.035
+                        and bw0 < col_w * 0.85
+                        and not has_right_neighbor
+                    ):
+                        inpainted0 = tr._draw_background(
+                            scene.canvas, tline0, bw0, bh0, cx0, cy0, deg0, scene.aspect
+                        )
+                        text_color0 = tr._argb_to_rgba(tline0.style.text_color)
+                        outline_color0 = (
+                            tr._argb_to_rgba(tline0.style.background_primary_color) if inpainted0 else None
+                        )
+                        shaped0 = tr.shape_for_display(dst_single, True)
+                        plan0 = tr.FontPlan.resolve(shaped0, scene.font_path)
+                        sized0, fsz0 = tr.fit_font_size(shaped0, plan0, col_w, bh0)
+                        fsz0 = max(scene.floor, fsz0)
+                        sized0 = plan0.at(fsz0)
+                        outline_w0 = tr.outline_px(fsz0, scene.outline_scale) if outline_color0 else 0
+                        tile0 = tr._render_line_tile(
+                            shaped0,
+                            sized0,
+                            col_w,
+                            max(bh0, fsz0 * 1.32),
+                            text_color0,
+                            outline_w0,
+                            outline_color0,
+                            "right",
+                            grow=(sized0.getlength(shaped0) > col_w),
+                        )
+                        tr._paste_rotated(scene.canvas, tile0, (col_l + col_r) / 2.0, cy0, deg0)
+                        return 1
                 return orig_render_paragraph(scene, index, paragraph, data)
 
             is_rtl = (
@@ -688,7 +819,8 @@ def apply_clean_renderer_patches():
     tr._render_text_block = safe_render_text_block
     tr._paste_rotated = safe_paste_rotated
     tr._render_paragraph = resilient_render_paragraph
-    lens_api.render_translation_overlay = tr.render_translation_overlay
+    tr.render_translation_overlay = context_aware_render_overlay
+    lens_api.render_translation_overlay = context_aware_render_overlay
 
 
 # ------------------------------------------------------------------------------
@@ -1004,8 +1136,15 @@ async def translate_all_slides(
                         ContentType="image/webp",
                         CacheControl="public, max-age=31536000, immutable",
                     )
+                    prev_rv = int(slides_map.get(key, {}).get("rv") or manifest.get("render_version") or RENDER_VERSION)
+                    next_rv = prev_rv + 1 if force else max(RENDER_VERSION, prev_rv)
                     stats["translated"] += 1
-                    slides_map[key] = {"sha256": sha_hex, "status": "translated", "ar_key": ar_key}
+                    slides_map[key] = {
+                        "sha256": sha_hex,
+                        "status": "translated",
+                        "ar_key": ar_key,
+                        "rv": next_rv,
+                    }
 
                 dirty_since_save += 1
                 if dirty_since_save >= 25 or stats["done"] == len(todo):
@@ -1034,6 +1173,7 @@ def main() -> int:
     parser.add_argument("--translate", action="store_true", help="Translate foreign-language slides via Google Lens")
     parser.add_argument("--force", action="store_true", help="Force re-translation even if SHA-256 cached")
     parser.add_argument("--max-slides", type=int, default=0, help="Optional cap on slides translated per run (0=all)")
+    parser.add_argument("--path-filter", default="", help="Optional substring filter on slide relative path (e.g. phy/L1/slide_2.webp)")
     parser.add_argument("--concurrency", type=int, default=2, help="Parallel Google Lens requests (default=2)")
     args = parser.parse_args()
 
@@ -1042,8 +1182,11 @@ def main() -> int:
         args.translate = True
 
     subject_filter = args.subject.strip() or None
+    path_filter = args.path_filter.strip().replace("\\", "/")
     files = discover_slides(subject_filter)
-    print(f"[Pipeline] Found {len(files)} slide images (subject={subject_filter or 'ALL'})")
+    if path_filter:
+        files = [p for p in files if path_filter.lower() in p.relative_to(SLIDES_DIR).as_posix().lower()]
+    print(f"[Pipeline] Found {len(files)} slide images (subject={subject_filter or 'ALL'}, path_filter={path_filter or 'NONE'})")
     if not files:
         return 0
 

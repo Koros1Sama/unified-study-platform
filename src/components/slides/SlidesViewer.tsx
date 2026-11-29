@@ -16,7 +16,14 @@ import {
   type SlideTranslationManifest
 } from "../../lib/slideTranslation";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
-import type { BookLayoutMode, BookPaperFilter, Lecture, SlideImageMode, SlideItem } from "../../types";
+import type {
+  BookLayoutMode,
+  BookPaperFilter,
+  Lecture,
+  SlideImageMode,
+  SlideItem,
+  SmartBandTrigger
+} from "../../types";
 
 interface SlidesViewerProps {
   subjectCode?: string;
@@ -98,6 +105,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     if (saved === "en" || saved === "ar" || saved === "hover") return saved;
     return "hover";
   });
+  const [smartTrigger, setSmartTrigger] = useState<SmartBandTrigger>(() => {
+    const saved = localStorage.getItem("unified_smart_trigger");
+    return saved === "tap" ? "tap" : "scroll";
+  });
   const [flippedSlides, setFlippedSlides] = useState<Record<string, boolean>>({});
   const [smartBandPaused, setSmartBandPaused] = useState(false);
   const [translationManifest, setTranslationManifest] = useState<SlideTranslationManifest | null>(null);
@@ -129,6 +140,16 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     setSmartBandPaused(false);
     try {
       localStorage.setItem("unified_slide_img_mode_v2", next);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
+  const handleSmartTriggerChange = useCallback((next: SmartBandTrigger) => {
+    setSmartTrigger(next);
+    setSmartBandPaused(false);
+    try {
+      localStorage.setItem("unified_smart_trigger", next);
     } catch {
       // ignore storage quota errors
     }
@@ -754,6 +775,21 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                   {opt.label}
                 </button>
               ))}
+              {slideImageMode === "hover" && (
+                <button
+                  type="button"
+                  className={`tsl-mode-btn ${smartTrigger === "tap" ? "active" : ""}`}
+                  style={{ borderInlineStart: "1px solid var(--ln)", marginInlineStart: 2, paddingInlineStart: 9 }}
+                  title={
+                    smartTrigger === "tap"
+                      ? "تفعيل الشريط الذكي: بالضغط على السطر — انقر للتبديل إلى التمرير التلقائي"
+                      : "تفعيل الشريط الذكي: تلقائي بالتمرير — انقر للتبديل إلى التفعيل بالضغط"
+                  }
+                  onClick={() => handleSmartTriggerChange(smartTrigger === "scroll" ? "tap" : "scroll")}
+                >
+                  {smartTrigger === "tap" ? "بالضغط" : "بالتمرير"}
+                </button>
+              )}
             </div>
           ) : (
             !arabicOnly &&
@@ -992,6 +1028,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                             imageUrl={sl.image_url}
                             alt={sl.ref}
                             mode={slideImageMode}
+                            smartTrigger={smartTrigger}
                             isFlipped={Boolean(flippedSlides[sl.ref])}
                             canTranslate={canTranslateSlideItem(sl)}
                             smartPaused={smartBandPaused}
@@ -1094,6 +1131,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                         imageUrl={slide.image_url}
                         alt={slide.ref}
                         mode={slideImageMode}
+                        smartTrigger={smartTrigger}
                         isFlipped={Boolean(flippedSlides[slide.ref])}
                         canTranslate={canTranslateSlideItem(slide)}
                         smartPaused={smartBandPaused}
@@ -1207,6 +1245,8 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         arabicOnly={arabicOnly}
         slideImageMode={slideImageMode}
         onChangeSlideImageMode={handleSlideImageModeChange}
+        smartTrigger={smartTrigger}
+        onChangeSmartTrigger={handleSmartTriggerChange}
         canTranslateSlide={canTranslateSlideItem}
         isSlideFlipped={(ref) => Boolean(flippedSlides[ref])}
         onToggleSlideFlip={toggleSlideImageFlip}

@@ -7,7 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
-import type { BookPaperFilter, SlideImageMode, SlideItem } from "../../types";
+import type { BookPaperFilter, SlideImageMode, SlideItem, SmartBandTrigger } from "../../types";
 
 interface LightboxModalProps {
   isOpen: boolean;
@@ -21,6 +21,8 @@ interface LightboxModalProps {
   arabicOnly?: boolean;
   slideImageMode?: SlideImageMode;
   onChangeSlideImageMode?: (mode: SlideImageMode) => void;
+  smartTrigger?: SmartBandTrigger;
+  onChangeSmartTrigger?: (trigger: SmartBandTrigger) => void;
   canTranslateSlide?: (slide: SlideItem) => boolean;
   isSlideFlipped?: (ref: string) => boolean;
   onToggleSlideFlip?: (ref: string) => void;
@@ -38,6 +40,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   arabicOnly = false,
   slideImageMode = "en",
   onChangeSlideImageMode,
+  smartTrigger = "scroll",
+  onChangeSmartTrigger,
   canTranslateSlide,
   isSlideFlipped,
   onToggleSlideFlip
@@ -374,6 +378,20 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                   {opt.label}
                 </button>
               ))}
+              {slideImageMode === "hover" && onChangeSmartTrigger && (
+                <button
+                  type="button"
+                  className={`tsl-mode-btn ${smartTrigger === "tap" ? "active" : ""}`}
+                  onClick={() => onChangeSmartTrigger(smartTrigger === "scroll" ? "tap" : "scroll")}
+                  title={
+                    smartTrigger === "tap"
+                      ? "الوضع الحالي: بالضغط على السطر — انقر للتبديل إلى التمرير التلقائي"
+                      : "الوضع الحالي: تلقائي بالتمرير — انقر للتبديل إلى التفعيل بالضغط"
+                  }
+                >
+                  {smartTrigger === "tap" ? "بالضغط" : "تمرير"}
+                </button>
+              )}
               {slideImageMode !== "hover" && onToggleSlideFlip && (
                 <button
                   type="button"
@@ -495,6 +513,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               imageUrl={currentSlide.image_url}
               alt={currentSlide.title || currentSlide.ref}
               mode={slideImageMode}
+              smartTrigger={smartTrigger}
               isFlipped={Boolean(isSlideFlipped?.(currentSlide.ref))}
               canTranslate={Boolean(!arabicOnly && canTranslateSlide?.(currentSlide))}
               imgClassName={`lb-img ${paperFilterClass} ${fitMode === "width" ? "is-fit-width" : ""}`}
@@ -509,6 +528,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               draggable={false}
               loading="eager"
               isLightbox
+              lightboxViewportRef={stageRef}
+              syncKey={`${scale.toFixed(2)}:${Math.round(pan.x)}:${Math.round(pan.y)}:${fitMode}:${showDrawer ? 1 : 0}:${currentIndex}`}
               onErrorFallback={(e) => {
                 const target = e.currentTarget;
                 target.onerror = null;

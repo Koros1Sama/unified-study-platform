@@ -28,6 +28,10 @@ on:
         description: "Optional max slides to translate in this run (0 = all)"
         required: false
         default: "0"
+      path_filter:
+        description: "Optional substring path filter (e.g. phy/L1/slide_2.webp)"
+        required: false
+        default: ""
 
 concurrency:
   group: "r2-slides-pipeline"
@@ -84,6 +88,9 @@ jobs:
             fi
             if [ "${{ inputs.max_slides }}" != "0" ] && [ -n "${{ inputs.max_slides }}" ]; then
               ARGS+=(--max-slides "${{ inputs.max_slides }}")
+            fi
+            if [ -n "${{ inputs.path_filter }}" ]; then
+              ARGS+=(--path-filter "${{ inputs.path_filter }}")
             fi
           else
             ARGS+=(--sync-originals --translate)
