@@ -527,7 +527,7 @@ def apply_clean_renderer_patches():
                 return orig_render_paragraph(scene, index, paragraph, data)
 
             # Safe RTL alignment for left-aligned single-line English headings (e.g. "INFORMATION CONTENT IN A SIGNAL"):
-            # Only shifts to the page's dominant body right margin when aligned with col_left AND right band is empty.
+            # Uses body column bounds recorded directly on `scene` from preceding multi-line paragraphs (zero proto coupling).
             if len(data.line) == 1:
                 is_rtl_s = (
                     data.writing_direction == tr._WRITING_DIRECTION_RTL
@@ -535,6 +535,12 @@ def apply_clean_renderer_patches():
                 )
                 align_s = tr._paragraph_alignment(scene, data, is_rtl_s)
                 col_bounds = page_layout_ctx.get("col_bounds")
+                if not col_bounds:
+                    samples = getattr(scene, "_col_samples", None)
+                    if samples:
+                        lefts_s = sorted(c[0] for c in samples)
+                        rights_s = sorted(c[1] for c in samples)
+                        col_bounds = (lefts_s[len(lefts_s) // 2], rights_s[len(rights_s) // 2])
                 sline0 = paragraph.lines[0]
                 tline0 = data.line[0]
                 if is_rtl_s and align_s == "right" and col_bounds and sline0.HasField("geometry"):
@@ -547,19 +553,34 @@ def apply_clean_renderer_patches():
                     col_l, col_r = col_bounds
                     col_w = col_r - col_l
                     dst_single = tr.build_line_text(data.translation, tline0, None).strip()
+                    known_boxes = page_layout_ctx.get("para_boxes") or getattr(scene, "_seen_boxes", [])
                     has_right_neighbor = any(
                         not (oy2 < y1_0 - bh0 * 0.35 or oy1 > y2_0 + bh0 * 0.35)
                         and ox1 >= x1_0 + bw0 * 0.45
                         and ox2 > x2_0 + bw0 * 0.08
-                        for (ox1, oy1, ox2, oy2) in page_layout_ctx.get("para_boxes", [])
+                        for (ox1, oy1, ox2, oy2) in known_boxes
                     )
+                    # Also check the actual canvas pixels to the right of the heading are blank/uniform background!
+                    right_strip_clear = True
+                    try:
+                        rx1 = max(0, min(scene.width - 1, int(round(x2_0 + 8))))
+                        rx2 = max(rx1 + 1, min(scene.width, int(round(col_r))))
+                        ry1 = max(0, min(scene.height - 1, int(round(y1_0))))
+                        ry2 = max(ry1 + 1, min(scene.height, int(round(y2_0))))
+                        if rx2 - rx1 >= 12 and ry2 - ry1 >= 4:
+                            strip_stat = ImageStat.Stat(scene.canvas.crop((rx1, ry1, rx2, ry2)).convert("RGB"))
+                            if max(strip_stat.stddev) > 16.0:
+                                right_strip_clear = False
+                    except Exception:
+                        pass
                     if (
                         dst_single
                         and abs(deg0) < 1.5
                         and col_w >= scene.width * 0.36
-                        and abs(x1_0 - col_l) <= scene.width * 0.035
+                        and abs(x1_0 - col_l) <= scene.width * 0.045
                         and bw0 < col_w * 0.85
                         and not has_right_neighbor
+                        and right_strip_clear
                     ):
                         inpainted0 = tr._draw_background(
                             scene.canvas, tline0, bw0, bh0, cx0, cy0, deg0, scene.aspect
@@ -713,7 +734,16 @@ def apply_clean_renderer_patches():
 
             p_left_x = min(r["x1"] for r in prose_rows)
             p_right_x = max(r["x2"] for r in prose_rows)
+            p_top_y = min(r["y1"] for r in prose_rows)
+            p_bot_y = max(r["y2"] for r in prose_rows)
             para_w = max(12.0, p_right_x - p_left_x)
+            if not hasattr(scene, "_seen_boxes"):
+                scene._seen_boxes = []
+            scene._seen_boxes.append((p_left_x, p_top_y, p_right_x, p_bot_y))
+            if len(prose_rows) >= 2 and para_w >= scene.width * 0.36 and not has_multi_col:
+                if not hasattr(scene, "_col_samples"):
+                    scene._col_samples = []
+                scene._col_samples.append((p_left_x, p_right_x))
             uniform_sizes: Dict[int, Any] = {}
 
             if use_para_block_rtl:
