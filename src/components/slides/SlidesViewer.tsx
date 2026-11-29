@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { LightboxModal } from "./LightboxModal";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
+import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { Icons } from "../icons/SvgIcons";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
 import {
@@ -155,15 +156,34 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     }
   }, []);
 
-  // ضغطة خارج صورة السلايد (بدون احتساب التمرير) تلغي شريط الترجمة الذكي مؤقتاً حتى تعود للضغط على صورة
+  // ضغطة خارج صورة السلايد (بدون احتساب التمرير أو التكبير بإصبعين) تلغي شريط الترجمة الذكي مؤقتاً
   useEffect(() => {
     if (slideImageMode !== "hover" || smartBandPaused) return;
     let downPos: { x: number; y: number } | null = null;
+    const activePointers = new Set<number>();
+    let hadMultiTouch = false;
 
     const onDown = (e: PointerEvent) => {
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        hadMultiTouch = true;
+        downPos = null;
+        return;
+      }
       downPos = { x: e.clientX, y: e.clientY };
     };
+    const onCancel = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      downPos = null;
+      if (activePointers.size === 0) hadMultiTouch = false;
+    };
     const onUp = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (hadMultiTouch) {
+        downPos = null;
+        if (activePointers.size === 0) hadMultiTouch = false;
+        return;
+      }
       if (!downPos) return;
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
       downPos = null;
@@ -179,9 +199,11 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
 
     document.addEventListener("pointerdown", onDown, { passive: true });
     document.addEventListener("pointerup", onUp, { passive: true });
+    document.addEventListener("pointercancel", onCancel, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onCancel);
     };
   }, [slideImageMode, smartBandPaused]);
 
@@ -753,44 +775,13 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         {/* المجموعة 2: الترجمة + الشرح + فلتر راحة العين (لكل السلايدات العرضية والطولية) + تخطيط الحاسوب */}
         <div className="slides-bar-group">
           {!arabicOnly && hasAnyTranslatedSlide ? (
-            <div className="tsl-mode-bar" role="group" aria-label="وضع ترجمة السلايدات">
-              <span className="tsl-mode-label">
-                <Icons.Translate size={12} />
-              </span>
-              {(
-                [
-                  { id: "hover", label: "ذكي", title: "شريط ترجمة أفقي موازٍ للتمرير أو المؤشر (الافتراضي)" },
-                  { id: "ar", label: "عربي", title: "عرض جميع السلايدات مترجمة للعربية مع زر عكس فردي للإنجليزية" },
-                  { id: "en", label: "إنجليزي", title: "عرض جميع السلايدات بالإنجليزية مع زر ترجمة فردي للعربية" }
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`tsl-mode-btn ${slideImageMode === opt.id ? "active" : ""}`}
-                  aria-pressed={slideImageMode === opt.id}
-                  title={opt.title}
-                  onClick={() => handleSlideImageModeChange(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-              {slideImageMode === "hover" && (
-                <button
-                  type="button"
-                  className={`tsl-mode-btn ${smartTrigger === "tap" ? "active" : ""}`}
-                  style={{ borderInlineStart: "1px solid var(--ln)", marginInlineStart: 2, paddingInlineStart: 9 }}
-                  title={
-                    smartTrigger === "tap"
-                      ? "تفعيل الشريط الذكي: بالضغط على السطر — انقر للتبديل إلى التمرير التلقائي"
-                      : "تفعيل الشريط الذكي: تلقائي بالتمرير — انقر للتبديل إلى التفعيل بالضغط"
-                  }
-                  onClick={() => handleSmartTriggerChange(smartTrigger === "scroll" ? "tap" : "scroll")}
-                >
-                  {smartTrigger === "tap" ? "بالضغط" : "بالتمرير"}
-                </button>
-              )}
-            </div>
+            <SlideTranslationModeBar
+              variant="toolbar"
+              mode={slideImageMode}
+              onChangeMode={handleSlideImageModeChange}
+              smartTrigger={smartTrigger}
+              onChangeSmartTrigger={handleSmartTriggerChange}
+            />
           ) : (
             !arabicOnly &&
             onToggleAutoTranslate && (

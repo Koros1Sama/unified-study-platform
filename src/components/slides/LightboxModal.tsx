@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
+import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import type { BookPaperFilter, SlideImageMode, SlideItem, SmartBandTrigger } from "../../types";
 
 interface LightboxModalProps {
@@ -49,6 +50,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [isPinching, setIsPinching] = useState(false);
   const [fitMode, setFitMode] = useState<"page" | "width">("page");
   const [showDrawer, setShowDrawer] = useState(true);
 
@@ -274,6 +276,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       swipeCurrentRef.current = null;
       setFitMode("page");
       setIsDragging(false);
+      setIsPinching(true);
     }
   };
 
@@ -311,12 +314,14 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         }
       }
       setIsDragging(false);
+      setIsPinching(false);
       pinchStartDist.current = 0;
       wasPinchingRef.current = false;
       swipeStartRef.current = null;
       swipeCurrentRef.current = null;
     } else if (e.touches.length === 1) {
       setIsDragging(false);
+      setIsPinching(false);
       pinchStartDist.current = 0;
       swipeStartRef.current = null;
       swipeCurrentRef.current = null;
@@ -360,49 +365,15 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         {/* أزرار التحكم بالزوم والورق وملاءمة العرض ولغة الصورة */}
         <div className="lb-top-controls">
           {!arabicOnly && canTranslateSlide?.(currentSlide) && onChangeSlideImageMode && (
-            <div className="tsl-mode-bar is-lb" role="group" aria-label="وضع ترجمة الصورة">
-              {(
-                [
-                  { id: "hover", label: "ذكي" },
-                  { id: "ar", label: "عربي" },
-                  { id: "en", label: "EN" }
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`tsl-mode-btn ${slideImageMode === opt.id ? "active" : ""}`}
-                  aria-pressed={slideImageMode === opt.id}
-                  onClick={() => onChangeSlideImageMode(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-              {slideImageMode === "hover" && onChangeSmartTrigger && (
-                <button
-                  type="button"
-                  className={`tsl-mode-btn ${smartTrigger === "tap" ? "active" : ""}`}
-                  onClick={() => onChangeSmartTrigger(smartTrigger === "scroll" ? "tap" : "scroll")}
-                  title={
-                    smartTrigger === "tap"
-                      ? "الوضع الحالي: بالضغط على السطر — انقر للتبديل إلى التمرير التلقائي"
-                      : "الوضع الحالي: تلقائي بالتمرير — انقر للتبديل إلى التفعيل بالضغط"
-                  }
-                >
-                  {smartTrigger === "tap" ? "بالضغط" : "تمرير"}
-                </button>
-              )}
-              {slideImageMode !== "hover" && onToggleSlideFlip && (
-                <button
-                  type="button"
-                  className={`tsl-mode-btn ${isSlideFlipped?.(currentSlide.ref) ? "active" : ""}`}
-                  onClick={() => onToggleSlideFlip(currentSlide.ref)}
-                  title="عكس لغة هذه الشريحة فقط"
-                >
-                  <Icons.Translate size={12} />
-                </button>
-              )}
-            </div>
+            <SlideTranslationModeBar
+              variant="lightbox"
+              mode={slideImageMode}
+              onChangeMode={onChangeSlideImageMode}
+              smartTrigger={smartTrigger}
+              onChangeSmartTrigger={onChangeSmartTrigger}
+              isFlipped={Boolean(isSlideFlipped?.(currentSlide.ref))}
+              onToggleFlip={onToggleSlideFlip ? () => onToggleSlideFlip(currentSlide.ref) : undefined}
+            />
           )}
 
           {isBookMode && (
@@ -522,7 +493,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                   ? { width: "min(920px, 100%)", margin: "0 auto" }
                   : {
                       transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
-                      transition: isDragging ? "none" : "transform 0.15s ease-out"
+                      transition: isDragging || isPinching ? "none" : "transform 0.15s ease-out"
                     }
               }
               draggable={false}

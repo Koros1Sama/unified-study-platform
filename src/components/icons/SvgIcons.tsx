@@ -529,5 +529,18 @@ export const Icons = {
       <line x1="12" y1="8" x2="12" y2="12" />
       <line x1="12" y1="16" x2="12.01" y2="16" />
     </SvgIcon>
+  ),
+  ScrollVertical: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M12 3v18" />
+      <polyline points="8 7 12 3 16 7" />
+      <polyline points="8 17 12 21 16 17" />
+    </SvgIcon>
+  ),
+  TapRipple: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="8" strokeDasharray="3 2.5" />
+    </SvgIcon>
   )
 };

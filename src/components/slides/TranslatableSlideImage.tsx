@@ -1,7 +1,7 @@
 // ==============================================================================
 // المنصة التعليمية الموحدة — عارض صورة السلايد بالترجمة الذكية (Smart / AR / EN)
-// Supports Scroll-Synced Band AND Tap-Anchored Band · Mobile Lightbox Zoom/Pan Safe
-// Pure GPU clip-path (%) · Tap-Outside Dismiss · Zero Clutter · Zero Emojis
+// Scroll-Synced & Tap-Anchored Band · Native Pinch-Zoom (visualViewport) Safe
+// Mobile Lightbox Scale/Pan/Transition Safe · Pure GPU clip-path (%) · Zero Emojis
 // ==============================================================================
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
@@ -74,6 +74,51 @@ function isCoarsePointerDevice(): boolean {
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
+/**
+ * يحسب المركز والارتفاع المرئيين الفعليين بإحداثيات الـ Layout Viewport
+ * (نفس نظام إحداثيات getBoundingClientRect و clientY)، حتى أثناء التكبير الأصلي بإصبعين (visualViewport)
+ * أو داخل عارض التكبير (Lightbox).
+ */
+function getVisibleViewportMetrics(stageEl?: HTMLDivElement | null) {
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
+  const vvScale = vv && vv.scale > 0 ? vv.scale : 1;
+  const vvTop = vv ? vv.offsetTop : 0;
+  const vvHeight =
+    vv && vv.height > 40 ? vv.height : typeof window !== "undefined" ? window.innerHeight || 720 : 720;
+  const vvWidth =
+    vv && vv.width > 40 ? vv.width : typeof window !== "undefined" ? window.innerWidth || 1280 : 1280;
+  const vvBottom = vvTop + vvHeight;
+
+  if (stageEl) {
+    const sr = stageEl.getBoundingClientRect();
+    if (sr.height > 60) {
+      const visTop = Math.max(sr.top, vvTop);
+      const visBottom = Math.min(sr.bottom, vvBottom);
+      if (visBottom - visTop > 40) {
+        return {
+          centerY: (visTop + visBottom) * 0.5,
+          visibleH: visBottom - visTop,
+          vvWidth,
+          vvScale
+        };
+      }
+      return {
+        centerY: sr.top + sr.height * 0.5,
+        visibleH: sr.height,
+        vvWidth,
+        vvScale
+      };
+    }
+  }
+
+  return {
+    centerY: vvTop + vvHeight * 0.5,
+    visibleH: vvHeight,
+    vvWidth,
+    vvScale
+  };
+}
+
 export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   imageUrl,
   alt,
@@ -98,10 +143,13 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const tapStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const activePointersRef = useRef<Set<number>>(new Set());
+  const hadMultiTouchRef = useRef(false);
+  const customTouchYRef = useRef<number | null>(null);
+
   const [arBroken, setArBroken] = useState(false);
   const [band, setBand] = useState<BandState>(INACTIVE_BAND);
-  const [customTouchY, setCustomTouchY] = useState<number | null>(null);
-  // في وضع «بالضغط» نثبّت الشريط بنسبة مئوية على السلايد نفسه حتى يبقى على نفس السطر أثناء التمرير أو الزوم
+  // في وضع «بالضغط» نثبّت الشريط بنسبة مئوية على السلايد نفسه حتى يبقى على نفس السطر أثناء التمرير أو التكبير
   const [pinnedRelPct, setPinnedRelPct] = useState<number | null>(null);
 
   useEffect(() => {
@@ -111,12 +159,12 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   useEffect(() => {
     setArBroken(false);
     setBand(INACTIVE_BAND);
-    setCustomTouchY(null);
+    customTouchYRef.current = null;
     setPinnedRelPct(null);
   }, [imageUrl]);
 
   useEffect(() => {
-    setCustomTouchY(null);
+    customTouchYRef.current = null;
     setPinnedRelPct(null);
     if (smartTrigger === "tap") {
       setBand(INACTIVE_BAND);
@@ -125,8 +173,8 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
   useEffect(() => {
     if (smartPaused) {
+      customTouchYRef.current = null;
       setPinnedRelPct(null);
-      setCustomTouchY(null);
       setBand(INACTIVE_BAND);
     }
   }, [smartPaused]);
@@ -143,23 +191,23 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
   const computeBandHeightPx = useCallback(
     (rectHeight: number) => {
-      const stageRect = isLightbox ? lightboxViewportRef?.current?.getBoundingClientRect() : null;
-      const viewportH =
-        stageRect && stageRect.height > 80
-          ? stageRect.height
-          : window.visualViewport?.height || window.innerHeight || 720;
-      const viewportW = window.visualViewport?.width || window.innerWidth || 1280;
-      const isCompactMobile = isCoarsePointerDevice() || viewportW <= 768;
+      const stageEl = isLightbox ? lightboxViewportRef?.current : null;
+      const { visibleH, vvWidth, vvScale } = getVisibleViewportMetrics(stageEl);
+      const isCompactMobile = isCoarsePointerDevice() || vvWidth * vvScale <= 768;
 
       if (isLightbox) {
-        return isCompactMobile
-          ? Math.max(64, Math.min(viewportH * 0.22, rectHeight * 0.34))
-          : Math.max(82, Math.min(viewportH * 0.22, rectHeight * 0.38));
+        const minPx = (isCompactMobile ? 56 : 78) / vvScale;
+        return Math.max(minPx, Math.min(visibleH * 0.22, rectHeight * 0.36));
       }
 
-      return isCompactMobile
-        ? Math.max(54, Math.min(rectHeight * 0.27, Math.min(112, viewportH * 0.14)))
-        : Math.max(76, Math.min(viewportH * 0.2, rectHeight * 0.38));
+      if (isCompactMobile) {
+        // الحفاظ على ارتفاع بصري متزن (~18-20% من الشاشة المرئية) حتى عند التكبير بالإصبعين 2x-4x
+        const minPx = 48 / vvScale;
+        const maxPx = 122 / vvScale;
+        return Math.max(minPx, Math.min(rectHeight * 0.28, Math.min(maxPx, visibleH * 0.2)));
+      }
+
+      return Math.max(76 / vvScale, Math.min(visibleH * 0.2, rectHeight * 0.38));
     },
     [isLightbox, lightboxViewportRef]
   );
@@ -179,7 +227,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       const topPct = Math.max(0, clampedCenter - halfPct);
       const botPctEdge = Math.min(100, clampedCenter + halfPct);
       const heightPct = Math.max(0, botPctEdge - topPct);
-      if (heightPct < 2) {
+      if (heightPct < 0.4) {
         setBand((prev) => (prev.active ? INACTIVE_BAND : prev));
         return;
       }
@@ -215,7 +263,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       const topPx = Math.max(0, Math.min(rect.height, relY - halfBand));
       const botEdge = Math.max(0, Math.min(rect.height, relY + halfBand));
       const heightPx = Math.max(0, botEdge - topPx);
-      if (heightPx < 6) {
+      if (heightPx < 4) {
         setBand((prev) => (prev.active ? INACTIVE_BAND : prev));
         return;
       }
@@ -228,21 +276,54 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     [computeBandHeightPx]
   );
 
-  // عند تغيير الزوم/السحب داخل اللايت بوكس في وضع «بالضغط»، نعيد احتساب ارتفاع الشريط بنفس الموضع المثبّت
+  // وضع «بالضغط»: إعادة احتساب ارتفاع الشريط المثبّت عند أي تكبير/تحجيم أو بعد انتهاء انتقال الزوم باللايت بوكس
   useEffect(() => {
     if (!isSmartMode || smartTrigger !== "tap") return;
     if (pinnedRelPct === null || smartPaused) {
       setBand((prev) => (prev.active ? INACTIVE_BAND : prev));
       return;
     }
-    computeBandAtRelPct(pinnedRelPct);
-  }, [isSmartMode, smartTrigger, pinnedRelPct, smartPaused, syncKey, computeBandAtRelPct]);
 
-  // مزامنة شريط القراءة في وضع «بالتمرير» (يعمل بسلاسة في الصفحة العادية وداخل اللايت بوكس مع الزوم والسحب)
+    let rafId = 0;
+    const syncPinned = () => {
+      rafId = 0;
+      computeBandAtRelPct(pinnedRelPct);
+    };
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncPinned);
+    };
+
+    syncPinned();
+    const postTransitionTimer = isLightbox ? window.setTimeout(syncPinned, 180) : 0;
+    const vv = window.visualViewport;
+    const el = wrapRef.current;
+
+    window.addEventListener("resize", schedule, { passive: true });
+    vv?.addEventListener("resize", schedule, { passive: true });
+    el?.addEventListener("transitionend", schedule, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (postTransitionTimer) window.clearTimeout(postTransitionTimer);
+      window.removeEventListener("resize", schedule);
+      vv?.removeEventListener("resize", schedule);
+      el?.removeEventListener("transitionend", schedule);
+    };
+  }, [isSmartMode, smartTrigger, pinnedRelPct, smartPaused, isLightbox, syncKey, computeBandAtRelPct]);
+
+  // وضع «بالتمرير»: مزامنة دقيقة مع تمرير الصفحة + التكبير الأصلي بإصبعين (visualViewport) + اللايت بوكس (scale/pan/transition)
+  const prevSyncKeyRef = useRef(syncKey);
   useEffect(() => {
     if (!isSmartMode || smartTrigger !== "scroll" || smartPaused) {
       if (smartTrigger === "scroll") setBand(INACTIVE_BAND);
       return;
+    }
+
+    if (prevSyncKeyRef.current !== syncKey) {
+      prevSyncKeyRef.current = syncKey;
+      if (isLightbox) {
+        customTouchYRef.current = null;
+      }
     }
 
     let rafId = 0;
@@ -252,15 +333,11 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       const el = wrapRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const stageRect = isLightbox ? lightboxViewportRef?.current?.getBoundingClientRect() : null;
-      const viewportH = window.visualViewport?.height || window.innerHeight || 720;
-      const centerY =
-        stageRect && stageRect.height > 80
-          ? stageRect.top + stageRect.height * 0.5
-          : viewportH * 0.5;
+      const stageEl = isLightbox ? lightboxViewportRef?.current : null;
+      const { centerY } = getVisibleViewportMetrics(stageEl);
 
       if (isCoarsePointerDevice()) {
-        const targetY = customTouchY !== null ? customTouchY : centerY;
+        const targetY = customTouchYRef.current !== null ? customTouchYRef.current : centerY;
         computeBandAtClientY(targetY);
       } else if (
         sharedPointer.insideViewport &&
@@ -275,49 +352,58 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       }
     };
 
-    const onScrollOrResize = () => {
-      if (isCoarsePointerDevice() && customTouchY !== null) {
-        setCustomTouchY(null);
+    const onViewportOrScroll = () => {
+      if (isCoarsePointerDevice() && customTouchYRef.current !== null) {
+        customTouchYRef.current = null;
       }
       if (!rafId) {
         rafId = window.requestAnimationFrame(syncBand);
       }
     };
 
-    // داخل اللايت بوكس: عند تغيير السحب/الزوم (syncKey) نعيد التمركز تلقائياً إن لمس المستخدم السحب
     const rafInit = window.requestAnimationFrame(syncBand);
+    // في اللايت بوكس عند التكبير بزر + أو النقر المزدوج يوجد انتقال CSS مدته 150ms، فنعيد المزامنة فور انتهائه
+    const postTransitionTimer = isLightbox ? window.setTimeout(syncBand, 180) : 0;
+
     const stageEl = isLightbox ? lightboxViewportRef?.current : null;
-    window.addEventListener("scroll", onScrollOrResize, { passive: true, capture: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
-    stageEl?.addEventListener("scroll", onScrollOrResize, { passive: true });
+    const el = wrapRef.current;
+    const vv = window.visualViewport;
+
+    window.addEventListener("scroll", onViewportOrScroll, { passive: true, capture: true });
+    window.addEventListener("resize", onViewportOrScroll, { passive: true });
+    vv?.addEventListener("scroll", onViewportOrScroll, { passive: true });
+    vv?.addEventListener("resize", onViewportOrScroll, { passive: true });
+    stageEl?.addEventListener("scroll", onViewportOrScroll, { passive: true });
+    el?.addEventListener("transitionend", onViewportOrScroll, { passive: true });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && el) {
+      ro = new ResizeObserver(onViewportOrScroll);
+      ro.observe(el);
+      if (stageEl) ro.observe(stageEl);
+    }
+
     return () => {
       window.cancelAnimationFrame(rafInit);
       if (rafId) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", onScrollOrResize, true);
-      window.removeEventListener("resize", onScrollOrResize);
-      stageEl?.removeEventListener("scroll", onScrollOrResize);
+      if (postTransitionTimer) window.clearTimeout(postTransitionTimer);
+      window.removeEventListener("scroll", onViewportOrScroll, true);
+      window.removeEventListener("resize", onViewportOrScroll);
+      vv?.removeEventListener("scroll", onViewportOrScroll);
+      vv?.removeEventListener("resize", onViewportOrScroll);
+      stageEl?.removeEventListener("scroll", onViewportOrScroll);
+      el?.removeEventListener("transitionend", onViewportOrScroll);
+      ro?.disconnect();
     };
   }, [
     isSmartMode,
     smartTrigger,
     smartPaused,
-    customTouchY,
     isLightbox,
     lightboxViewportRef,
     syncKey,
     computeBandAtClientY
   ]);
-
-  // إذا تغيّر syncKey (زوم أو سحب داخل اللايت بوكس) في وضع التمرير نُحرّر أي تثبيت لمس قديم ليواكب السحب فوراً
-  const prevSyncKeyRef = useRef(syncKey);
-  useEffect(() => {
-    if (prevSyncKeyRef.current !== syncKey) {
-      prevSyncKeyRef.current = syncKey;
-      if (isLightbox && smartTrigger === "scroll" && customTouchY !== null) {
-        setCustomTouchY(null);
-      }
-    }
-  }, [syncKey, isLightbox, smartTrigger, customTouchY]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isSmartMode || smartTrigger !== "scroll" || e.pointerType !== "mouse") return;
@@ -331,10 +417,34 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.add(e.pointerId);
+    if (activePointersRef.current.size > 1) {
+      // إيماءة تكبير بإصبعين: نلغي أي ضغطة معلّقة حتى لا يثبت الشريط على موضع أحد الإصبعين
+      hadMultiTouchRef.current = true;
+      tapStartRef.current = null;
+      return;
+    }
     tapStartRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
   };
 
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    tapStartRef.current = null;
+    if (activePointersRef.current.size === 0) {
+      hadMultiTouchRef.current = false;
+    }
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (hadMultiTouchRef.current) {
+      tapStartRef.current = null;
+      if (activePointersRef.current.size === 0) {
+        hadMultiTouchRef.current = false;
+      }
+      return;
+    }
+
     if (!tapStartRef.current) return;
     const dx = e.clientX - tapStartRef.current.x;
     const dy = e.clientY - tapStartRef.current.y;
@@ -370,10 +480,10 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     // وضع «بالتمرير» على الجوال: اللمسة السريعة تحرك الشريط لموضع الإصبع أو تستأنفه بعد الإخفاء
     if (e.pointerType !== "mouse") {
       if (smartPaused) {
-        setCustomTouchY(null);
+        customTouchYRef.current = null;
         onResumeSmart?.();
       } else {
-        setCustomTouchY(e.clientY);
+        customTouchYRef.current = e.clientY;
         computeBandAtClientY(e.clientY);
       }
     }
@@ -397,6 +507,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       onClick={handleWrapClick}
     >
       <img
@@ -410,15 +521,12 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         crossOrigin={primarySrc.startsWith("http") ? "anonymous" : undefined}
         onLoad={(e) => {
           onLoad?.(e);
-          // فور اكتمال تحميل الصورة داخل اللايت بوكس نعيد مزامنة الشريط مباشرة بأبعاد الصورة الحقيقية
           if (isSmartMode && smartTrigger === "scroll" && !smartPaused && isCoarsePointerDevice()) {
-            const stageRect = isLightbox ? lightboxViewportRef?.current?.getBoundingClientRect() : null;
-            const viewportH = window.visualViewport?.height || window.innerHeight || 720;
-            const centerY =
-              stageRect && stageRect.height > 80
-                ? stageRect.top + stageRect.height * 0.5
-                : viewportH * 0.5;
+            const stageEl = isLightbox ? lightboxViewportRef?.current : null;
+            const { centerY } = getVisibleViewportMetrics(stageEl);
             computeBandAtClientY(centerY);
+          } else if (isSmartMode && smartTrigger === "tap" && pinnedRelPct !== null && !smartPaused) {
+            computeBandAtRelPct(pinnedRelPct);
           }
         }}
         onError={(e) => {

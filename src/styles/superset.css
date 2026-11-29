@@ -3599,6 +3599,153 @@ body:has(#pwaInstallBanner):has(#jumpReturnBar) .usp-toast-stack {
   color: #111319;
 }
 
+/* كبسولة «ذكي» المركّبة مع مبدّل فرعي (تمرير / ضغط) مدمج بداخلها بوضوح وتبعية بصرية أنيقة */
+.tsl-smart-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-pill);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tsl-smart-pill.active {
+  background: var(--acc);
+  color: var(--bg);
+  padding: 2px;
+  padding-inline-start: 2px;
+  gap: 3px;
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--acc) 32%, transparent);
+}
+
+.tsl-smart-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-m);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tsl-smart-main:hover:not(.active) {
+  color: var(--ink);
+  background: var(--sf);
+}
+
+.tsl-smart-main.active {
+  padding: 2px 7px 2px 6px;
+  color: var(--bg);
+  font-weight: 800;
+}
+
+.tsl-smart-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1.5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--bg) 22%, transparent);
+}
+
+.tsl-smart-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: color-mix(in srgb, var(--bg) 82%, transparent);
+  font-family: inherit;
+  font-size: 0.67rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tsl-smart-sub-btn:hover:not(.is-on) {
+  color: var(--bg);
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
+}
+
+.tsl-smart-sub-btn.is-on {
+  background: var(--bg);
+  color: var(--acc);
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+/* نسخة اللايت بوكس الداكنة */
+.tsl-mode-bar.is-lb .tsl-smart-main:not(.active) {
+  color: #d6dbe6;
+  padding: 4px 8px;
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-pill.active {
+  background: var(--acc);
+  color: #111319;
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-main.active {
+  color: #111319;
+  padding: 2px 6px 2px 5px;
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-sub {
+  background: rgba(17, 19, 25, 0.22);
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-sub-btn {
+  color: rgba(17, 19, 25, 0.78);
+  padding: 2px 6px;
+  font-size: 0.65rem;
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-sub-btn:hover:not(.is-on) {
+  color: #111319;
+  background: rgba(17, 19, 25, 0.12);
+}
+
+.tsl-mode-bar.is-lb .tsl-smart-sub-btn.is-on {
+  background: #111319;
+  color: var(--acc);
+}
+
+/* الوضع النهاري: تباين حاد وناصع للقرص الداخلي الأبيض فوق اللون المميز */
+html[data-mode="light"] .tsl-smart-sub {
+  background: rgba(0, 0, 0, 0.14);
+}
+
+html[data-mode="light"] .tsl-smart-sub-btn:not(.is-on) {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+html[data-mode="light"] .tsl-smart-sub-btn.is-on {
+  background: #ffffff;
+  color: color-mix(in srgb, var(--acc) 78%, #000);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 600px) {
+  .tsl-smart-main.active {
+    padding: 2px 5px;
+    font-size: 0.72rem;
+  }
+  .tsl-smart-sub-btn {
+    padding: 2px 6px;
+    font-size: 0.65rem;
+  }
+}
+
 /* منع قص الشرائح (مثل 4:3 في أمن المعلومات) داخل حاوية 16:9 وتطابق طبقة الترجمة 100% */
 .sc-imgwrap {
   aspect-ratio: auto;
