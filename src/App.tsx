@@ -1147,24 +1147,31 @@ export const App: React.FC = () => {
     [currentSubjectCode]
   );
 
-  // القفز لموضع البلاغ من لوحة المشرف السرية
+  // القفز لموضع البلاغ من لوحة المشرف السرية (يعمل بسلاسة حتى عند تبديل المادة)
   const handleJumpToReportedItem = useCallback(
     (subjectCode: string, viewType: string, itemRef?: string) => {
-      if (subjectCode && subjectCode !== currentSubjectCode) {
+      const switchingSubject = Boolean(subjectCode && subjectCode !== currentSubjectCode);
+      if (switchingSubject) {
         setCurrentSubjectCode(subjectCode);
       }
       if (viewType === "slides" && itemRef) {
         setActiveLectureId("all");
+        setFocusQuestionId(null);
         setActiveView("slides");
         setTargetSlideRef(itemRef);
-        jumpDirectlyToSlide(itemRef);
+        if (!switchingSubject) {
+          jumpDirectlyToSlide(itemRef);
+        }
       } else if (viewType === "questions" && itemRef) {
         setSelectedModelId("all");
+        setTargetSlideRef(null);
         setFocusQuestionId(itemRef);
         setActiveView("questions");
       } else if (
         ["slides", "summary", "emergency", "tables", "questions", "explorer", "exam", "definitions", "glossary", "patterns", "lab", "interactive"].includes(viewType)
       ) {
+        setTargetSlideRef(null);
+        setFocusQuestionId(null);
         setActiveView(viewType as ActiveView);
       }
     },

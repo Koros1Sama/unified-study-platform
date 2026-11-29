@@ -161,5 +161,43 @@ export default async function handler(req, res) {
     });
   }
 
+  if (req.method === "DELETE") {
+    let body = req.body;
+    if (typeof body === "string") {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        return res.status(400).json({ ok: false, error: "Invalid JSON payload" });
+      }
+    }
+    const table = String(body?.table || "").trim();
+    const id = String(body?.id || "").trim();
+
+    if (!VALID_TABLES[table] || !id) {
+      return res.status(400).json({ ok: false, error: "معاملات الحذف غير صالحة." });
+    }
+
+    const delRes = await fetch(
+      `${supabaseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`
+        }
+      }
+    );
+
+    if (!delRes.ok) {
+      const text = await delRes.text().catch(() => "");
+      return res.status(502).json({
+        ok: false,
+        error: `تعذر حذف السجل (${delRes.status}): ${text.slice(0, 160)}`
+      });
+    }
+
+    return res.status(200).json({ ok: true, deletedId: id });
+  }
+
   return res.status(405).json({ ok: false, error: "Method not allowed" });
 }

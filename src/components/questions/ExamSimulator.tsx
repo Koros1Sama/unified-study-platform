@@ -487,8 +487,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                       <span>{entry.score} / {entry.total}</span>
                       <b>{pct}%</b>
                       <span className="exam-history-mode">{entry.mode}</span>
-                      <span className="exam-history-date">
-                        {new Date(entry.date).toLocaleDateString("ar-EG")}
+                      <span className="exam-history-date" dir="ltr">
+                        {new Date(entry.date).toISOString().slice(0, 10)}
                       </span>
                     </div>
                   );

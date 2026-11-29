@@ -284,3 +284,133 @@ export async function updateAdminSubmission(
     return { ok: false, error: "تعذر تحديث الحالة." };
   }
 }
+
+export async function deleteAdminSubmission(
+  secret: string,
+  payload: {
+    table: "content_reports" | "subject_requests";
+    id: string;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch("/api/admin", {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-secret": secret
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    return { ok: Boolean(res.ok && data.ok), error: data.error };
+  } catch {
+    return { ok: false, error: "تعذر حذف السجل." };
+  }
+}
+
+/**
+ * تنسيق التاريخ والوقت بأرقام إنجليزية (0-9) دائماً بدون أي أرقام هندية
+ */
+export function formatLatinDateTime(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const REPORT_ISSUE_AR: Record<string, string> = {
+  translation: "خطأ في الترجمة",
+  explanation: "خطأ في الشرح",
+  answer: "خطأ في السؤال / الإجابة",
+  image: "صورة غير واضحة أو مقطوعة",
+  other: "مشكلة أخرى"
+};
+
+const REQUEST_CONTENT_AR: Record<string, string> = {
+  full_course: "تحويل منشور إلى مادة/منهج كامل",
+  slides: "إضافة سلايدات / كتاب مرجعي",
+  summary: "إضافة ملخصات أو جداول",
+  questions: "إضافة نماذج وبنك أسئلة",
+  lab: "إضافة ملحق عملي",
+  other: "إضافة محتوى إضافي"
+};
+
+export function buildReportAgentPrompt(rep: ContentReportRecord): string {
+  const lines = [
+    "استخدم مهارة `study-platform-triage` للتحقق من البلاغ التالي في منصة Unified_Study_Platform ثم أصلحه بعد التأكد من صحته:",
+    "",
+    `- **رقم البلاغ (ID):** \`${rep.id}\``,
+    `- **المادة:** ${rep.subject_name || rep.subject_code.toUpperCase()} (\`${rep.subject_code}\`)`,
+    `- **القسم:** \`${rep.view_type}\``,
+    rep.item_ref ? `- **المرجع / الموضع:** \`${rep.item_ref}\`${rep.item_label ? ` (${rep.item_label})` : ""}` : "",
+    `- **نوع البلاغ:** ${REPORT_ISSUE_AR[rep.issue_type] || rep.issue_type}`,
+    rep.description ? `- **وصف الطالب:** ${rep.description}` : "- **وصف الطالب:** (لم يُكتب وصف تفصيلي — افحص الترجمة والشرح والصورة للموضع)",
+    rep.page_url ? `- **الرابط المباشر:** ${rep.page_url}` : "",
+    rep.admin_note ? `- **ملاحظة المشرف:** ${rep.admin_note}` : "",
+    "",
+    "**المطلوب منك:**",
+    "1. افحص الموضع الفعلي في ملفات المصدر / `bundle.json` (وعبر `node scripts/triage-submissions.mjs show " + rep.id.slice(0, 8) + "`).",
+    "2. تحقّق بدليل قاطع هل الخطأ حقيقي أم لا، واعرض لي النتيجة.",
+    "3. إن كان صحيحاً، أصلحه في المصدر وشغّل `npm run build:data && npm run check:data && npm run build` ثم حدّث حالة البلاغ في Supabase إلى `resolved` مع ملاحظة بما تم إصلاحه."
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function buildRequestAgentPrompt(req: SubjectRequestRecord): string {
+  const kindLabel =
+    req.request_kind === "new_subject"
+      ? "تحويل منشور تيليجرام إلى مادة جديدة"
+      : `إضافة محتوى لمادة موجودة (${req.target_subject_code || req.subject_name_ar})`;
+
+  const lines = [
+    "استخدم مهارة `study-platform-triage` و`telegram-tgcli-control` لفحص طلب إضافة المادة/المحتوى التالي في منصة Unified_Study_Platform:",
+    "",
+    `- **رقم الطلب (ID):** \`${req.id}\``,
+    `- **نوع الطلب:** ${kindLabel}`,
+    `- **المادة:** ${req.subject_name_ar}${req.target_subject_code ? ` (\`${req.target_subject_code}\`)` : ""}`,
+    req.professor_name ? `- **الأستاذ:** ${req.professor_name}` : "",
+    `- **الفصل ونوع المحتوى:** ترم ${req.term} · ${REQUEST_CONTENT_AR[req.content_type] || req.content_type}`,
+    `- **رابط منشور تيليجرام:** ${req.telegram_url}`,
+    req.notes ? `- **ملاحظات الطالب:** ${req.notes}` : "",
+    req.admin_note ? `- **ملاحظة المشرف:** ${req.admin_note}` : "",
+    "",
+    "**المطلوب منك:**",
+    "1. افتح رابط منشور تيليجرام عبر `tgcli` وافحص الملفات/المحتوى المرفق فيه.",
+    "2. أعطني ملخصاً سريعاً بالمحتوى الموجود (عدد الملفات/السلايدات/الأسئلة) وخطة تحويله للمنصة قبل البدء بالتنفيذ.",
+    "3. بعد موافقتي وإتمام الإضافة، حدّث حالة الطلب في Supabase عبر `node scripts/triage-submissions.mjs update " + req.id.slice(0, 8) + " --status completed`."
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function buildBatchAgentPrompt(
+  reports: ContentReportRecord[],
+  requests: SubjectRequestRecord[]
+): string {
+  const lines = [
+    "استخدم مهارة `study-platform-triage` لفرز العناصر التالية من لوحة مشرف Unified_Study_Platform والتحقق منها وترتيبها حسب الأولوية:",
+    ""
+  ];
+  if (reports.length > 0) {
+    lines.push(`### بلاغات الأخطاء (${reports.length})`);
+    reports.forEach((r, idx) => {
+      lines.push(
+        `${idx + 1}. [\`${r.id.slice(0, 8)}\`] **${r.subject_code.toUpperCase()}** · \`${r.view_type}\`${r.item_ref ? ` · \`${r.item_ref}\`` : ""} · ${REPORT_ISSUE_AR[r.issue_type] || r.issue_type}${r.description ? ` — ${r.description}` : ""}`
+      );
+    });
+    lines.push("");
+  }
+  if (requests.length > 0) {
+    lines.push(`### طلبات إضافة المواد والمحتوى (${requests.length})`);
+    requests.forEach((q, idx) => {
+      lines.push(
+        `${idx + 1}. [\`${q.id.slice(0, 8)}\`] **${q.subject_name_ar}** (${q.request_kind === "new_subject" ? "مادة جديدة" : `إضافة لـ ${q.target_subject_code}`}) · ${q.telegram_url}${q.notes ? ` — ${q.notes}` : ""}`
+      );
+    });
+    lines.push("");
+  }
+  lines.push(
+    "**المطلوب:** افرزها حسب الأولوية، تحقّق من صحة كل بلاغ من ملفات المصدر، واقترح خطة الإصلاح والتنفيذ (ولا تغيّر حالة أي عنصر إلا بعد التحقق)."
+  );
+  return lines.join("\n");
+}
