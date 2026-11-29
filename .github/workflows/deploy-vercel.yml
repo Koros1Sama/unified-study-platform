@@ -56,6 +56,11 @@ jobs:
           VITE_SLIDES_CDN_URL: ${{ secrets.R2_PUBLIC_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADMIN_PANEL_SECRET: ${{ secrets.ADMIN_PANEL_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
         run: |
           set -euo pipefail
           echo "Connecting to Vercel API..."
@@ -74,6 +79,30 @@ jobs:
             exit 1
           fi
           echo "Vercel Project ID: $PROJ_ID"
+
+          # Sync runtime/serverless environment variables to Vercel from GitHub Secrets (zero-VPN cloud sync)
+          upsert_vercel_env() {
+            local key="$1"
+            local val="$2"
+            local etype="$3"
+            if [ -z "$val" ]; then return 0; fi
+            local payload
+            payload=$(jq -n --arg k "$key" --arg v "$val" --arg t "$etype" \
+              '{key:$k, value:$v, type:$t, target:["production","preview"]}')
+            curl -fsS -X POST "https://api.vercel.com/v10/projects/${PROJ_ID}/env?teamId=${VERCEL_ORG_ID}&upsert=true" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$payload" >/dev/null
+            echo "Synced Vercel env: $key"
+          }
+          upsert_vercel_env "VITE_SUPABASE_URL" "${VITE_SUPABASE_URL:-}" "plain"
+          upsert_vercel_env "VITE_SUPABASE_ANON_KEY" "${VITE_SUPABASE_ANON_KEY:-}" "plain"
+          upsert_vercel_env "SUPABASE_URL" "${SUPABASE_URL:-}" "plain"
+          upsert_vercel_env "SUPABASE_SERVICE_ROLE_KEY" "${SUPABASE_SERVICE_ROLE_KEY:-}" "encrypted"
+          upsert_vercel_env "ADMIN_PANEL_SECRET" "${ADMIN_PANEL_SECRET:-}" "encrypted"
+          upsert_vercel_env "TELEGRAM_BOT_TOKEN" "${TELEGRAM_BOT_TOKEN:-}" "encrypted"
+          upsert_vercel_env "TELEGRAM_ADMIN_CHAT_ID" "${TELEGRAM_ADMIN_CHAT_ID:-}" "encrypted"
+
           export VERCEL_PROJECT_ID="$PROJ_ID"
           mkdir -p .vercel
           echo "{\"orgId\":\"${VERCEL_ORG_ID}\",\"projectId\":\"${PROJ_ID}\"}" > .vercel/project.json
