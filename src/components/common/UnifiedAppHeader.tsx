@@ -4,7 +4,13 @@
 // ==============================================================================
 
 import React, { useEffect, useState, useRef } from "react";
+import type { User } from "@supabase/supabase-js";
 import { Icons } from "../icons/SvgIcons";
+import {
+  getUserDisplayName,
+  getUserInitials,
+  type CloudSyncStatus
+} from "../../lib/authSyncService";
 import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode } from "../../types";
 
 export const THEME_LIST = [
@@ -64,6 +70,9 @@ interface UnifiedAppHeaderProps {
   isIos?: boolean;
   isDesktop?: boolean;
   openSettingsRequest?: { group: string; highlightId?: string; nonce: number } | null;
+  user?: User | null;
+  syncStatus?: CloudSyncStatus;
+  onOpenAuth?: () => void;
 }
 
 export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
@@ -108,7 +117,10 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   onPromptPwaInstall,
   isIos = false,
   isDesktop = false,
-  openSettingsRequest = null
+  openSettingsRequest = null,
+  user = null,
+  syncStatus = "idle",
+  onOpenAuth
 }) => {
   const [isHidden, setIsHidden] = useState(false);
   const [isSetOpen, setIsSetOpen] = useState(false);
@@ -374,7 +386,8 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               </svg>
             </span>
             <small id="brandSub">
-              {currentSubject.professor_name ? `${currentSubject.professor_name} · ` : ""}ترم {currentSubject.term}
+              {currentSubject.professor_name ? `${currentSubject.professor_name} · ` : ""}
+              {currentSubject.term === 1 ? "أرشيف ت1" : `ترم ${currentSubject.term}`}
             </small>
           </span>
         </div>
@@ -583,13 +596,13 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
             </button>
           )}
 
-          {/* زر بوابة المقررات */}
+          {/* زر البوابة الشاملة والمقررات وحاسبة المعدل */}
           <button
             type="button"
             className="top-btn desktop-only"
             id="btnPortal"
             onClick={onOpenPortal}
-            title="الانتقال إلى بوابة المقررات والفصول"
+            title="البوابة الشاملة للمقررات وحاسبة الدرجات والمعدل"
           >
             <svg className="svg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7"/>
@@ -597,7 +610,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               <rect x="14" y="14" width="7" height="7"/>
               <rect x="3" y="14" width="7" height="7"/>
             </svg>
-            <span className="txt">المقررات</span>
+            <span className="txt">البوابة</span>
           </button>
 
           {/* زر تبديل التكبير المدمج للهواتف (S2: يحرر مساحة لظهور اسم المادة كاملاً) */}
@@ -685,6 +698,37 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
             </span>
             <span className="txt">{mode === "dark" ? "نهاري" : "مسائي"}</span>
           </button>
+
+          {/* زر الحساب والمزامنة السحابية الاختيارية */}
+          {onOpenAuth && (
+            <button
+              type="button"
+              className={`top-btn usp-top-auth-btn ${user ? "is-logged" : ""}`}
+              id="btnAccount"
+              onClick={onOpenAuth}
+              title={
+                user
+                  ? `الحساب المتزامن: ${getUserDisplayName(user)}`
+                  : "تسجيل الدخول الاختياري لحفظ التقدم والمزامنة السحابية"
+              }
+              aria-label={user ? "إدارة الحساب والمزامنة" : "تسجيل الدخول"}
+            >
+              {user ? (
+                <>
+                  <span className="usp-top-avatar">
+                    {getUserInitials(user)}
+                    <i className={`usp-top-sync-dot is-${syncStatus}`} />
+                  </span>
+                  <span className="txt">{getUserDisplayName(user).split(" ")[0]}</span>
+                </>
+              ) : (
+                <>
+                  <Icons.User size={15} />
+                  <span className="txt">دخول</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* زر فتح قائمة الإعدادات والثيمات */}
           <button
@@ -1161,6 +1205,28 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                         >
                           <Icons.Share size={14} style={{ marginInlineEnd: 4 }} />
                           <span>تصدير نسخة احتياطية (JSON)</span>
+                        </button>
+                      )}
+                      {onOpenAuth && (
+                        <button
+                          type="button"
+                          className={`fchip ${user ? "on" : ""}`}
+                          onClick={() => {
+                            setIsSetOpen(false);
+                            onOpenAuth();
+                          }}
+                          style={{ fontSize: "0.8rem", padding: "6px 12px" }}
+                        >
+                          {user ? (
+                            <Icons.CloudCheck size={14} style={{ marginInlineEnd: 4 }} />
+                          ) : (
+                            <Icons.Cloud size={14} style={{ marginInlineEnd: 4 }} />
+                          )}
+                          <span>
+                            {user
+                              ? `الحساب والمزامنة (${getUserDisplayName(user)})`
+                              : "تسجيل الدخول للمزامنة السحابية (اختياري)"}
+                          </span>
                         </button>
                       )}
                       {onImportProgress && (

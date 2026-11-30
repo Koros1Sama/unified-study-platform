@@ -5,7 +5,14 @@
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from "react";
+import type { User } from "@supabase/supabase-js";
 import { DataService, type SubjectBundle } from "./lib/dataService";
+import { supabase } from "./lib/supabase";
+import {
+  AuthSyncService,
+  type CloudSyncStatus,
+  type CloudSyncSummary
+} from "./lib/authSyncService";
 import { safeJsonParse } from "./lib/textUtils";
 import {
   restoreScrollPosition,
@@ -29,6 +36,7 @@ import { ShortcutsCheatsheetModal } from "./components/common/ShortcutsCheatshee
 import { OfflineManagerModal } from "./components/common/OfflineManagerModal";
 import { ReportIssueModal } from "./components/common/ReportIssueModal";
 import { RequestSubjectModal } from "./components/common/RequestSubjectModal";
+import { AuthModal } from "./components/common/AuthModal";
 import type { ReportContext } from "./lib/submissionsService";
 import { SlidesViewer } from "./components/slides/SlidesViewer";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
@@ -71,7 +79,7 @@ const AdminReviewModal = lazy(() =>
 export const App: React.FC = () => {
   const [subjects, setSubjects] = useState<SubjectMeta[]>([]);
   const [currentSubjectCode, setCurrentSubjectCode] = useState<string>(() => {
-    return localStorage.getItem("unified_active_subject") || "rm";
+    return localStorage.getItem("unified_active_subject") || "phy";
   });
   const [bundle, setBundle] = useState<SubjectBundle | null>(null);
   const [userProgress, setUserProgress] = useState<UserStudyProgress | null>(null);
@@ -113,8 +121,25 @@ export const App: React.FC = () => {
   );
 
   const [zenLevel, setZenLevel] = useState<ZenZoomLevel>(0);
-  const [isPortalOpen, setIsPortalOpen] = useState<boolean>(false);
+  const [isPortalOpen, setIsPortalOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const h = window.location.hash.toLowerCase();
+    return h === "#hub" || h === "#portal";
+  });
   const [loading, setLoading] = useState<boolean>(true);
+
+  // الحساب الاختياري والمزامنة السحابية عبر Supabase
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const h = window.location.hash.toLowerCase();
+    return h === "#login" || h === "#account";
+  });
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>("idle");
+  const [cloudSyncSummary, setCloudSyncSummary] = useState<CloudSyncSummary | null>(null);
+  const cloudSyncTimerRef = useRef<number | null>(null);
+  const isApplyingCloudRef = useRef<boolean>(false);
+  const lastPulledUserRef = useRef<string | null>(null);
 
   // الثيم والنمط (مسائي/نهاري) على مستوى التطبيق لضمان تزامن اختصار M مع الهيدر
   const [theme, setTheme] = useState<string>(() => localStorage.getItem("unified_theme") || "amber");
@@ -142,6 +167,127 @@ export const App: React.FC = () => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 4200);
   }, []);
+
+  // مراجعة السلايدات المحفوظة
+  const [seenSlides, setSeenSlides] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem(`unified_seen_${currentSubjectCode}`);
+    return new Set(safeJsonParse<string[]>(saved, []));
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem(`unified_seen_${currentSubjectCode}`);
+    setSeenSlides(new Set(safeJsonParse<string[]>(saved, [])));
+  }, [currentSubjectCode]);
+
+  // تنفيذ المزامنة السحابية الكاملة (سحب + دمج ذكي + رفع) عند تسجيل الدخول أو الطلب اليدوي
+  const performCloudPullAndMerge = useCallback(
+    async (targetUser: User) => {
+      if (!navigator.onLine) {
+        setCloudSyncStatus("offline");
+        return;
+      }
+      setCloudSyncStatus("syncing");
+      isApplyingCloudRef.current = true;
+      try {
+        const res = await AuthSyncService.pullAndMerge(targetUser, currentSubjectCode);
+        setUserProgress(res.activeProgress);
+        const refreshedSeen = safeJsonParse<string[]>(
+          localStorage.getItem(`unified_seen_${currentSubjectCode}`),
+          []
+        );
+        setSeenSlides(new Set(refreshedSeen));
+        if (res.restoredPreferences.unified_theme) setTheme(res.restoredPreferences.unified_theme);
+        if (
+          res.restoredPreferences.unified_mode === "light" ||
+          res.restoredPreferences.unified_mode === "dark"
+        ) {
+          setMode(res.restoredPreferences.unified_mode);
+        }
+        setCloudSyncSummary(res.summary);
+        setCloudSyncStatus("synced");
+      } catch {
+        setCloudSyncStatus("error");
+      } finally {
+        window.setTimeout(() => {
+          isApplyingCloudRef.current = false;
+        }, 400);
+      }
+    },
+    [currentSubjectCode]
+  );
+
+  // جدولة رفع سحابي خفيف متأخر (2.5 ثانية) عند أي تغيّر محلي للمستخدم المسجّل
+  const scheduleCloudPush = useCallback(() => {
+    if (!authUser || isApplyingCloudRef.current) return;
+    if (!navigator.onLine) {
+      setCloudSyncStatus("offline");
+      return;
+    }
+    if (cloudSyncTimerRef.current) window.clearTimeout(cloudSyncTimerRef.current);
+    cloudSyncTimerRef.current = window.setTimeout(async () => {
+      if (!authUser || !navigator.onLine) return;
+      setCloudSyncStatus("syncing");
+      try {
+        const summary = await AuthSyncService.pushLocalSnapshot(authUser);
+        setCloudSyncSummary(summary);
+        setCloudSyncStatus("synced");
+      } catch {
+        setCloudSyncStatus("error");
+      }
+    }, 2500);
+  }, [authUser]);
+
+  // تهيئة جلسة Supabase Auth الاختيارية والاستماع لتغيّرات الدخول والخروج
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        const u = data.session?.user ?? null;
+        setAuthUser(u);
+      })
+      .catch(() => null);
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null;
+      setAuthUser(u);
+      if (!u) {
+        lastPulledUserRef.current = null;
+        setCloudSyncSummary(null);
+        setCloudSyncStatus("idle");
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // بمجرد توفر مستخدم مسجّل، نجري دمجاً ذكياً فورياً مع السحابة مرة واحدة للجلسة
+  useEffect(() => {
+    if (!authUser) return;
+    if (lastPulledUserRef.current === authUser.id) return;
+    lastPulledUserRef.current = authUser.id;
+    void performCloudPullAndMerge(authUser);
+  }, [authUser, performCloudPullAndMerge]);
+
+  // الاستماع لأي تعديل في الدرجات أو التقدم لجدولة المزامنة السحابية بهدوء
+  useEffect(() => {
+    const onDirty = () => scheduleCloudPush();
+    window.addEventListener("usp-cloud-sync-dirty", onDirty);
+    return () => {
+      window.removeEventListener("usp-cloud-sync-dirty", onDirty);
+      if (cloudSyncTimerRef.current) window.clearTimeout(cloudSyncTimerRef.current);
+    };
+  }, [scheduleCloudPush]);
+
+  useEffect(() => {
+    if (!authUser || !userProgress) return;
+    scheduleCloudPush();
+  }, [authUser, userProgress, seenSlides, theme, mode, scheduleCloudPush]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -281,17 +427,6 @@ export const App: React.FC = () => {
       document.body.classList.add("zen-full", "no-side");
     }
   }, [zenLevel]);
-
-  // مراجعة السلايدات المحفوظة
-  const [seenSlides, setSeenSlides] = useState<Set<string>>(() => {
-    const saved = localStorage.getItem(`unified_seen_${currentSubjectCode}`);
-    return new Set(safeJsonParse<string[]>(saved, []));
-  });
-
-  useEffect(() => {
-    const saved = localStorage.getItem(`unified_seen_${currentSubjectCode}`);
-    setSeenSlides(new Set(safeJsonParse<string[]>(saved, [])));
-  }, [currentSubjectCode]);
 
   const handleToggleSeenSlide = (slideRef: string) => {
     setSeenSlides((prev) => {
@@ -597,8 +732,17 @@ export const App: React.FC = () => {
 
     const handleHashChange = () => {
       const currentHash = window.location.hash;
-      if (currentHash.toLowerCase() === "#admin") {
+      const lowerHash = currentHash.toLowerCase();
+      if (lowerHash === "#admin") {
         setIsAdminReviewOpen(true);
+        return;
+      }
+      if (lowerHash === "#login" || lowerHash === "#account") {
+        setIsAuthModalOpen(true);
+        return;
+      }
+      if (lowerHash === "#hub" || lowerHash === "#portal") {
+        setIsPortalOpen(true);
         return;
       }
       const now = Date.now();
@@ -1320,6 +1464,9 @@ export const App: React.FC = () => {
         onExportProgress={handleExportProgress}
         onImportProgress={handleImportProgress}
         openSettingsRequest={openSettingsRequest}
+        user={authUser}
+        syncStatus={cloudSyncStatus}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
       />
 
       {/* التخطيط الكانوني الأصيل (.layout) */}
@@ -1731,14 +1878,55 @@ export const App: React.FC = () => {
         bundle={bundle}
       />
 
-      {/* بوابة اختيار المقررات والفصول الدراسية */}
+      {/* البوابة الشاملة للمقررات وحاسبة الدرجات والمعدل وأرشيف الترم الأول */}
       <PortalModal
         isOpen={isPortalOpen}
-        onClose={() => setIsPortalOpen(false)}
+        onClose={() => {
+          setIsPortalOpen(false);
+          const h = window.location.hash.toLowerCase();
+          if (h === "#hub" || h === "#portal") {
+            try {
+              history.replaceState(null, "", window.location.pathname);
+            } catch {}
+          }
+        }}
         subjects={subjects}
         currentSubjectCode={currentSubjectCode}
         onSelectSubject={(code) => setCurrentSubjectCode(code)}
         onRequestSubject={() => setIsRequestSubjectOpen(true)}
+        user={authUser}
+        syncStatus={cloudSyncStatus}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onToast={showToast}
+      />
+
+      {/* نافذة تسجيل الدخول والحساب والمزامنة السحابية الاختيارية */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          const h = window.location.hash.toLowerCase();
+          if (h === "#login" || h === "#account") {
+            try {
+              history.replaceState(null, "", window.location.pathname);
+            } catch {}
+          }
+        }}
+        user={authUser}
+        syncStatus={cloudSyncStatus}
+        syncSummary={cloudSyncSummary}
+        isOnline={isOnline}
+        onManualSync={async () => {
+          if (!authUser) return;
+          await performCloudPullAndMerge(authUser);
+        }}
+        onUserUpdated={(u) => {
+          setAuthUser(u);
+          if (u) {
+            lastPulledUserRef.current = null;
+          }
+        }}
+        onSuccessToast={showToast}
       />
 
       {/* نافذة الإبلاغ عن خطأ في الترجمة أو الشرح أو الأسئلة */}

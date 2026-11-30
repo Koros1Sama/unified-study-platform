@@ -11,7 +11,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           "vendor-react": ["react", "react-dom", "react-dom/client", "react/jsx-runtime"],
-          "vendor-dexie": ["dexie"]
+          "vendor-dexie": ["dexie"],
+          "vendor-supabase": ["@supabase/supabase-js"]
         }
       }
     }

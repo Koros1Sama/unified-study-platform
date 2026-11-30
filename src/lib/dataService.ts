@@ -603,7 +603,11 @@ export const DataService = {
   },
 
   async syncDeltaFromSupabase(subjectCode: string): Promise<number> {
-    if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+    if (
+      import.meta.env.VITE_ENABLE_SUPABASE_CONTENT_DELTA !== "true" ||
+      !import.meta.env.VITE_SUPABASE_URL ||
+      !import.meta.env.VITE_SUPABASE_ANON_KEY
+    ) {
       return 0;
     }
 

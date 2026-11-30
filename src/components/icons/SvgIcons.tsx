@@ -542,5 +542,71 @@ export const Icons = {
       <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
       <circle cx="12" cy="12" r="8" strokeDasharray="3 2.5" />
     </SvgIcon>
+  ),
+  User: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </SvgIcon>
+  ),
+  Cloud: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+    </SvgIcon>
+  ),
+  CloudCheck: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      <polyline points="9.5 13 11.5 15 15 11" />
+    </SvgIcon>
+  ),
+  Archive: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <polyline points="21 8 21 21 3 21 3 8" />
+      <rect x="1" y="3" width="22" height="5" rx="1" />
+      <line x1="10" y1="12" x2="14" y2="12" />
+    </SvgIcon>
+  ),
+  Mail: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <polyline points="22 6 12 13 2 6" />
+    </SvgIcon>
+  ),
+  Lock: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </SvgIcon>
+  ),
+  LogOut: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </SvgIcon>
+  ),
+  GraduationCap: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M22 10L12 5 2 10l10 5 10-5z" />
+      <path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5" />
+      <path d="M22 10v6" />
+    </SvgIcon>
+  ),
+  Trash: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </SvgIcon>
+  ),
+  ExternalLink: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      <polyline points="15 3 21 3 21 9" />
+      <line x1="10" y1="14" x2="21" y2="3" />
+    </SvgIcon>
   )
 };
