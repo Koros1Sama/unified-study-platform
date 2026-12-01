@@ -6654,3 +6654,119 @@ html[data-mode="light"] .tsl-smart-sub-btn.is-on {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------------------
+   مبدّل المسار المزدوج (نظري / عملي) في التوبار وبطاقات البوابة الشاملة
+   ------------------------------------------------------------------------------ */
+.track-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  flex-shrink: 0;
+}
+
+.track-switch-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-m);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.track-switch-btn:hover {
+  color: var(--ink);
+}
+
+.track-switch-btn.active {
+  background: var(--acc);
+  color: var(--bg);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+
+.track-switch-btn.is-lab.active {
+  background: color-mix(in srgb, var(--acc) 85%, #10b981);
+}
+
+.hub-pill.is-lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: color-mix(in srgb, var(--acc) 14%, var(--sf2));
+  color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 38%, transparent);
+}
+
+.hub-lab-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-top: 2px;
+  border-radius: var(--r-m);
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 7%, var(--sf2));
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-align: start;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.hub-lab-link:hover,
+.hub-lab-link.is-active {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 14%, var(--sf2));
+}
+
+.hub-lab-link-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hub-lab-link-info svg {
+  color: var(--acc);
+  flex-shrink: 0;
+}
+
+.hub-lab-link-info strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.hub-lab-link-info small {
+  color: var(--ink-m);
+  font-size: 0.72rem;
+}
+
+.hub-lab-link-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--acc);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 680px) {
+  .track-switch-btn {
+    padding: 3px 8px;
+    font-size: 0.7rem;
+  }
+}

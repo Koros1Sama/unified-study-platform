@@ -1866,6 +1866,8 @@ function buildSubject(def) {
       const resolvedArOnly = Boolean(
         def.arabicOnly || def.arabic_only || existing.meta?.arabic_only || def.source_language === "ar"
       );
+      const resolvedTrack = def.track || existing.meta?.track;
+      const resolvedParent = def.parent_subject_code || existing.meta?.parent_subject_code;
       const syncedMeta = {
         ...existing.meta,
         code: def.code,
@@ -1875,6 +1877,8 @@ function buildSubject(def) {
         professor_name: def.professor_name || existing.meta?.professor_name || "",
         accent_color: def.accent_color || existing.meta?.accent_color || "#f5b13d",
         icon_name: def.icon_name || existing.meta?.icon_name || "slides",
+        ...(resolvedTrack ? { track: resolvedTrack } : {}),
+        ...(resolvedParent ? { parent_subject_code: resolvedParent } : {}),
         is_active: true,
         arabic_only: resolvedArOnly,
         ...(def.source_language || existing.meta?.source_language
@@ -1888,7 +1892,12 @@ function buildSubject(def) {
         has_lab: Boolean(existing.lab?.slides?.length || def.has_lab),
         ...(def.lab_url ? { lab_url: def.lab_url } : {}),
         ...(def.lab_title ? { lab_title: def.lab_title } : {}),
-        data_status: questionsLen > 0 && slidesLen > 0 ? "full" : "theory-only"
+        data_status:
+          questionsLen > 0 && slidesLen > 0
+            ? "full"
+            : resolvedTrack === "practical"
+              ? "practical-only"
+              : "theory-only"
       };
 
       if (JSON.stringify(existing.meta) !== JSON.stringify(syncedMeta)) {
@@ -1933,6 +1942,8 @@ function buildSubject(def) {
       professor_name: def.professor_name,
       accent_color: def.accent_color,
       icon_name: def.icon_name,
+      ...(def.track ? { track: def.track } : {}),
+      ...(def.parent_subject_code ? { parent_subject_code: def.parent_subject_code } : {}),
       is_active: true,
       arabic_only: isArabicOnly,
       ...(def.source_language ? { source_language: def.source_language } : {}),
@@ -1944,7 +1955,12 @@ function buildSubject(def) {
       has_lab: Boolean(lab),
       lab_url: def.lab_url,
       lab_title: def.lab_title,
-      data_status: questions.length > 0 && slides.length > 0 ? "full" : "theory-only"
+      data_status:
+        questions.length > 0 && slides.length > 0
+          ? "full"
+          : def.track === "practical"
+            ? "practical-only"
+            : "theory-only"
     },
     lectures,
     slides,

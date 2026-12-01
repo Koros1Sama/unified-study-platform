@@ -65,7 +65,7 @@ ARABIC_ORDINALS: list[tuple[str, int]] = [
 CODE_OR_TOOL_ARCHIVE_PATTERN = re.compile(
     r"(?<![a-z\u0621-\u064a])(?:"
     r"glfw|glew|renderengine|tools|setup|installer|sdk|jdk|"
-    r"lab|project|code|video|عملي|معمل|كود|تسجيل|فيديو"
+    r"code|video|كود|تسجيل|فيديو"
     r")(?![a-z\u0621-\u064a])"
 )
 
@@ -229,29 +229,57 @@ def load_existing_subjects() -> list[dict[str, Any]]:
         return []
 
 
-def match_platform_subject(topic_title: str, subjects: list[dict[str, Any]]) -> str | None:
-    """Match a Telegram topic title to an existing platform subject using longest-match scoring."""
+def match_platform_subjects(
+    topic_title: str, subjects: list[dict[str, Any]]
+) -> dict[str, str | None]:
+    """Match a Telegram topic title to existing theory AND practical subjects in subjects.json."""
     nt = norm_ar(topic_title).lower()
     nt_no_al = strip_al_prefix(nt)
-    best_code: str | None = None
-    best_len = 0
+    best_theory: tuple[int, str | None] = (0, None)
+    best_practical: tuple[int, str | None] = (0, None)
 
     for s in subjects:
         name_en = norm_ar(str(s.get("name_en", ""))).lower()
         name_ar = norm_ar(str(s.get("name_ar", ""))).lower()
         code = str(s.get("code", "")).lower()
+        is_lab = s.get("track") == "practical"
         base_en = re.sub(r"\([^)]*\)", "", name_en).strip()
         base_ar = strip_al_prefix(re.sub(r"\([^)]*\)", "", name_ar).strip())
+        # Strip lab suffix words for practical matching against parent topic title
+        if is_lab:
+            base_en = re.sub(r"\b(?:lab|practical)\b", "", base_en).strip(" -:")
+            base_ar = re.sub(r"(?:عملي|معمل)", "", base_ar).strip(" -:")
 
+        score = 0
         if base_en and len(base_en) >= 4 and re.search(rf"(?<![a-z]){re.escape(base_en)}(?![a-z])", nt):
-            if len(base_en) > best_len:
-                best_len = len(base_en)
-                best_code = code
+            score = max(score, len(base_en))
         if base_ar and len(base_ar) >= 4 and base_ar in nt_no_al:
-            if len(base_ar) > best_len:
-                best_len = len(base_ar)
-                best_code = code
-    return best_code
+            score = max(score, len(base_ar))
+
+        if score > 0:
+            if is_lab:
+                if score > best_practical[0]:
+                    best_practical = (score, code)
+            else:
+                if score > best_theory[0]:
+                    best_theory = (score, code)
+
+    # Also match linked practical twin via parent_subject_code even if its name differs
+    theory_code = best_theory[1]
+    practical_code = best_practical[1]
+    if theory_code and not practical_code:
+        for s in subjects:
+            if s.get("track") == "practical" and str(s.get("parent_subject_code", "")).lower() == theory_code:
+                practical_code = str(s.get("code", "")).lower()
+                break
+
+    return {"theory": theory_code, "practical": practical_code}
+
+
+def match_platform_subject(topic_title: str, subjects: list[dict[str, Any]]) -> str | None:
+    """Backward-compatible wrapper returning primary theory code (or practical if standalone)."""
+    m = match_platform_subjects(topic_title, subjects)
+    return m["theory"] or m["practical"]
 
 
 def topic_matches_term(title: str, term_tag: str) -> bool:
@@ -629,9 +657,10 @@ def parse_item_metadata(group: dict[str, Any]) -> dict[str, Any]:
 
 def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
     """
-    Two-pass certainty classification:
+    Two-pass Dual-Track certainty classification:
     Pass 1: Learn per-teacher track evidence across the topic (theory vs practical).
-    Pass 2: Assign CONFIRMED_THEORY / INDEX_REFERENCE / NEEDS_CONFIRMATION / EXCLUDED.
+    Pass 2: Assign CONFIRMED_THEORY / CONFIRMED_PRACTICAL / INDEX_REFERENCE / NEEDS_CONFIRMATION / EXCLUDED.
+    Theory and Practical stay 100% isolated by `effective_track` so each exam uses only its own instructor's sources.
     """
     teacher_tracks: dict[str, set[str]] = defaultdict(set)
     for it in items:
@@ -645,6 +674,12 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
     has_official_theory_docs = any(
         it["kind"] in ("lecture", "reference")
         and it["track"] != "practical"
+        and it["file_ext"] in (DOC_SLIDE_EXTS | ARCHIVE_EXTS)
+        for it in items
+    )
+    has_official_practical_docs = any(
+        it["kind"] in ("lecture", "reference")
+        and it["track"] == "practical"
         and it["file_ext"] in (DOC_SLIDE_EXTS | ARCHIVE_EXTS)
         for it in items
     )
@@ -691,12 +726,7 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
 
         if "code_or_lab_or_video_archive" in it["flags"]:
             it["tier"] = "EXCLUDED"
-            it["decision_reason"] = "Practical/code/video archive excluded by Theory-Only rule"
-            continue
-
-        if inferred_track == "practical":
-            it["tier"] = "EXCLUDED"
-            it["decision_reason"] = "Practical/Lab material excluded by Law 5 (Theory-Only unless user requests LabAppendix)"
+            it["decision_reason"] = "Tool/SDK/code/video archive (not slide/PDF syllabus)"
             continue
 
         if "oversized_media" in it["flags"]:
@@ -712,14 +742,14 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
         if it["numbering_conflict"]:
             it["tier"] = "NEEDS_CONFIRMATION"
             it["decision_reason"] = (
-                f"CONFLICT: caption says lecture {it['caption_lecture_nums']} "
+                f"CONFLICT ({inferred_track}): caption says lecture {it['caption_lecture_nums']} "
                 f"but filename says {it['file_lecture_nums']} — DO NOT GUESS, confirm with user"
             )
             continue
 
         if inferred_track == "mixed":
             it["tier"] = "NEEDS_CONFIRMATION"
-            it["decision_reason"] = "Mentions both theory & practical — confirm scope before including"
+            it["decision_reason"] = "Mentions both theory & practical — confirm which track owns this file"
             continue
 
         if "secondary_reference" in it["flags"]:
@@ -728,14 +758,16 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
             continue
 
         if it["file_ext"] in ARCHIVE_EXTS:
+            track_lbl = "Practical" if inferred_track == "practical" else "Theory" if inferred_track == "theory" else "Unclassified"
             it["tier"] = "NEEDS_CONFIRMATION"
-            it["decision_reason"] = "Archive (.zip/.rar) — inspect/confirm contents before extracting into lectures"
+            it["decision_reason"] = f"{track_lbl} archive (.zip/.rar) — inspect/confirm contents before extracting into sessions"
             continue
 
         if it["media_type"] == "photo":
+            track_lbl = "Practical" if inferred_track == "practical" else "Theory" if inferred_track == "theory" else "Unclassified"
             it["tier"] = "NEEDS_CONFIRMATION"
             it["decision_reason"] = (
-                f"Photo/Board capture ({it['media_count']} image(s)) — verify legibility & whether slides exist before converting"
+                f"{track_lbl} photo/board capture ({it['media_count']} image(s)) — verify legibility & whether slides exist before converting"
             )
             continue
 
@@ -750,9 +782,10 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
                     "Text-only Telegram lecture/summary (no PDF/PPTX in topic) — confirm building text-based Arabic course"
                 )
             elif has_syllabus_url:
+                track_lbl = "practical" if inferred_track == "practical" else "theory/course"
                 it["tier"] = "NEEDS_CONFIRMATION"
                 it["decision_reason"] = (
-                    f"External syllabus/channel link ({it['urls'][0]}) — confirm if part of official theory syllabus"
+                    f"External {track_lbl} channel/link ({it['urls'][0]}) — confirm if official syllabus source"
                 )
             else:
                 it["tier"] = "EXCLUDED"
@@ -761,26 +794,37 @@ def classify_topic_items(items: list[dict[str, Any]]) -> dict[str, Any]:
 
         # Direct document files (PDF / PPT / PPTX / DOCX)
         if it["kind"] == "reference" and it["file_ext"] in DOC_SLIDE_EXTS:
-            it["tier"] = "CONFIRMED_THEORY"
-            it["decision_reason"] = "Primary official textbook/reference (#مرجع)"
+            if inferred_track == "practical":
+                it["tier"] = "CONFIRMED_PRACTICAL"
+                it["decision_reason"] = "Official practical reference (#مرجع عملي)"
+            else:
+                it["tier"] = "CONFIRMED_THEORY"
+                it["decision_reason"] = "Primary official theory textbook/reference (#مرجع)"
             continue
 
         if it["kind"] == "lecture" and it["file_ext"] in DOC_SLIDE_EXTS:
             if inferred_track == "theory":
                 it["tier"] = "CONFIRMED_THEORY"
-                it["decision_reason"] = "; ".join(["Official theory lecture document (#محاضرة)"] + reasons)
+                it["decision_reason"] = "; ".join(["Official theory lecture document (#محاضرة نظري)"] + reasons)
+            elif inferred_track == "practical":
+                it["tier"] = "CONFIRMED_PRACTICAL"
+                it["decision_reason"] = "; ".join(["Official practical lecture document (#محاضرة عملي)"] + reasons)
             else:
                 it["tier"] = "NEEDS_CONFIRMATION"
                 it["decision_reason"] = "Lecture document lacks explicit #نظري/#عملي tag and teacher track is unproven — confirm"
             continue
 
         if it["kind"] == "summary" and it["file_ext"] in DOC_SLIDE_EXTS:
-            if has_official_theory_docs:
+            has_official_for_track = (
+                has_official_practical_docs if inferred_track == "practical" else has_official_theory_docs
+            )
+            track_lbl = "Practical" if inferred_track == "practical" else "Theory"
+            if has_official_for_track:
                 it["tier"] = "NEEDS_CONFIRMATION"
-                it["decision_reason"] = "Committee summary (#ملخصات) while official slides/textbook exist — confirm as supplementary only"
+                it["decision_reason"] = f"{track_lbl} summary (#ملخصات) while official slides/reference exist — confirm as supplementary only"
             else:
                 it["tier"] = "NEEDS_CONFIRMATION"
-                it["decision_reason"] = "Committee summary (#ملخصات) with no official doctor slides posted yet — confirm using as primary"
+                it["decision_reason"] = f"{track_lbl} summary (#ملخصات) with no official instructor slides posted yet — confirm using as primary"
             continue
 
         it["tier"] = "NEEDS_CONFIRMATION"
@@ -862,11 +906,14 @@ def cmd_topics(args: argparse.Namespace) -> int:
     for t in topics:
         tid = int(t.get("id") or t.get("topicId") or 0)
         title = str(t.get("title") or t.get("name") or "")
+        wired = match_platform_subjects(title, subjects)
         entry = {
             "topic_id": tid,
             "title": title,
             "slug": slugify_topic(title),
-            "platform_code": match_platform_subject(title, subjects),
+            "platform_code": wired["theory"] or wired["practical"],
+            "theory_code": wired["theory"],
+            "practical_code": wired["practical"],
         }
         if topic_matches_term(title, term):
             matched.append(entry)
@@ -885,12 +932,14 @@ def cmd_topics(args: argparse.Namespace) -> int:
         return 0
 
     print(f"Chat: {chat_id} | Term Filter: <{term}> | Matched Subjects: {len(matched)}")
-    print("-" * 92)
-    print(f"{'TopicID':<10} {'Status':<14} {'Slug':<32} Title")
-    print("-" * 92)
+    print("-" * 104)
+    print(f"{'TopicID':<10} {'Theory/Lab Status':<24} {'Slug':<32} Title")
+    print("-" * 104)
     for m in matched:
-        st = f"WIRED:{m['platform_code']}" if m["platform_code"] else "NEW"
-        print(f"{m['topic_id']:<10} {st:<14} {m['slug']:<32} {m['title']}")
+        th = f"TH:{m['theory_code']}" if m["theory_code"] else "TH:NEW"
+        lb = f"LAB:{m['practical_code']}" if m["practical_code"] else "LAB:NEW"
+        st = f"{th} | {lb}"
+        print(f"{m['topic_id']:<10} {st:<24} {m['slug']:<32} {m['title']}")
     if special:
         print("\nSpecial Cross-Subject Topics:")
         for s in special:
@@ -938,7 +987,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     for t in selected:
         tid = int(t.get("id") or t.get("topicId") or 0)
         title = str(t.get("title") or t.get("name") or "")
-        platform_code = match_platform_subject(title, subjects)
+        wired = match_platform_subjects(title, subjects)
         msgs = fetch_all_topic_messages(tg, chat_id, tid)
         groups = group_albums(msgs)
         parsed_items = [parse_item_metadata(g) for g in groups]
@@ -949,7 +998,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "topic_id": tid,
                 "title": title,
                 "slug": slugify_topic(title),
-                "platform_code": platform_code,
+                "platform_code": wired["theory"] or wired["practical"],
+                "theory_code": wired["theory"],
+                "practical_code": wired["practical"],
                 "raw_message_count": len(msgs),
                 "logical_item_count": len(parsed_items),
                 **classified,
@@ -972,14 +1023,16 @@ def cmd_scan(args: argparse.Namespace) -> int:
         return 0
 
     print(f"Manifest saved: {out_path}")
-    print("=" * 96)
+    print("=" * 104)
     for tdata in manifest["topics"]:
-        st = f"WIRED:{tdata['platform_code']}" if tdata["platform_code"] else "NEW"
+        th = f"TH:{tdata['theory_code']}" if tdata.get("theory_code") else "TH:NEW"
+        lb = f"LAB:{tdata['practical_code']}" if tdata.get("practical_code") else "LAB:NEW"
         c = tdata["counts"]
         print(
-            f"\n[TOPIC {tdata['topic_id']}] {tdata['title']} ({st}) | "
+            f"\n[TOPIC {tdata['topic_id']}] {tdata['title']} ({th} | {lb}) | "
             f"msgs={tdata['raw_message_count']} items={tdata['logical_item_count']} | "
-            f"CONFIRMED={c.get('CONFIRMED_THEORY',0)} "
+            f"THEORY={c.get('CONFIRMED_THEORY',0)} "
+            f"PRACTICAL={c.get('CONFIRMED_PRACTICAL',0)} "
             f"CONFIRM_NEEDED={c.get('NEEDS_CONFIRMATION',0)} "
             f"INDEX={c.get('INDEX_REFERENCE',0)} "
             f"EXCLUDED={c.get('EXCLUDED',0)}"
@@ -992,6 +1045,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for it in tdata["items"]:
             if it["tier"] == "EXCLUDED" and not args.show_excluded:
                 continue
+            if args.track != "all" and it["tier"] != "INDEX_REFERENCE":
+                if it["effective_track"] != args.track and it["effective_track"] != "unknown":
+                    continue
             ids_str = (
                 f"#{it['member_msg_ids'][0]}..#{it['member_msg_ids'][-1]}"
                 if len(it["member_msg_ids"]) > 1
@@ -999,7 +1055,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
             )
             name_or_txt = it["file_name"] or it["text_preview"][:60]
             print(
-                f"  - [{it['tier']:<18}] {ids_str:<14} {it['date']} | {it['format']:<16} | "
+                f"  - [{it['tier']:<19}] {ids_str:<14} {it['date']} | {it['format']:<16} | "
                 f"track={it['effective_track']:<9} | {name_or_txt}"
             )
             print(f"      reason: {it['decision_reason']}")
@@ -1028,9 +1084,17 @@ def cmd_download(args: argparse.Namespace) -> int:
     if args.ids:
         explicit_ids = {int(x.strip().lstrip("#")) for x in args.ids.split(",") if x.strip()}
 
-    if not explicit_ids and args.tier != "confirmed":
+    allowed_tiers: set[str] = set()
+    if args.tier == "confirmed":
+        allowed_tiers = {"CONFIRMED_THEORY", "CONFIRMED_PRACTICAL"}
+    elif args.tier == "confirmed-theory":
+        allowed_tiers = {"CONFIRMED_THEORY"}
+    elif args.tier == "confirmed-practical":
+        allowed_tiers = {"CONFIRMED_PRACTICAL"}
+
+    if not explicit_ids and not allowed_tiers:
         print(
-            "Safety block: specify --ids <msg_id,...> or --tier confirmed. "
+            "Safety block: specify --ids <msg_id,...> or --tier confirmed|confirmed-theory|confirmed-practical. "
             "NEEDS_CONFIRMATION and EXCLUDED items require explicit --ids approval.",
             file=sys.stderr,
         )
@@ -1074,7 +1138,7 @@ def cmd_download(args: argparse.Namespace) -> int:
             if explicit_ids:
                 if explicit_ids & member_set:
                     selected_items.append(it)
-            elif args.tier == "confirmed" and it["tier"] == "CONFIRMED_THEORY":
+            elif it["tier"] in allowed_tiers:
                 selected_items.append(it)
 
         print(f"[TOPIC {tid}] {tdata['title']} -> {len(selected_items)} item(s) selected -> {dest_dir}")
@@ -1082,16 +1146,20 @@ def cmd_download(args: argparse.Namespace) -> int:
         for it in selected_items:
             pid = int(it["primary_msg_id"])
             members = [int(x) for x in it["member_msg_ids"]]
+            eff_track = str(it.get("effective_track") or "unknown")
+            track_sub = "theory" if eff_track == "theory" else "practical" if eff_track == "practical" else "unclassified"
+            item_dir = dest_dir / track_sub
+            item_dir.mkdir(parents=True, exist_ok=True)
 
             if it["format"] in ("text_only", "webpage"):
-                out_file = dest_dir / f"msg_{pid}_text.md"
+                out_file = item_dir / f"msg_{pid}_text.md"
                 urls_block = (
                     "\n## Extracted URLs\n" + "\n".join(f"- {u}" for u in it["urls"]) + "\n"
                     if it.get("urls")
                     else ""
                 )
                 out_file.write_text(
-                    f"# Telegram Post #{pid} ({it['date']})\n\n{it['full_text']}\n{urls_block}",
+                    f"# Telegram Post #{pid} ({it['date']} | track={eff_track})\n\n{it['full_text']}\n{urls_block}",
                     encoding="utf-8",
                 )
                 upsert_receipt_entry(
@@ -1099,23 +1167,24 @@ def cmd_download(args: argparse.Namespace) -> int:
                     {
                         "primary_msg_id": pid,
                         "member_msg_id": pid,
+                        "track": eff_track,
                         "path": str(out_file),
                         "size": out_file.stat().st_size,
                         "sha256": sha256_file(out_file),
                         "kind": "text_post",
                     },
                 )
-                print(f"  [SAVED TEXT] #{pid} -> {out_file.name}")
+                print(f"  [SAVED TEXT/{track_sub}] #{pid} -> {out_file.name}")
                 total_downloaded += 1
                 continue
 
             if it["media_type"] == "photo":
-                album_dir = dest_dir / f"album_{pid}"
+                album_dir = item_dir / f"album_{pid}"
                 album_dir.mkdir(parents=True, exist_ok=True)
                 for idx, mid in enumerate(members, start=1):
                     out_file = album_dir / f"p{idx:02d}_msg_{mid}.jpg"
                     if out_file.exists() and out_file.stat().st_size > 0:
-                        print(f"  [SKIP EXISTING] #{mid} -> {out_file.name}")
+                        print(f"  [SKIP EXISTING/{track_sub}] #{mid} -> {out_file.name}")
                     else:
                         run_tgcli(
                             tg,
@@ -1125,13 +1194,14 @@ def cmd_download(args: argparse.Namespace) -> int:
                         )
                         if not out_file.exists() or out_file.stat().st_size == 0:
                             raise RuntimeError(f"Zero-byte or missing download for photo #{mid}")
-                        print(f"  [DOWNLOADED] #{mid} -> {out_file.name} ({out_file.stat().st_size} bytes)")
+                        print(f"  [DOWNLOADED/{track_sub}] #{mid} -> {out_file.name} ({out_file.stat().st_size} bytes)")
                         time.sleep(args.delay)
                     upsert_receipt_entry(
                         receipt,
                         {
                             "primary_msg_id": pid,
                             "member_msg_id": mid,
+                            "track": eff_track,
                             "path": str(out_file),
                             "size": out_file.stat().st_size,
                             "sha256": sha256_file(out_file),
@@ -1143,9 +1213,9 @@ def cmd_download(args: argparse.Namespace) -> int:
 
             # Document download (guaranteed single-document item per group_albums)
             raw_name = sanitize_filename(it["file_name"] or f"msg_{pid}.bin", fallback=f"msg_{pid}.bin")
-            out_file = dest_dir / f"msg_{pid}_{raw_name}"
+            out_file = item_dir / f"msg_{pid}_{raw_name}"
             if out_file.exists() and out_file.stat().st_size > 0:
-                print(f"  [SKIP EXISTING] #{pid} -> {out_file.name}")
+                print(f"  [SKIP EXISTING/{track_sub}] #{pid} -> {out_file.name}")
             else:
                 run_tgcli(
                     tg,
@@ -1155,7 +1225,7 @@ def cmd_download(args: argparse.Namespace) -> int:
                 )
                 if not out_file.exists() or out_file.stat().st_size == 0:
                     raise RuntimeError(f"Zero-byte or missing download for document #{pid}")
-                print(f"  [DOWNLOADED] #{pid} -> {out_file.name} ({out_file.stat().st_size} bytes)")
+                print(f"  [DOWNLOADED/{track_sub}] #{pid} -> {out_file.name} ({out_file.stat().st_size} bytes)")
                 time.sleep(args.delay)
 
             zip_entries = inspect_zip_contents(out_file)
@@ -1164,6 +1234,7 @@ def cmd_download(args: argparse.Namespace) -> int:
                 {
                     "primary_msg_id": pid,
                     "member_msg_id": pid,
+                    "track": eff_track,
                     "path": str(out_file),
                     "size": out_file.stat().st_size,
                     "sha256": sha256_file(out_file),
@@ -1197,9 +1268,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_topics.add_argument("--json", action="store_true", help="Output JSON")
     p_topics.set_defaults(func=cmd_topics)
 
-    p_scan = sub.add_parser("scan", help="Scan ALL messages in topic(s) and build certainty manifest")
+    p_scan = sub.add_parser("scan", help="Scan ALL messages in topic(s) and build Dual-Track certainty manifest")
     p_scan.add_argument("--term", default="3.2", help="Academic Year.Term tag (default: 3.2)")
     p_scan.add_argument("--topic", default=None, help="Specific topic ID (or comma-separated IDs)")
+    p_scan.add_argument(
+        "--track",
+        choices=["all", "theory", "practical"],
+        default="all",
+        help="Filter printed items by track (manifest always captures full Dual-Track data)",
+    )
     p_scan.add_argument("--chat", default=None, help="Optional explicit Telegram chat ID")
     p_scan.add_argument("--discover", action="store_true", help="Force chat discovery by title")
     p_scan.add_argument("--out", default=None, help="Output manifest JSON path")
@@ -1210,12 +1287,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_dl = sub.add_parser("download", help="Safely download ONLY approved/confirmed items from a manifest")
     p_dl.add_argument("--manifest", required=True, help="Path to manifest JSON created by `scan`")
     p_dl.add_argument("--topic", type=int, default=None, help="Restrict download to one topic ID")
-    p_dl.add_argument("--ids", default=None, help="Comma-separated primary message IDs explicitly approved")
+    p_dl.add_argument("--ids", default=None, help="Comma-separated message IDs explicitly approved")
     p_dl.add_argument(
         "--tier",
-        choices=["confirmed"],
+        choices=["confirmed", "confirmed-theory", "confirmed-practical"],
         default=None,
-        help="Download all CONFIRMED_THEORY items (never auto-downloads NEEDS_CONFIRMATION)",
+        help="Download confirmed Theory, Practical, or both (never auto-downloads NEEDS_CONFIRMATION)",
     )
     p_dl.add_argument("--dest", default=None, help="Override download directory")
     p_dl.add_argument("--delay", type=float, default=2.0, help="Seconds between downloads (FloodWait guard)")

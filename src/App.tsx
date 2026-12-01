@@ -1421,11 +1421,24 @@ export const App: React.FC = () => {
       ? Math.min(100, Math.max(0, (answeredQuestionsCount / totalQuestionsCount) * 100))
       : 0;
 
+  const linkedTrackSubject = useMemo(() => {
+    if (currentSubjectMeta.track === "practical" && currentSubjectMeta.parent_subject_code) {
+      return subjects.find((s) => s.code === currentSubjectMeta.parent_subject_code) || null;
+    }
+    return (
+      subjects.find(
+        (s) => s.track === "practical" && s.parent_subject_code === currentSubjectMeta.code
+      ) || null
+    );
+  }, [subjects, currentSubjectMeta]);
+
   return (
     <div className="app-shell">
       {/* التوبار الحركي الممتد المطابق للقالب الأصلي */}
       <UnifiedAppHeader
         currentSubject={currentSubjectMeta}
+        linkedTrackSubject={linkedTrackSubject}
+        onSwitchSubject={(code) => setCurrentSubjectCode(code)}
         activeView={activeView}
         onSelectView={handleSelectView}
         onOpenPortal={() => setIsPortalOpen(true)}

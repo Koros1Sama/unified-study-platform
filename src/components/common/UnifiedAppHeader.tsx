@@ -29,6 +29,8 @@ export const THEME_LIST = [
 
 interface UnifiedAppHeaderProps {
   currentSubject: SubjectMeta;
+  linkedTrackSubject?: SubjectMeta | null;
+  onSwitchSubject?: (code: string) => void;
   activeView: ActiveView;
   onSelectView: (view: ActiveView) => void;
   onOpenPortal: () => void;
@@ -77,6 +79,8 @@ interface UnifiedAppHeaderProps {
 
 export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   currentSubject,
+  linkedTrackSubject = null,
+  onSwitchSubject,
   activeView,
   onSelectView,
   onOpenPortal,
@@ -390,10 +394,53 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
             </span>
             <small id="brandSub">
               {currentSubject.professor_name ? `${currentSubject.professor_name} · ` : ""}
+              {currentSubject.track === "practical" ? "عملي · " : ""}
               {currentSubject.term === 1 ? "أرشيف ت1" : `ترم ${currentSubject.term}`}
             </small>
           </span>
         </div>
+
+        {/* مبدّل فوري بين المسار النظري والمسار العملي عندما تملك المادة مسارين مرتبطين */}
+        {linkedTrackSubject && onSwitchSubject && (
+          <div
+            className="track-switch-pill"
+            role="group"
+            aria-label="التبديل بين المسار النظري والمسار العملي"
+          >
+            <button
+              type="button"
+              className={`track-switch-btn ${currentSubject.track !== "practical" ? "active" : ""}`}
+              onClick={() => {
+                if (currentSubject.track === "practical") {
+                  onSwitchSubject(linkedTrackSubject.code);
+                }
+              }}
+              title={
+                currentSubject.track === "practical"
+                  ? `التبديل إلى النظري — ${linkedTrackSubject.professor_name}`
+                  : "المسار النظري (مفتوح الآن)"
+              }
+            >
+              نظري
+            </button>
+            <button
+              type="button"
+              className={`track-switch-btn is-lab ${currentSubject.track === "practical" ? "active" : ""}`}
+              onClick={() => {
+                if (currentSubject.track !== "practical") {
+                  onSwitchSubject(linkedTrackSubject.code);
+                }
+              }}
+              title={
+                currentSubject.track !== "practical"
+                  ? `التبديل إلى العملي — ${linkedTrackSubject.professor_name}`
+                  : "المسار العملي (مفتوح الآن)"
+              }
+            >
+              عملي
+            </button>
+          </div>
+        )}
 
         {/* Central Segmented Pills Navigation — تمرير سلس بدون قص أي تبويب */}
         <div className="top-nav-shell">
@@ -426,7 +473,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               className={`seg-pill ${activeView === "summary" ? "active" : ""}`}
               style={{ display: can("summary") ? undefined : "none" }}
               onClick={() => onSelectView("summary")}
-              title="الملخص النظري الشامل"
+              title={currentSubject.track === "practical" ? "الملخص العملي الشامل" : "الملخص النظري الشامل"}
             >
               <Icons.Summary size={16} />
               <span>الملخص</span>

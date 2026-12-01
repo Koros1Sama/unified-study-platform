@@ -76,6 +76,18 @@ function main() {
     if (subj.page_layout && !["slides", "book"].includes(subj.page_layout)) {
       errors.push(`[${subj.code}] Invalid page_layout: ${subj.page_layout}`);
     }
+    if (subj.track && !["theory", "practical"].includes(subj.track)) {
+      errors.push(`[${subj.code}] Invalid track: ${subj.track}`);
+    }
+    if (subj.parent_subject_code) {
+      if (subj.parent_subject_code === subj.code) {
+        errors.push(`[${subj.code}] parent_subject_code cannot reference itself`);
+      } else if (!subjects.some((s) => s.code === subj.parent_subject_code)) {
+        errors.push(
+          `[${subj.code}] parent_subject_code="${subj.parent_subject_code}" not found in subjects.json`
+        );
+      }
+    }
 
     const bundlePath = path.join(PUBLIC_DIR, "data", subj.code, "bundle.json");
     if (!fs.existsSync(bundlePath)) {
@@ -212,7 +224,7 @@ function main() {
     }
 
     stats.push(
-      `  ✓ ${subj.code.toUpperCase().padEnd(4)} | layout=${(subj.page_layout || "slides").padEnd(6)} | v${subj.bundle_version} | slides=${String(slides.length).padStart(3)} | lab=${String(labSlides.length).padStart(3)} | questions=${String(questions.length).padStart(3)}`
+      `  ✓ ${subj.code.toUpperCase().padEnd(8)} | track=${(subj.track || "theory").padEnd(9)} | layout=${(subj.page_layout || "slides").padEnd(6)} | v${subj.bundle_version} | slides=${String(slides.length).padStart(3)} | lab=${String(labSlides.length).padStart(3)} | questions=${String(questions.length).padStart(3)}`
     );
   }
 

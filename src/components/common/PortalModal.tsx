@@ -122,8 +122,33 @@ export const PortalModal: React.FC<PortalModalProps> = ({
     };
   }, [isOpen, isGradeSheetOpen, onClose]);
 
-  const term2Subjects = useMemo(() => subjects.filter((s) => s.term === 2), [subjects]);
-  const term1Subjects = useMemo(() => subjects.filter((s) => s.term === 1), [subjects]);
+  const practicalByParent = useMemo(() => {
+    const map = new Map<string, SubjectMeta>();
+    for (const s of subjects) {
+      if (s.track === "practical" && s.parent_subject_code) {
+        map.set(s.parent_subject_code, s);
+      }
+    }
+    return map;
+  }, [subjects]);
+
+  const term2Subjects = useMemo(() => {
+    const t2 = subjects.filter((s) => s.term === 2);
+    const parentCodes = new Set(t2.filter((s) => s.track !== "practical").map((s) => s.code));
+    // إخفاء العملي المرتبط بأب موجود في نفس الترم من الشبكة الرئيسية لأنه يُعرض كشريط تبديل مدمج داخل بطاقة الأب
+    return t2.filter((s) => !(s.track === "practical" && s.parent_subject_code && parentCodes.has(s.parent_subject_code)));
+  }, [subjects]);
+
+  const term2PracticalCount = useMemo(
+    () => subjects.filter((s) => s.term === 2 && s.track === "practical").length,
+    [subjects]
+  );
+
+  const term1Subjects = useMemo(() => {
+    const t1 = subjects.filter((s) => s.term === 1);
+    const parentCodes = new Set(t1.filter((s) => s.track !== "practical").map((s) => s.code));
+    return t1.filter((s) => !(s.track === "practical" && s.parent_subject_code && parentCodes.has(s.parent_subject_code)));
+  }, [subjects]);
 
   const allGradeCourses = useMemo(
     () => buildAllGradeCourses(subjects, gradesState.customCourses),
@@ -236,7 +261,10 @@ export const PortalModal: React.FC<PortalModalProps> = ({
   const ringDashOffset = ringCircumference * (1 - term2Ratio);
 
   const renderSubjectCard = (s: SubjectMeta, isArchived: boolean) => {
+    const labTwin = s.track !== "practical" ? practicalByParent.get(s.code) || null : null;
     const isSelected = s.code === currentSubjectCode;
+    const isLabSelected = Boolean(labTwin && labTwin.code === currentSubjectCode);
+    const isCardActive = isSelected || isLabSelected;
     const g = gradesState.grades[s.code];
     const pending = isGradePending(g);
     const complete = isGradeComplete(g);
@@ -292,7 +320,7 @@ export const PortalModal: React.FC<PortalModalProps> = ({
     return (
       <div
         key={s.code}
-        className={`hub-sub-card ${isSelected ? "is-current" : ""} ${isArchived ? "is-archived" : ""}`}
+        className={`hub-sub-card ${isCardActive ? "is-current" : ""} ${isArchived ? "is-archived" : ""}`}
         onClick={() => {
           onSelectSubject(s.code);
           onClose();
@@ -320,10 +348,24 @@ export const PortalModal: React.FC<PortalModalProps> = ({
                 : undefined
             }
           >
-            {renderSubjectIcon(s.icon_name, s.code, s.page_layout)}
+            {s.track === "practical" ? (
+              <Icons.Lab size={21} />
+            ) : (
+              renderSubjectIcon(s.icon_name, s.code, s.page_layout)
+            )}
           </div>
           <div className="hub-sub-badges">
-            {isSelected && <span className="hub-pill is-active-now">مفتوحة الآن</span>}
+            {isCardActive && (
+              <span className="hub-pill is-active-now">
+                {isLabSelected ? "مفتوحة الآن (عملي)" : "مفتوحة الآن"}
+              </span>
+            )}
+            {s.track === "practical" && (
+              <span className="hub-pill is-lab">
+                <Icons.Lab size={11} />
+                عملي
+              </span>
+            )}
             {isArchived ? (
               <span className="hub-pill is-arch">أرشيف ت1</span>
             ) : (
@@ -439,8 +481,45 @@ export const PortalModal: React.FC<PortalModalProps> = ({
           )}
         </div>
 
+        {labTwin && (
+          <button
+            type="button"
+            className={`hub-lab-link ${isLabSelected ? "is-active" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectSubject(labTwin.code);
+              onClose();
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            title={`فتح المسار العملي المنفصل (${labTwin.professor_name})`}
+          >
+            <span className="hub-lab-link-info">
+              <Icons.Lab size={14} />
+              <strong>عملي: {labTwin.professor_name}</strong>
+              <small>
+                {typeof labTwin.lectures_count === "number" && labTwin.lectures_count > 0
+                  ? `${labTwin.lectures_count} جلسة`
+                  : ""}
+                {typeof labTwin.questions_count === "number" && labTwin.questions_count > 0
+                  ? ` · ${labTwin.questions_count} سؤال`
+                  : ""}
+              </small>
+            </span>
+            <span className="hub-lab-link-cta">
+              <span>{isLabSelected ? "مفتوح" : "فتح العملي"}</span>
+              <Icons.ArrowLeft size={13} />
+            </span>
+          </button>
+        )}
+
         <div className="hub-sub-go">
-          <span>{isSelected ? "متابعة المراجعة في هذا المقرر" : "افتح المقرر للمراجعة"}</span>
+          <span>
+            {isSelected
+              ? "متابعة المراجعة في هذا المقرر"
+              : labTwin
+                ? "افتح المسار النظري للمراجعة"
+                : "افتح المقرر للمراجعة"}
+          </span>
           <Icons.ArrowLeft size={15} />
         </div>
       </div>
@@ -744,7 +823,11 @@ export const PortalModal: React.FC<PortalModalProps> = ({
                   <Icons.GraduationCap size={17} />
                 </span>
                 <h2>مواد الفصل الدراسي الثاني (الترم الحالي)</h2>
-                <span className="count-pill">{term2Subjects.length} مواد جاهزة</span>
+                <span className="count-pill">
+                  {term2PracticalCount > 0
+                    ? `${term2Subjects.length} مواد · ${term2PracticalCount} مسار عملي`
+                    : `${term2Subjects.length} مواد جاهزة`}
+                </span>
               </div>
               {onRequestSubject && (
                 <button

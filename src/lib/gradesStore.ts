@@ -374,7 +374,8 @@ export function buildAllGradeCourses(
       id: s.code,
       name_ar: s.name_ar,
       name_en: s.name_en,
-      term: s.term === 1 ? 1 : 2
+      term: s.term === 1 ? 1 : 2,
+      isLab: s.track === "practical"
     });
   }
 

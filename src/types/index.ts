@@ -4,6 +4,7 @@
 // ==============================================================================
 
 export type SubjectCode = string;
+export type SubjectTrack = "theory" | "practical";
 
 export interface SubjectMeta {
   code: string;
@@ -13,6 +14,8 @@ export interface SubjectMeta {
   professor_name: string;
   accent_color: string;
   icon_name?: string;
+  track?: SubjectTrack; // "theory" (default) | "practical" (first-class practical exam bundle)
+  parent_subject_code?: string; // links practical bundle (e.g. "alg_lab") <-> theory bundle ("alg")
   is_active?: boolean;
   lectures_count?: number;
   questions_count?: number;
@@ -21,7 +24,7 @@ export interface SubjectMeta {
   has_lab?: boolean;
   lab_url?: string;
   lab_title?: string;
-  data_status?: "full" | "theory-only" | "pending";
+  data_status?: "full" | "theory-only" | "practical-only" | "pending";
   arabic_only?: boolean;
   source_language?: "ar" | "en" | "mixed";
   page_layout?: "slides" | "book";
