@@ -45,6 +45,13 @@ export function resolveAssetUrl(url?: string): string {
   return `${BASE_URL}${cleanPath}`;
 }
 
+export function resolveLocalAssetUrl(url?: string): string {
+  if (!url) return "";
+  if (/^(https?:|\/\/|data:|blob:)/i.test(url)) return url;
+  const cleanPath = url.replace(/^\/+/, "");
+  return `${BASE_URL}${cleanPath}`;
+}
+
 function resolveDataPath(path: string): string {
   return resolveAssetUrl(path);
 }

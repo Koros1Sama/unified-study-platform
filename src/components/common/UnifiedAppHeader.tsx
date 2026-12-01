@@ -127,6 +127,9 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   const [openSettingGroup, setOpenSettingGroup] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const isBookLayout = currentSubject.page_layout === "book";
+  const isArabicOnly = Boolean(
+    currentSubject.arabic_only || currentSubject.source_language === "ar"
+  );
   const lastScrollY = useRef(0);
   const anchorScrollY = useRef(0);
   const scrollDirRef = useRef<"up" | "down" | null>(null);
@@ -888,7 +891,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                 </div>
                 <div className="set-acc-head-meta">
                   <span className="set-acc-badge">
-                    {currentSubject.arabic_only
+                    {isArabicOnly
                       ? `${expMode === "always" ? "شرح دائم" : expMode === "wrong_only" ? "عند الخطأ" : "يدوي"}`
                       : `${languageMode === "smart" ? "ذكي" : languageMode === "en" ? "English" : languageMode === "ar" ? "عربي" : "الاثنين"} · ${expMode === "always" ? "شرح دائم" : expMode === "wrong_only" ? "عند الخطأ" : "يدوي"}`}
                   </span>
@@ -901,7 +904,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               {openSettingGroup === "qbank" && (
                 <div className="set-acc-body">
                   {/* لغة أسئلة البنك */}
-                  {!currentSubject.arabic_only && (
+                  {!isArabicOnly && (
                     <div className="setgroup">
                       <div className="setlabel">
                         <Icons.Translate size={16} />
@@ -1074,7 +1077,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                 </div>
                 <div className="set-acc-head-meta">
                   <span className="set-acc-badge">
-                    {currentSubject.arabic_only
+                    {isArabicOnly
                       ? `${autoExplainSlides ? "شرح تلقائي" : "شرح يدوي"}`
                       : `${autoTranslateSlides ? "ترجمة تلقائية" : "الأصل الإنجليزي"} · ${autoExplainSlides ? "شرح تلقائي" : "شرح يدوي"}`}
                   </span>
@@ -1092,7 +1095,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                       <span>عرض وتخصيص السلايدات</span>
                     </div>
                     <div className="setopts">
-                      {!currentSubject.arabic_only && (
+                      {!isArabicOnly && (
                         <button
                           type="button"
                           className={`set-opt ${autoTranslateSlides ? "on" : ""}`}

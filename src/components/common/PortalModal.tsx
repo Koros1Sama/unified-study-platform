@@ -47,13 +47,17 @@ interface SubjectLiveStats {
   seenSlides: number;
 }
 
-function renderSubjectIcon(iconName?: string, code?: string) {
+function renderSubjectIcon(iconName?: string, code?: string, pageLayout?: "slides" | "book") {
+  if (pageLayout === "book" || code === "phy") return <Icons.BookOpen size={21} />;
   const key = (iconName || code || "").toLowerCase();
   if (key.includes("shield") || code === "sec") return <Icons.Shield size={21} />;
   if (key.includes("layers") || code === "se") return <Icons.Layers size={21} />;
   if (key.includes("award") || code === "pm") return <Icons.Award size={21} />;
   if (key.includes("compass") || code === "rm") return <Icons.Explorer size={21} />;
-  if (code === "phy") return <Icons.BookOpen size={21} />;
+  if (key.includes("brain") || key.includes("interactive")) return <Icons.Interactive size={21} />;
+  if (key.includes("layout") || key.includes("grid")) return <Icons.Grid size={21} />;
+  if (key.includes("code") || key.includes("lab")) return <Icons.Lab size={21} />;
+  if (key.includes("cpu")) return <Icons.Patterns size={21} />;
   return <Icons.Slides size={21} />;
 }
 
@@ -316,7 +320,7 @@ export const PortalModal: React.FC<PortalModalProps> = ({
                 : undefined
             }
           >
-            {renderSubjectIcon(s.icon_name, s.code)}
+            {renderSubjectIcon(s.icon_name, s.code, s.page_layout)}
           </div>
           <div className="hub-sub-badges">
             {isSelected && <span className="hub-pill is-active-now">مفتوحة الآن</span>}

@@ -353,7 +353,7 @@ export function buildReportAgentPrompt(rep: ContentReportRecord): string {
     "**المطلوب منك:**",
     "1. افحص الموضع الفعلي في ملفات المصدر / `bundle.json` (وعبر `node scripts/triage-submissions.mjs show " + rep.id.slice(0, 8) + "`).",
     "2. تحقّق بدليل قاطع هل الخطأ حقيقي أم لا، واعرض لي النتيجة.",
-    "3. إن كان صحيحاً، أصلحه في المصدر وشغّل `npm run build:data && npm run check:data && npm run build` ثم حدّث حالة البلاغ في Supabase إلى `resolved` مع ملاحظة بما تم إصلاحه."
+    "3. إن كان صحيحاً، أصلحه في المصدر الصحيح، ارفع `BUNDLE_VERSION` إذا عُدّلت البيانات، شغّل `npm run build:data; npm run check:data; npx tsc --noEmit; npm run build`، وانقل حالة البلاغ في Supabase إلى `in_progress` مع ملاحظة بما تم إصلاحه حتى أتحقق منه بنفسي (أو `resolved` إذا طلبت منك إغلاقه مباشرة)."
   ].filter(Boolean);
   return lines.join("\n");
 }
@@ -377,9 +377,9 @@ export function buildRequestAgentPrompt(req: SubjectRequestRecord): string {
     req.admin_note ? `- **ملاحظة المشرف:** ${req.admin_note}` : "",
     "",
     "**المطلوب منك:**",
-    "1. افتح رابط منشور تيليجرام عبر `tgcli` وافحص الملفات/المحتوى المرفق فيه.",
-    "2. أعطني ملخصاً سريعاً بالمحتوى الموجود (عدد الملفات/السلايدات/الأسئلة) وخطة تحويله للمنصة قبل البدء بالتنفيذ.",
-    "3. بعد موافقتي وإتمام الإضافة، حدّث حالة الطلب في Supabase عبر `node scripts/triage-submissions.mjs update " + req.id.slice(0, 8) + " --status completed`."
+    "1. اقرأ الدستور المرجعي للمنصة في `D:\\College\\Coursework\\HW\\MASTER_VIEWER_PROMPT.md`، ثم افتح رابط منشور تيليجرام عبر `tgcli` وافحص الملفات/المحتوى المرفق فيه.",
+    "2. أعطني ملخصاً سريعاً بالمحتوى الموجود (عدد الملفات/السلايدات/الأسئلة) وخطة تحويله وفق الدستور المرجعي قبل البدء بالتنفيذ.",
+    "3. بعد موافقتي وإتمام الإضافة والتحقق من البوابات، حدّث حالة الطلب في Supabase عبر `node scripts/triage-submissions.mjs update " + req.id.slice(0, 8) + " --status completed`."
   ].filter(Boolean);
   return lines.join("\n");
 }

@@ -35,16 +35,22 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ -n "${VITE_SLIDES_CDN_URL:-}" ] && [ -d "public/slides" ]; then
-            SAMPLE_SLIDE=$(find public/slides -type f -name '*.webp' ! -name '*.ar.webp' | head -n 1 || true)
-            if [ -n "$SAMPLE_SLIDE" ]; then
-              REL_PATH="${SAMPLE_SLIDE#public/}"
-              if curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_PATH}" >/dev/null 2>&1; then
-                echo "Verified R2 CDN serves ${REL_PATH} — pruning public/slides from CI runner to keep Vercel deploy <5MB"
-                rm -rf public/slides
-              else
-                echo "R2 CDN not yet populated for ${REL_PATH} — keeping local public/slides for this deploy"
+            for SUBJ_DIR in public/slides/*/; do
+              [ -d "$SUBJ_DIR" ] || continue
+              FIRST_SLIDE=$(find "$SUBJ_DIR" -type f -name '*.webp' ! -name '*.ar.webp' | sort | head -n 1 || true)
+              LAST_SLIDE=$(find "$SUBJ_DIR" -type f -name '*.webp' ! -name '*.ar.webp' | sort | tail -n 1 || true)
+              if [ -n "$FIRST_SLIDE" ]; then
+                REL_FIRST="${FIRST_SLIDE#public/}"
+                REL_LAST="${LAST_SLIDE#public/}"
+                if curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_FIRST}" >/dev/null 2>&1 && \
+                   curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_LAST}" >/dev/null 2>&1; then
+                  echo "Verified R2 CDN serves ${SUBJ_DIR} (${REL_FIRST} & ${REL_LAST}) — pruning from CI runner"
+                  rm -rf "$SUBJ_DIR"
+                else
+                  echo "R2 CDN not yet populated for ${SUBJ_DIR} — keeping local slides in bundle for safe zero-404 deploy"
+                fi
               fi
-            fi
+            done
           fi
           npm run build
 
@@ -95,6 +101,7 @@ jobs:
               -d "$payload" >/dev/null
             echo "Synced Vercel env: $key"
           }
+          upsert_vercel_env "VITE_SLIDES_CDN_URL" "${VITE_SLIDES_CDN_URL:-}" "plain"
           upsert_vercel_env "VITE_SUPABASE_URL" "${VITE_SUPABASE_URL:-}" "plain"
           upsert_vercel_env "VITE_SUPABASE_ANON_KEY" "${VITE_SUPABASE_ANON_KEY:-}" "plain"
           upsert_vercel_env "SUPABASE_URL" "${SUPABASE_URL:-}" "plain"

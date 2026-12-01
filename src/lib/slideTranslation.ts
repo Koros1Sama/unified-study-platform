@@ -11,6 +11,7 @@ export interface SlideTranslationEntry {
   ar_key?: string;
   lang?: string;
   rv?: number;
+  orig_rv?: number;
 }
 
 export interface SlideTranslationManifest {
@@ -34,6 +35,18 @@ export function normalizeSlideKey(imageUrl?: string): string {
   const idx = noQuery.indexOf("slides/");
   if (idx >= 0) return noQuery.slice(idx);
   return noQuery.replace(/^\/+/, "");
+}
+
+export function resolveOriginalSlideUrl(imageUrl?: string): string {
+  if (!imageUrl) return "";
+  const resolved = resolveAssetUrl(imageUrl);
+  if (!resolved || /^(data:|blob:)/i.test(resolved)) return resolved;
+  const key = normalizeSlideKey(imageUrl);
+  const origRv = cachedManifest?.slides?.[key]?.orig_rv;
+  if (typeof origRv === "number" && origRv > 1 && !resolved.includes("?")) {
+    return `${resolved}?rv=${origRv}`;
+  }
+  return resolved;
 }
 
 /**

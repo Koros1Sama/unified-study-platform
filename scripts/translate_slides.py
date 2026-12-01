@@ -1065,7 +1065,14 @@ async def translate_all_slides(
         _, sha_hex = file_md5_sha256(path)
 
         if subj in arabic_subjects:
-            slides_map[key] = {"sha256": sha_hex, "status": "skipped_arabic"}
+            prev_entry = slides_map.get(key) if isinstance(slides_map.get(key), dict) else {}
+            prev_sha = prev_entry.get("sha256")
+            prev_orig_rv = int(prev_entry.get("orig_rv") or 1)
+            next_orig_rv = prev_orig_rv + 1 if (prev_sha and prev_sha != sha_hex) else prev_orig_rv
+            entry = {"sha256": sha_hex, "status": "skipped_arabic"}
+            if next_orig_rv > 1:
+                entry["orig_rv"] = next_orig_rv
+            slides_map[key] = entry
             skipped_subject_ar += 1
             continue
 
@@ -1156,8 +1163,15 @@ async def translate_all_slides(
                     slides_map[key] = {"sha256": sha_hex, "status": "failed", "error": str(last_err)[:180]}
                     print(f"[Lens] FAILED ({stats['done']}/{len(todo)}) {key}: {last_err}")
                 elif is_predominantly_arabic(ocr_text, detected_lang) or not overlay_bytes:
+                    prev_entry = slides_map.get(key) or {}
+                    prev_sha = prev_entry.get("sha256")
+                    prev_orig_rv = int(prev_entry.get("orig_rv") or 1)
+                    next_orig_rv = prev_orig_rv + 1 if (prev_sha and prev_sha != sha_hex) else prev_orig_rv
                     stats["skipped_arabic"] += 1
-                    slides_map[key] = {"sha256": sha_hex, "status": "skipped_arabic", "lang": detected_lang}
+                    entry = {"sha256": sha_hex, "status": "skipped_arabic", "lang": detected_lang}
+                    if next_orig_rv > 1:
+                        entry["orig_rv"] = next_orig_rv
+                    slides_map[key] = entry
                 else:
                     client.put_object(
                         Bucket=bucket,
@@ -1166,15 +1180,23 @@ async def translate_all_slides(
                         ContentType="image/webp",
                         CacheControl="public, max-age=31536000, immutable",
                     )
-                    prev_rv = int(slides_map.get(key, {}).get("rv") or manifest.get("render_version") or RENDER_VERSION)
-                    next_rv = prev_rv + 1 if force else max(RENDER_VERSION, prev_rv)
+                    prev_entry = slides_map.get(key) or {}
+                    prev_rv = int(prev_entry.get("rv") or manifest.get("render_version") or RENDER_VERSION)
+                    prev_sha = prev_entry.get("sha256")
+                    sha_changed = bool(prev_sha and prev_sha != sha_hex)
+                    prev_orig_rv = int(prev_entry.get("orig_rv") or 1)
+                    next_orig_rv = prev_orig_rv + 1 if sha_changed else prev_orig_rv
+                    next_rv = prev_rv + 1 if (force or sha_changed) else max(RENDER_VERSION, prev_rv)
                     stats["translated"] += 1
-                    slides_map[key] = {
+                    entry = {
                         "sha256": sha_hex,
                         "status": "translated",
                         "ar_key": ar_key,
                         "rv": next_rv,
                     }
+                    if next_orig_rv > 1:
+                        entry["orig_rv"] = next_orig_rv
+                    slides_map[key] = entry
 
                 dirty_since_save += 1
                 if dirty_since_save >= 25 or stats["done"] == len(todo):

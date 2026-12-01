@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build data bundles
+        run: npm run build:data
+
       - name: Verify data and assets integrity
         run: npm run check:data
 
@@ -43,7 +46,19 @@ jobs:
         run: |
           npm run build
           if [ -n "${VITE_SLIDES_CDN_URL:-}" ] && [ -d "dist/slides" ]; then
-            rm -rf dist/slides
+            for SUBJ_DIR in dist/slides/*/; do
+              [ -d "$SUBJ_DIR" ] || continue
+              FIRST_SLIDE=$(find "$SUBJ_DIR" -type f -name '*.webp' ! -name '*.ar.webp' | sort | head -n 1 || true)
+              LAST_SLIDE=$(find "$SUBJ_DIR" -type f -name '*.webp' ! -name '*.ar.webp' | sort | tail -n 1 || true)
+              if [ -n "$FIRST_SLIDE" ]; then
+                REL_FIRST="${FIRST_SLIDE#dist/}"
+                REL_LAST="${LAST_SLIDE#dist/}"
+                if curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_FIRST}" >/dev/null 2>&1 && \
+                   curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_LAST}" >/dev/null 2>&1; then
+                  rm -rf "$SUBJ_DIR"
+                fi
+              fi
+            done
           fi
 
       - name: Setup Pages

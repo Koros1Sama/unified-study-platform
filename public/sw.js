@@ -5,8 +5,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v38";
-const RUNTIME = "usp-runtime-v38";
+const CORE = "usp-core-v39";
+const RUNTIME = "usp-runtime-v39";
 
 const CORE_ASSETS = [
   "./",
@@ -140,9 +140,9 @@ self.addEventListener("fetch", (e) => {
       return;
     }
 
-    const isVersionedTranslated = url.pathname.endsWith(".ar.webp") && url.searchParams.has("rv");
+    const isVersionedSlide = url.searchParams.has("rv");
     e.respondWith(
-      caches.match(req.url, { ignoreSearch: !isVersionedTranslated }).then((cached) => {
+      caches.match(req.url, { ignoreSearch: !isVersionedSlide }).then((cached) => {
         if (cached) return cached;
         return fetch(new Request(req.url, { mode: "cors", credentials: "omit" }))
           .then((res) => {

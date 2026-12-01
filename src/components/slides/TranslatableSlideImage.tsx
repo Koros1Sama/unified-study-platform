@@ -6,8 +6,8 @@
 
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Icons } from "../icons/SvgIcons";
-import { resolveAssetUrl } from "../../lib/dataService";
-import { resolveTranslatedSlideUrl } from "../../lib/slideTranslation";
+import { resolveLocalAssetUrl } from "../../lib/dataService";
+import { resolveOriginalSlideUrl, resolveTranslatedSlideUrl } from "../../lib/slideTranslation";
 import type { SlideImageMode, SmartBandTrigger } from "../../types";
 
 export interface TranslatableSlideImageProps {
@@ -148,6 +148,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   const customTouchYRef = useRef<number | null>(null);
 
   const [arBroken, setArBroken] = useState(false);
+  const [useLocalEnFallback, setUseLocalEnFallback] = useState(false);
   const [band, setBand] = useState<BandState>(INACTIVE_BAND);
   // في وضع «بالضغط» نثبّت الشريط بنسبة مئوية على السلايد نفسه حتى يبقى على نفس السطر أثناء التمرير أو التكبير
   const [pinnedRelPct, setPinnedRelPct] = useState<number | null>(null);
@@ -158,6 +159,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
   useEffect(() => {
     setArBroken(false);
+    setUseLocalEnFallback(false);
     setBand(INACTIVE_BAND);
     customTouchYRef.current = null;
     setPinnedRelPct(null);
@@ -179,7 +181,9 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     }
   }, [smartPaused]);
 
-  const enSrc = resolveAssetUrl(imageUrl);
+  const cdnEnSrc = resolveOriginalSlideUrl(imageUrl);
+  const localEnSrc = resolveLocalAssetUrl(imageUrl);
+  const enSrc = useLocalEnFallback ? localEnSrc : cdnEnSrc;
   const arSrc = resolveTranslatedSlideUrl(imageUrl);
   const translationReady = canTranslate && Boolean(arSrc) && !arBroken;
 
@@ -532,6 +536,10 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         onError={(e) => {
           if (showingFullAr) {
             setArBroken(true);
+            return;
+          }
+          if (!useLocalEnFallback && cdnEnSrc !== localEnSrc) {
+            setUseLocalEnFallback(true);
             return;
           }
           onErrorFallback?.(e);

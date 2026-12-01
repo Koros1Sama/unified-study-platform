@@ -1643,6 +1643,9 @@ function toPatternCase(item) {
 function buildPatterns(data) {
   const raw = data.patterns;
   if (!raw) return undefined;
+  if (Array.isArray(raw.rules) && raw.rules.length > 0) {
+    return raw;
+  }
 
   const rules = [
     {
@@ -1797,8 +1800,14 @@ function copySlides(sourceDir, targetCode, lab = false) {
     fs.mkdirSync(targetDir, { recursive: true });
     const files = fs.readdirSync(lectureDir).filter((name) => /\.(png|jpg|jpeg|webp)$/i.test(name));
     for (const file of files) {
+      const ext = path.extname(file).toLowerCase();
       const match = file.match(/S(\d+)\.[a-z]+$/i);
-      const targetName = match ? `slide_${Number(match[1])}${path.extname(file)}` : file;
+      const baseName = match ? `slide_${Number(match[1])}` : path.basename(file, path.extname(file));
+      // لا تنسخ PNG/JPG قديمة إذا كانت النسخة الخفيفة WebP موجودة بالفعل في public/slides
+      if (ext !== ".webp" && fs.existsSync(path.join(targetDir, `${baseName}.webp`))) {
+        continue;
+      }
+      const targetName = `${baseName}${ext}`;
       fs.copyFileSync(path.join(lectureDir, file), path.join(targetDir, targetName));
       count += 1;
     }
@@ -1806,23 +1815,104 @@ function copySlides(sourceDir, targetCode, lab = false) {
   return count;
 }
 
+function stampTwinGroups(questions, subjectCode) {
+  if (!Array.isArray(questions) || questions.length === 0) return false;
+  const textFreq = new Map();
+  for (const q of questions) {
+    const norm = normalizeText(q.question_en || q.question_ar || "");
+    if (norm.length > 15) textFreq.set(norm, (textFreq.get(norm) || 0) + 1);
+  }
+  const twinGroups = new Map();
+  let twinCounter = 1;
+  let changed = false;
+  for (const q of questions) {
+    const norm = normalizeText(q.question_en || q.question_ar || "");
+    if (norm.length > 15 && (textFreq.get(norm) || 0) > 1) {
+      if (!twinGroups.has(norm)) twinGroups.set(norm, `twin_${subjectCode}_${twinCounter++}`);
+      const nextId = twinGroups.get(norm);
+      if (q.twin_group_id !== nextId) {
+        q.twin_group_id = nextId;
+        changed = true;
+      }
+    } else if (q.twin_group_id) {
+      delete q.twin_group_id;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function buildSubject(def) {
-  const dataDir = path.join(ROOT, def.dir, "data");
-  if (!fs.existsSync(dataDir)) {
+  const dataDir = def.dir ? path.join(ROOT, def.dir, "data") : "";
+  if (!dataDir || !fs.existsSync(dataDir)) {
     const existingBundlePath = path.join(PUBLIC_DIR, "data", def.code, "bundle.json");
     if (fs.existsSync(existingBundlePath)) {
-      console.log(`[Build] ${def.code}: source dir not found, preserving pre-built bundle.json`);
+      console.log(`[Build] ${def.code}: source dir not found, syncing pre-built bundle.json metadata`);
       const existing = JSON.parse(fs.readFileSync(existingBundlePath, "utf-8"));
-      if (Array.isArray(existing.questions) && existing.questions.some((q) => typeof q.similarity_order !== "number")) {
-        stampSimilarityOrder(existing.questions);
+      let dirty = false;
+
+      if (Array.isArray(existing.questions) && existing.questions.length > 0) {
+        if (stampTwinGroups(existing.questions, def.code)) dirty = true;
+        if (existing.questions.some((q) => typeof q.similarity_order !== "number")) {
+          stampSimilarityOrder(existing.questions);
+          dirty = true;
+        }
+      }
+
+      const lecturesLen = Array.isArray(existing.lectures) ? existing.lectures.length : 0;
+      const questionsLen = Array.isArray(existing.questions) ? existing.questions.length : 0;
+      const tablesLen = Array.isArray(existing.tables) ? existing.tables.length : 0;
+      const slidesLen = Array.isArray(existing.slides) ? existing.slides.length : 0;
+      const resolvedArOnly = Boolean(
+        def.arabicOnly || def.arabic_only || existing.meta?.arabic_only || def.source_language === "ar"
+      );
+      const syncedMeta = {
+        ...existing.meta,
+        code: def.code,
+        name_ar: def.name_ar || existing.meta?.name_ar,
+        name_en: def.name_en || existing.meta?.name_en,
+        term: def.term ?? existing.meta?.term ?? 2,
+        professor_name: def.professor_name || existing.meta?.professor_name || "",
+        accent_color: def.accent_color || existing.meta?.accent_color || "#f5b13d",
+        icon_name: def.icon_name || existing.meta?.icon_name || "slides",
+        is_active: true,
+        arabic_only: resolvedArOnly,
+        ...(def.source_language || existing.meta?.source_language
+          ? { source_language: def.source_language || existing.meta?.source_language }
+          : {}),
+        page_layout: def.page_layout || existing.meta?.page_layout || "slides",
+        lectures_count: lecturesLen,
+        questions_count: questionsLen,
+        tables_count: tablesLen,
+        bundle_version: BUNDLE_VERSION,
+        has_lab: Boolean(existing.lab?.slides?.length || def.has_lab),
+        ...(def.lab_url ? { lab_url: def.lab_url } : {}),
+        ...(def.lab_title ? { lab_title: def.lab_title } : {}),
+        data_status: questionsLen > 0 && slidesLen > 0 ? "full" : "theory-only"
+      };
+
+      if (JSON.stringify(existing.meta) !== JSON.stringify(syncedMeta)) {
+        existing.meta = syncedMeta;
+        dirty = true;
+      }
+      if (dirty) {
         fs.writeFileSync(existingBundlePath, JSON.stringify(existing), "utf-8");
       }
       return existing.meta;
     }
+    throw new Error(
+      `[Build] ${def.code}: neither upstream viewer dir (${dataDir}) nor pre-built bundle (${existingBundlePath}) exists.`
+    );
   }
   const data = loadSubjectData(def);
   console.log(`[Debug] ${def.code} models=${data.models?.length} lectures=${data.meta?.lectures?.length} arKeys=${Object.keys(data.ar || {}).length}`);
-  const isArabicOnly = Boolean(def.arabicOnly || def.arabic_only || data.config?.arabicOnly || data.config?.arabic_only);
+  const isArabicOnly = Boolean(
+    def.arabicOnly ||
+      def.arabic_only ||
+      def.source_language === "ar" ||
+      data.config?.arabicOnly ||
+      data.config?.arabic_only
+  );
   const warnings = [];
   const { questions, models } = buildQuestions(def, data, warnings);
   const { slides, lectures } = buildSlides(def, data);
@@ -1845,6 +1935,7 @@ function buildSubject(def) {
       icon_name: def.icon_name,
       is_active: true,
       arabic_only: isArabicOnly,
+      ...(def.source_language ? { source_language: def.source_language } : {}),
       page_layout: def.page_layout || "slides",
       lectures_count: lectures.length,
       questions_count: questions.length,
@@ -1872,7 +1963,8 @@ function buildSubject(def) {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "bundle.json"), JSON.stringify(bundle), "utf-8");
 
-  const imageCount = copySlides(path.join(ROOT, def.dir, "slides"), def.code);
+  const imageCount =
+    slides.length > 0 && def.dir ? copySlides(path.join(ROOT, def.dir, "slides"), def.code) : 0;
   if (def.has_lab) copySlides(path.join(ROOT, "Sec_Viewer", "slides_labs"), def.code, true);
 
   console.log(

@@ -37,6 +37,7 @@ import { OfflineManagerModal } from "./components/common/OfflineManagerModal";
 import { ReportIssueModal } from "./components/common/ReportIssueModal";
 import { RequestSubjectModal } from "./components/common/RequestSubjectModal";
 import { AuthModal } from "./components/common/AuthModal";
+import { hasInteractiveStudios, usesConceptStudios } from "./components/interactive/studioRegistry";
 import type { ReportContext } from "./lib/submissionsService";
 import { SlidesViewer } from "./components/slides/SlidesViewer";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
@@ -1347,7 +1348,9 @@ export const App: React.FC = () => {
       accent_color: "#f5b13d"
     };
 
-  const isArabicOnly = Boolean(currentSubjectMeta.arabic_only);
+  const isArabicOnly = Boolean(
+    currentSubjectMeta.arabic_only || currentSubjectMeta.source_language === "ar"
+  );
   const effectiveLanguageMode = isArabicOnly ? "ar" : languageMode;
   const hasQuestions = (bundle?.questions?.length || 0) > 0;
   const summaryTitle = bundle?.summary?.title_ar || "";
@@ -1364,7 +1367,7 @@ export const App: React.FC = () => {
       questions: hasQuestions,
       explorer: hasQuestions,
       exam: hasQuestions,
-      interactive: ["toc", "rm", "sec", "se", "pm", "phy"].includes(currentSubjectCode),
+      interactive: hasInteractiveStudios(currentSubjectCode),
       definitions: Boolean(bundle?.definitions?.items?.length),
       glossary: Boolean(bundle?.glossary) && !isArabicOnly,
       patterns: Boolean(bundle?.patterns?.rules?.length),
@@ -1723,7 +1726,7 @@ export const App: React.FC = () => {
                 )}
 
                 {activeView === "interactive" &&
-                  (["sec", "se", "pm", "phy"].includes(currentSubjectCode) ? (
+                  (usesConceptStudios(currentSubjectCode) ? (
                     <ConceptStudios
                       key={currentSubjectCode}
                       subjectCode={currentSubjectCode}
