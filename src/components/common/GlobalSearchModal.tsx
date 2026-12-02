@@ -195,22 +195,36 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     const isBook = bundle.meta.page_layout === "book";
     (bundle.slides || []).forEach((slide) => {
       const cleanTitle = stripHtmlTags(slide.title || "");
+      const cleanMd = stripHtmlTags(slide.content_md || "");
       const cleanEn = stripHtmlTags(slide.content_en || "");
       const cleanAr = stripHtmlTags(slide.content_ar || "");
       const cleanNotes = stripHtmlTags(slide.notes_ar || "");
-      const fullText = [slide.ref, cleanTitle, cleanEn, cleanAr, cleanNotes].join(" ");
+      const fullText = [slide.ref, cleanTitle, cleanMd, cleanEn, cleanAr, cleanNotes].join(" ");
 
       if (matchesAllTerms(fullText)) {
-        const title = cleanTitle || cleanEn || `${isBook ? "صفحة" : "شريحة"} ${slide.slide_num}`;
+        const primaryBody = cleanEn || cleanMd;
+        const title = cleanTitle || primaryBody || `${isBook ? "صفحة" : "شريحة"} ${slide.slide_num}`;
         buckets.slides.push({
           id: `slide-${slide.ref}`,
           category: "slides",
           categoryLabel: isBook ? "الكتاب" : "السلايدات",
-          title,
-          subtitle: cleanAr ? (cleanAr.length > 100 ? cleanAr.substring(0, 100) + "..." : cleanAr) : cleanEn,
-          snippet: cleanNotes ? `شرح: ${cleanNotes.length > 120 ? cleanNotes.substring(0, 120) + "..." : cleanNotes}` : undefined,
+          title: title.length > 96 ? title.substring(0, 96) + "..." : title,
+          subtitle: cleanAr
+            ? cleanAr.length > 100
+              ? cleanAr.substring(0, 100) + "..."
+              : cleanAr
+            : primaryBody.length > 100
+              ? primaryBody.substring(0, 100) + "..."
+              : primaryBody,
+          snippet: cleanNotes
+            ? `شرح: ${cleanNotes.length > 120 ? cleanNotes.substring(0, 120) + "..." : cleanNotes}`
+            : cleanMd && cleanMd !== primaryBody
+              ? cleanMd.length > 120
+                ? cleanMd.substring(0, 120) + "..."
+                : cleanMd
+              : undefined,
           badge: slide.ref,
-          score: computeScore(`${slide.ref} ${cleanTitle}`, cleanEn),
+          score: computeScore(`${slide.ref} ${cleanTitle}`, `${cleanEn} ${cleanMd}`),
           onSelect: () => {
             onJumpToSlide(slide.ref);
             onClose();

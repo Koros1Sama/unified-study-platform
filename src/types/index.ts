@@ -46,7 +46,8 @@ export interface SlideItem {
   ref: string; // e.g. "L1-S001"
   sort_order?: number;
   title?: string;
-  image_url: string; // e.g. "/slides/toc/L1/slide_1.png"
+  image_url: string; // e.g. "/slides/toc/L1/slide_1.webp"
+  content_md?: string; // Full extracted Markdown (text, tables, equations, speaker notes) for Search & Ask AI
   content_ar?: string;
   content_en?: string;
   notes_ar?: string;

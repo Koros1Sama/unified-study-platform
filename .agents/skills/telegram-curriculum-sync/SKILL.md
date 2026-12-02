@@ -45,6 +45,9 @@ python scripts/tg-curriculum-sync.py download --manifest "D:\College\Coursework\
 
 # 3b. Download specific user-approved message IDs (including approved Tier B items/albums/archives/text posts):
 python scripts/tg-curriculum-sync.py download --manifest "D:\College\Coursework\HW\Telegram_Curriculum\3.2\curriculum_manifest_all_topics.json" --topic 3662 --ids 3685,3792,3825,3841 --delay 2.0
+
+# 4. Text-First Conversion (.md + .pages.json + optional WebP) BEFORE generating notes/questions:
+python scripts/tg-curriculum-sync.py extract-md --input "<path_to_pdf_pptx_docx_or_album_dir>" --lecture L1 --slides-out "public/slides/<code>/L1" --image-url-prefix "/slides/<code>/L1"
 ```
 
 ---
@@ -71,13 +74,13 @@ Present a clean Arabic audit report (Western digits `0-9`, zero emojis) cleanly 
 
 Wait for the user's decision on `NEEDS_CONFIRMATION` items unless the user explicitly instructed: *"proceed with confirmed items only and report ambiguous items to me"*.
 
-### Stage 3: Safe Acquisition & Multi-Format Normalization (`التحميل وتوحيد الصيغ`)
+### Stage 3: Safe Acquisition, Text-First `.md` Extraction & Visual OCR (`التحميل والتحويل إلى .md أولاً`)
 1. Run `scripts/tg-curriculum-sync.py download` with ONLY approved `--ids` or `--tier confirmed-theory | confirmed-practical | confirmed`. Verify `download_receipt.json` reports `size > 0`, `track`, and valid `sha256` for every file inside `theory/` and `practical/`.
-2. Normalize each source format strictly:
-   - **`PDF`:** Determine `page_layout` (`"slides"` for landscape decks vs `"book"` for vertical A4 textbooks). Respect official deletions from `#الفهرس`. Render real pages to `public/slides/{code}/L{n}/slide_{k}.webp` (`max-width: 1600px`, `quality=84, method=6`, skip blank pages).
-   - **`PPT / PPTX`:** Convert via LibreOffice (`soffice --headless --convert-to pdf`) -> `PyMuPDF` (`fitz`) -> `WebP` (`1600px`, `quality=84`). If LibreOffice is unavailable, notify the user instead of silently skipping slides.
+2. **MANDATORY Text-First Rule (Convert to `.md` BEFORE extracting notes/questions):**
+   - Run `python scripts/tg-curriculum-sync.py extract-md --input <file_or_album> --lecture L{n} --slides-out public/slides/{code}/L{n} --image-url-prefix /slides/{code}/L{n}` to generate `extracted_md/L{n}.md` + `L{n}.pages.json` + `slide_{k}.webp`.
+   - **Visual OCR Completion:** Inspect every slide tagged `[NEEDS_VISUAL_OCR]` (or `[HAS_VISUAL_DIAGRAMS]` for equations/figures) with `read_file` on `slide_{k}.webp` and complete/verify its exact Markdown text inside `L{n}.md` & `L{n}.pages.json` BEFORE starting Stage 4. Reject blurry/unreadable photo captures and report exact `#msg_id` to the user — never fabricate unreadable text!
+   - **Site Search & Ask AI Attachment:** Copy each slide's finalized Markdown into `SlideItem.content_md` inside `bundle.json` so **Global Search (`Ctrl+K`)**, **Slide Search**, and the **«اسأل AI»** prompt modal work with 100% fidelity!
    - **`ZIP / RAR`:** Read `zip_contents` in `download_receipt.json` (or `7z l` for `.rar`) FIRST. Exclude pure binary/duplicate/wrong-track files. If internal lecture numbering is ambiguous, STOP and ask the user before extracting.
-   - **`Photo / Photo Album`:** Download the complete chronological album (`album_<id>/p01_msg_<mid>.jpg`, ...), **visually inspect every photo with `read_file`** for legibility and orientation, fix rotation if needed, and convert to `WebP`. Reject blurry/unreadable captures and report exact `#msg_id` to the user — never fabricate unreadable text!
    - **`Text-Only Posts`:** Read `msg_<id>_text.md` files, verify Arabic-only mode (`"arabic_only": true`), and build full structured sections (`summary`, `tables`, `definitions`, `emergency`, `questions`) cleanly without fabricating fake slide images.
 
 ### Stage 4: Platform Integration, Dual-Track Wiring & Verification (`الربط الفعلي والنشر`)

@@ -1255,6 +1255,332 @@ def cmd_download(args: argparse.Namespace) -> int:
     return 0
 
 
+def _render_md_table(rows: list[list[Any]]) -> str:
+    clean_rows = [
+        [re.sub(r"\s+", " ", str(cell or "")).replace("|", "\\|").strip() for cell in row]
+        for row in rows
+        if any(str(cell or "").strip() for cell in row)
+    ]
+    if not clean_rows:
+        return ""
+    width = max(len(r) for r in clean_rows)
+    padded = [r + [""] * (width - len(r)) for r in clean_rows]
+    head = "| " + " | ".join(padded[0]) + " |"
+    sep = "| " + " | ".join(["---"] * width) + " |"
+    body = ["| " + " | ".join(r) + " |" for r in padded[1:]]
+    return "\n".join([head, sep, *body])
+
+
+def _run_rapidocr_on_image(img_path: Path, engine_box: list[Any]) -> str:
+    try:
+        if not engine_box:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore
+
+            engine_box.append(RapidOCR())
+        ocr = engine_box[0]
+        res, _ = ocr(str(img_path))
+        if not res:
+            return ""
+        lines = [str(item[1]).strip() for item in res if len(item) >= 2 and str(item[1]).strip()]
+        return "\n".join(lines).strip()
+    except Exception:
+        return ""
+
+
+def _save_pil_webp(img: Any, out_path: Path, max_width: int = 1600, quality: int = 84) -> None:
+    from PIL import Image, ImageOps  # type: ignore
+
+    img = ImageOps.exif_transpose(img)
+    if img.mode not in ("RGB", "RGBA"):
+        img = img.convert("RGB")
+    if img.width > max_width:
+        ratio = max_width / float(img.width)
+        new_h = max(1, int(round(img.height * ratio)))
+        img = img.resize((max_width, new_h), Image.Resampling.LANCZOS)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, format="WEBP", quality=quality, method=6)
+
+
+def cmd_extract_md(args: argparse.Namespace) -> int:
+    """
+    Text-First Extraction Pipeline:
+    Convert a PDF, PPTX, DOCX, or Photo/Album folder into:
+      1. `<lecture>.md` (clean page-by-page Markdown ready for AI extraction of notes/questions)
+      2. `<lecture>.pages.json` (structured array ready to populate SlideItem.content_md & content_en)
+      3. Optional `slide_<k>.webp` images (1600px, quality=84) when --slides-out is specified.
+    Pages with <30 chars of digital text or raw photos are tagged [NEEDS_VISUAL_OCR].
+    """
+    src = Path(args.input)
+    if not src.exists():
+        print(f"ERROR: Input path not found: {src}", file=sys.stderr)
+        return 1
+
+    lec_id = str(args.lecture or "L1").strip()
+    out_dir = Path(args.out_dir) if args.out_dir else ((src if src.is_dir() else src.parent) / "extracted_md")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slides_out = Path(args.slides_out) if args.slides_out else None
+    if slides_out:
+        slides_out.mkdir(parents=True, exist_ok=True)
+
+    url_prefix = str(args.image_url_prefix or "").rstrip("/")
+    ocr_box: list[Any] = []
+    pages: list[dict[str, Any]] = []
+
+    if src.is_dir() or src.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
+        from PIL import Image  # type: ignore
+
+        img_files = (
+            sorted(
+                [p for p in src.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}],
+                key=lambda p: p.name.lower(),
+            )
+            if src.is_dir()
+            else [src]
+        )
+        if not img_files:
+            print(f"ERROR: No image files found in {src}", file=sys.stderr)
+            return 1
+
+        for idx, img_file in enumerate(img_files, start=1):
+            ref = f"{lec_id}-S{idx:03d}"
+            img_url = ""
+            ocr_target = img_file
+            if slides_out:
+                webp_path = slides_out / f"slide_{idx}.webp"
+                with Image.open(img_file) as im:
+                    _save_pil_webp(im, webp_path)
+                ocr_target = webp_path
+                img_url = f"{url_prefix}/slide_{idx}.webp" if url_prefix else str(webp_path)
+
+            ocr_text = _run_rapidocr_on_image(ocr_target, ocr_box) if args.ocr else ""
+            md_body = (
+                f"[NEEDS_VISUAL_OCR]\n\n{ocr_text}"
+                if ocr_text
+                else "[NEEDS_VISUAL_OCR — Inspect slide image visually with read_file to transcribe exact text, equations, and diagrams.]"
+            )
+            pages.append(
+                {
+                    "slide_num": idx,
+                    "ref": ref,
+                    "title": f"{lec_id} — {img_file.stem}",
+                    "content_md": md_body,
+                    "needs_visual_ocr": True,
+                    "has_visuals": True,
+                    "image_url": img_url,
+                }
+            )
+
+    elif src.suffix.lower() == ".pdf":
+        import fitz  # type: ignore
+        from PIL import Image  # type: ignore
+
+        doc = fitz.open(str(src))
+        slide_num = 0
+        for pno in range(len(doc)):
+            page = doc[pno]
+            raw_txt = (page.get_text("text") or "").strip()
+            images_on_page = page.get_images(full=True)
+            drawings_count = len(page.get_drawings() or [])
+
+            # Skip genuinely blank pages (no text and no images)
+            if not raw_txt and not images_on_page and drawings_count == 0:
+                continue
+
+            slide_num += 1
+            ref = f"{lec_id}-S{slide_num:03d}"
+            img_url = ""
+            rendered_webp: Path | None = None
+            if slides_out:
+                zoom = min(2.5, max(1.5, 1600.0 / max(1.0, float(page.rect.width))))
+                pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                rendered_webp = slides_out / f"slide_{slide_num}.webp"
+                _save_pil_webp(pil_img, rendered_webp)
+                img_url = f"{url_prefix}/slide_{slide_num}.webp" if url_prefix else str(rendered_webp)
+
+            # Extract tables cleanly when PyMuPDF table finder is available
+            tables_md: list[str] = []
+            if hasattr(page, "find_tables"):
+                try:
+                    tf = page.find_tables()
+                    for tb in getattr(tf, "tables", []) or []:
+                        t_md = _render_md_table(tb.extract() or [])
+                        if t_md:
+                            tables_md.append(t_md)
+                except Exception:
+                    pass
+
+            needs_ocr = len(re.sub(r"\s+", "", raw_txt)) < 30
+            has_visuals = bool(images_on_page) or drawings_count > 12
+
+            parts: list[str] = []
+            if needs_ocr:
+                ocr_draft = ""
+                if args.ocr and rendered_webp and rendered_webp.exists():
+                    ocr_draft = _run_rapidocr_on_image(rendered_webp, ocr_box)
+                parts.append("[NEEDS_VISUAL_OCR]")
+                if raw_txt:
+                    parts.append(raw_txt)
+                if ocr_draft:
+                    parts.append(ocr_draft)
+            else:
+                parts.append(raw_txt)
+                if has_visuals:
+                    parts.append("[HAS_VISUAL_DIAGRAMS — Verify equations/figures visually on slide image if needed]")
+
+            if tables_md:
+                parts.append("\n\n".join(tables_md))
+
+            first_line = next((ln.strip() for ln in raw_txt.splitlines() if ln.strip()), "")
+            pages.append(
+                {
+                    "slide_num": slide_num,
+                    "ref": ref,
+                    "title": first_line[:110] or f"Page {slide_num}",
+                    "content_md": "\n\n".join(p for p in parts if p).strip(),
+                    "needs_visual_ocr": needs_ocr,
+                    "has_visuals": has_visuals,
+                    "image_url": img_url,
+                }
+            )
+        doc.close()
+
+    elif src.suffix.lower() == ".pptx":
+        from pptx import Presentation  # type: ignore
+        from pptx.enum.shapes import MSO_SHAPE_TYPE  # type: ignore
+
+        prs = Presentation(str(src))
+        for idx, slide in enumerate(prs.slides, start=1):
+            ref = f"{lec_id}-S{idx:03d}"
+            title = ""
+            blocks: list[str] = []
+            has_visuals = False
+
+            if slide.shapes.title and slide.shapes.title.text:
+                title = re.sub(r"\s+", " ", slide.shapes.title.text).strip()
+
+            visual_shape_types = {
+                t
+                for name in ("PICTURE", "CHART", "DIAGRAM", "LINKED_PICTURE")
+                if (t := getattr(MSO_SHAPE_TYPE, name, None)) is not None
+            }
+            for shape in slide.shapes:
+                if shape.shape_type in visual_shape_types:
+                    has_visuals = True
+                if getattr(shape, "has_table", False):
+                    t_rows = [[cell.text for cell in row.cells] for row in shape.table.rows]
+                    t_md = _render_md_table(t_rows)
+                    if t_md:
+                        blocks.append(t_md)
+                    continue
+                if getattr(shape, "has_text_frame", False):
+                    if slide.shapes.title is not None and shape == slide.shapes.title:
+                        continue
+                    para_lines: list[str] = []
+                    for para in shape.text_frame.paragraphs:
+                        pt = para.text.strip()
+                        if not pt:
+                            continue
+                        indent = "  " * int(para.level or 0)
+                        para_lines.append(f"{indent}- {pt}" if para.level and para.level > 0 else pt)
+                    if para_lines:
+                        blocks.append("\n".join(para_lines))
+
+            speaker_notes = ""
+            if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+                speaker_notes = slide.notes_slide.notes_text_frame.text.strip()
+            if speaker_notes:
+                blocks.append(f"**Speaker Notes:**\n{speaker_notes}")
+
+            body_text = "\n\n".join(blocks).strip()
+            needs_ocr = len(re.sub(r"\s+", "", f"{title} {body_text}")) < 25 and has_visuals
+            if needs_ocr:
+                body_text = ("[NEEDS_VISUAL_OCR]\n\n" + body_text).strip()
+            elif has_visuals:
+                body_text = (body_text + "\n\n[HAS_VISUAL_DIAGRAMS]").strip()
+
+            pages.append(
+                {
+                    "slide_num": idx,
+                    "ref": ref,
+                    "title": title[:110] or f"Slide {idx}",
+                    "content_md": body_text or title,
+                    "needs_visual_ocr": needs_ocr,
+                    "has_visuals": has_visuals,
+                    "image_url": f"{url_prefix}/slide_{idx}.webp" if url_prefix else "",
+                }
+            )
+
+    elif src.suffix.lower() == ".docx":
+        import docx  # type: ignore
+
+        d = docx.Document(str(src))
+        lines: list[str] = []
+        for para in d.paragraphs:
+            txt = para.text.strip()
+            if not txt:
+                continue
+            style_name = (para.style.name or "").lower() if para.style else ""
+            if "heading 1" in style_name:
+                lines.append(f"## {txt}")
+            elif "heading 2" in style_name:
+                lines.append(f"### {txt}")
+            else:
+                lines.append(txt)
+        for tbl in d.tables:
+            t_rows = [[c.text for c in r.cells] for r in tbl.rows]
+            t_md = _render_md_table(t_rows)
+            if t_md:
+                lines.append(t_md)
+        full_md = "\n\n".join(lines).strip()
+        pages.append(
+            {
+                "slide_num": 1,
+                "ref": f"{lec_id}-S001",
+                "title": src.stem,
+                "content_md": full_md,
+                "needs_visual_ocr": len(full_md) < 30,
+                "has_visuals": False,
+                "image_url": "",
+            }
+        )
+    else:
+        print(
+            f"ERROR: Unsupported input format '{src.suffix}'. Supported: .pdf, .pptx, .docx, or image/album directory. "
+            "(For legacy .ppt, convert to .pptx/.pdf first.)",
+            file=sys.stderr,
+        )
+        return 1
+
+    # Write unified Markdown file + structured pages JSON
+    md_path = out_dir / f"{lec_id}.md"
+    json_path = out_dir / f"{lec_id}.pages.json"
+
+    ocr_count = sum(1 for p in pages if p["needs_visual_ocr"])
+    md_sections = [
+        f"# {lec_id} — {src.name}",
+        f"> Source: `{src.name}` | Pages/Slides: {len(pages)} | Needs Visual OCR: {ocr_count}",
+        "",
+    ]
+    for p in pages:
+        md_sections.append(f"## Slide {p['slide_num']} ({p['ref']}) — {p['title']}")
+        md_sections.append("")
+        md_sections.append(p["content_md"])
+        md_sections.append("")
+
+    md_path.write_text("\n".join(md_sections).strip() + "\n", encoding="utf-8")
+    json_path.write_text(json.dumps(pages, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(
+        f"EXTRACTED {len(pages)} page(s)/slide(s) | needs_visual_ocr={ocr_count}\n"
+        f"  MD  : {md_path}\n"
+        f"  JSON: {json_path}"
+    )
+    if slides_out:
+        print(f"  WEBP: {slides_out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="CS25 Scientific Committee Telegram Curriculum Discovery & Safe Downloader"
@@ -1297,6 +1623,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_dl.add_argument("--dest", default=None, help="Override download directory")
     p_dl.add_argument("--delay", type=float, default=2.0, help="Seconds between downloads (FloodWait guard)")
     p_dl.set_defaults(func=cmd_download)
+
+    p_md = sub.add_parser(
+        "extract-md",
+        help="Convert PDF/PPTX/DOCX/Photo-Album into page-by-page .md + .pages.json (+ optional WebP)",
+    )
+    p_md.add_argument("--input", required=True, help="Path to .pdf, .pptx, .docx, image file, or album directory")
+    p_md.add_argument("--lecture", default="L1", help="Lecture/chapter ID prefix (e.g. L1, L2)")
+    p_md.add_argument("--out-dir", default=None, help="Output directory for <lecture>.md & <lecture>.pages.json")
+    p_md.add_argument("--slides-out", default=None, help="Optional directory to render slide_<k>.webp images")
+    p_md.add_argument(
+        "--image-url-prefix",
+        default="",
+        help="Optional public URL prefix for image_url in .pages.json (e.g. /slides/comp/L1)",
+    )
+    p_md.add_argument("--ocr", action="store_true", help="Run rapidocr_onnxruntime draft on scanned/photo pages")
+    p_md.set_defaults(func=cmd_extract_md)
 
     return p
 

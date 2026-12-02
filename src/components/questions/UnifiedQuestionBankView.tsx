@@ -56,6 +56,7 @@ interface UnifiedQuestionBankViewProps {
   onDismissExpPrompt?: () => void;
   onOpenExpSettings?: () => void;
   onReportQuestion?: (question: UnifiedQuestion) => void;
+  onAskAiQuestion?: (question: UnifiedQuestion) => void;
   shuffleChoices?: boolean;
   shuffleQuestions?: boolean;
   choicesSeed?: number;
@@ -145,6 +146,7 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
   onDismissExpPrompt,
   onOpenExpSettings,
   onReportQuestion,
+  onAskAiQuestion,
   shuffleChoices = false,
   shuffleQuestions = false,
   choicesSeed = 1,
@@ -1459,6 +1461,7 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
                 onDismissExpPrompt={onDismissExpPrompt}
                 onOpenExpSettings={onOpenExpSettings}
                 onReportQuestion={onReportQuestion ? () => onReportQuestion(q) : undefined}
+                onAskAiQuestion={onAskAiQuestion ? () => onAskAiQuestion(q) : undefined}
               />
             );
           })}

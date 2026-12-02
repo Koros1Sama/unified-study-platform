@@ -36,9 +36,11 @@ import { ShortcutsCheatsheetModal } from "./components/common/ShortcutsCheatshee
 import { OfflineManagerModal } from "./components/common/OfflineManagerModal";
 import { ReportIssueModal } from "./components/common/ReportIssueModal";
 import { RequestSubjectModal } from "./components/common/RequestSubjectModal";
+import { AskAiModal } from "./components/common/AskAiModal";
 import { AuthModal } from "./components/common/AuthModal";
 import { hasInteractiveStudios, usesConceptStudios } from "./components/interactive/studioRegistry";
 import type { ReportContext } from "./lib/submissionsService";
+import type { AskAiContext } from "./lib/askAiPrompt";
 import { SlidesViewer } from "./components/slides/SlidesViewer";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
 import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
@@ -310,6 +312,7 @@ export const App: React.FC = () => {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState<boolean>(false);
   const [reportContext, setReportContext] = useState<ReportContext | null>(null);
+  const [askAiContext, setAskAiContext] = useState<AskAiContext | null>(null);
   const [isRequestSubjectOpen, setIsRequestSubjectOpen] = useState<boolean>(false);
   const [isAdminReviewOpen, setIsAdminReviewOpen] = useState<boolean>(() => {
     return typeof window !== "undefined" && window.location.hash.toLowerCase() === "#admin";
@@ -1584,6 +1587,21 @@ export const App: React.FC = () => {
                         defaultIssueType: "translation"
                       })
                     }
+                    onAskAiSlide={(slide, lecture, lectureSlides) =>
+                      setAskAiContext({
+                        kind: "slide",
+                        slide,
+                        lecture,
+                        lectureSlides
+                      })
+                    }
+                    onAskAiLecture={(lecture, lectureSlides) =>
+                      setAskAiContext({
+                        kind: "lecture",
+                        lecture,
+                        lectureSlides
+                      })
+                    }
                   />
                 )}
 
@@ -1659,6 +1677,16 @@ export const App: React.FC = () => {
                         defaultIssueType: "answer"
                       })
                     }
+                    onAskAiQuestion={(q) => {
+                      const linkedSlide = q.slide_ref
+                        ? (bundle?.slides || []).find((s) => s.ref === q.slide_ref) || null
+                        : null;
+                      setAskAiContext({
+                        kind: "question",
+                        question: q,
+                        linkedSlide
+                      });
+                    }}
                     shuffleChoices={shuffleChoices}
                     shuffleQuestions={shuffleQuestions}
                     choicesSeed={choicesSeed}
@@ -1943,6 +1971,15 @@ export const App: React.FC = () => {
           }
         }}
         onSuccessToast={showToast}
+      />
+
+      {/* نافذة «اسأل AI» ونسخ البرومبت الموحّد بمعلومات المادة ومحتوى الشريحة المطوي */}
+      <AskAiModal
+        isOpen={Boolean(askAiContext)}
+        onClose={() => setAskAiContext(null)}
+        subject={currentSubjectMeta}
+        context={askAiContext}
+        onToast={showToast}
       />
 
       {/* نافذة الإبلاغ عن خطأ في الترجمة أو الشرح أو الأسئلة */}

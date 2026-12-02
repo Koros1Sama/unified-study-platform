@@ -43,6 +43,8 @@ interface SlidesViewerProps {
   arabicOnly?: boolean;
   pageLayout?: "slides" | "book";
   onReportSlide?: (slide: SlideItem) => void;
+  onAskAiSlide?: (slide: SlideItem, lecture: Lecture | null, lectureSlides: SlideItem[]) => void;
+  onAskAiLecture?: (lecture: Lecture, lectureSlides: SlideItem[]) => void;
 }
 
 const INITIAL_VISIBLE_COUNT = 30;
@@ -64,7 +66,9 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   onToggleSeenSlide,
   arabicOnly = false,
   pageLayout,
-  onReportSlide
+  onReportSlide,
+  onAskAiSlide,
+  onAskAiLecture
 }) => {
   const [internalLectureId, setInternalLectureId] = useState<string>(() => lectures[0]?.id || "L1");
   const activeLectureId = controlledLectureId ?? internalLectureId;
@@ -340,7 +344,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   const slideMatchesQuery = useCallback(
     (s: SlideItem) =>
       matchesNormalizedTerms(
-        [s.ref, s.title || "", s.content_en || "", s.content_ar || "", s.notes_ar || ""].join(" "),
+        [s.ref, s.title || "", s.content_md || "", s.content_en || "", s.content_ar || "", s.notes_ar || ""].join(" "),
         slideSearchQuery
       ),
     [slideSearchQuery]
@@ -672,6 +676,22 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
             <Icons.Share size={12} />
             <span>{copiedSlideRef === slide.ref ? "تم النسخ" : "رابط"}</span>
           </button>
+          {onAskAiSlide && (
+            <button
+              type="button"
+              className="mini askai-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                const lecObj = lectures.find((l) => l.id === slide.lecture_id) || null;
+                const lecSlides = slides.filter((s) => s.lecture_id === slide.lecture_id);
+                onAskAiSlide(slide, lecObj, lecSlides);
+              }}
+              title="اسأل AI — نسخ برومبت جاهز بمعلومات المادة ومحتوى هذه الشريحة"
+            >
+              <Icons.Interactive size={11} />
+              <span>اسأل AI</span>
+            </button>
+          )}
           {onReportSlide && (
             <button
               type="button"
@@ -770,6 +790,28 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
             <span>بحث</span>
             {slideSearchQuery && <span style={{ opacity: 0.85, marginInlineStart: 4 }}>({currentSlides.length})</span>}
           </button>
+
+          {onAskAiLecture && activeLectureId !== "all" && baseSlides.length > 0 && (
+            <button
+              type="button"
+              className="fchip askai-lec-chip"
+              onClick={() => {
+                const lecObj = lectures.find((l) => l.id === activeLectureId) || {
+                  id: activeLectureId,
+                  subject_code: subjectCode,
+                  title_ar: activeLecture.title_ar,
+                  title_en: "",
+                  sort_order: 1,
+                  slides_count: baseSlides.length
+                };
+                onAskAiLecture(lecObj, baseSlides);
+              }}
+              title={`اسأل AI — نسخ برومبت جاهز لمحتوى ${isBookMode ? "الفصل" : "المحاضرة"} كاملاً`}
+            >
+              <Icons.Interactive size={12} />
+              <span>اسأل AI عن {isBookMode ? "الفصل" : "المحاضرة"}</span>
+            </button>
+          )}
         </div>
 
         {/* المجموعة 2: الترجمة + الشرح + فلتر راحة العين (لكل السلايدات العرضية والطولية) + تخطيط الحاسوب */}
@@ -997,6 +1039,22 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                               }}
                             >
                               <Icons.Check size={12} />
+                            </button>
+                          )}
+                          {onAskAiSlide && (
+                            <button
+                              type="button"
+                              className="mini askai-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const lecObj = lectures.find((l) => l.id === sl.lecture_id) || null;
+                                const lecSlides = slides.filter((s) => s.lecture_id === sl.lecture_id);
+                                onAskAiSlide(sl, lecObj, lecSlides);
+                              }}
+                              title="اسأل AI حول هذه الصفحة"
+                              aria-label="اسأل AI حول هذه الصفحة"
+                            >
+                              <Icons.Interactive size={11} />
                             </button>
                           )}
                           {onReportSlide && (

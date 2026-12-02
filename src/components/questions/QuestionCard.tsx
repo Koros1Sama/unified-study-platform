@@ -35,6 +35,7 @@ interface QuestionCardProps {
   onDismissExpPrompt?: () => void;
   onOpenExpSettings?: () => void;
   onReportQuestion?: (question: UnifiedQuestion) => void;
+  onAskAiQuestion?: (question: UnifiedQuestion) => void;
 }
 
 export function parseDistractorItem(item: DistractorDetail | string | undefined): DistractorDetail {
@@ -87,7 +88,8 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
   expPromptSeen = true,
   onDismissExpPrompt,
   onOpenExpSettings,
-  onReportQuestion
+  onReportQuestion,
+  onAskAiQuestion
 }) => {
   const isEssay = question.type === "essay";
   const isEssayReviewed = isEssay && (userAnswer?.selected_answer ?? -1) >= 0;
@@ -301,7 +303,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
         )}
 
 
-        {(question.slide_ref && onJumpToSlide) || onReportQuestion ? (
+        {(question.slide_ref && onJumpToSlide) || onReportQuestion || onAskAiQuestion ? (
           <div className="q-head-end">
             {question.slide_ref && onJumpToSlide && (
               <button
@@ -312,6 +314,21 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
               >
                 <Icons.Slides size={12} />
                 <span>{question.slide_ref}</span>
+              </button>
+            )}
+            {onAskAiQuestion && (
+              <button
+                type="button"
+                className="q-askai-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAskAiQuestion(question);
+                }}
+                title="اسأل AI — نسخ برومبت جاهز لهذا السؤال ومعلومات المادة"
+                aria-label="اسأل AI حول هذا السؤال"
+              >
+                <Icons.Interactive size={11} />
+                <span>اسأل AI</span>
               </button>
             )}
             {onReportQuestion && (
