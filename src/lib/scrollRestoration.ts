@@ -312,6 +312,7 @@ export function jumpDirectlyToSlide(ref: string, onComplete?: () => void): void 
 }
 
 export interface ParsedLocationState {
+  subject?: string;
   view?: ActiveView;
   lec?: string;
   model?: string;
@@ -321,13 +322,31 @@ export interface ParsedLocationState {
 
 export function parseLocationHash(): ParsedLocationState {
   if (typeof window === "undefined") return {};
+  const searchParams = new URLSearchParams(window.location.search || "");
+  const querySubject = (searchParams.get("subject") || searchParams.get("s") || "").trim().toLowerCase() || undefined;
+  const queryView = (searchParams.get("view") as ActiveView | null) || undefined;
+  const queryLec = searchParams.get("lec") || undefined;
+  const queryModel = searchParams.get("model") || undefined;
+  const queryRef = searchParams.get("ref") || undefined;
+  const queryQId = searchParams.get("q") || searchParams.get("qId") || undefined;
+
   const hash = window.location.hash.replace(/^#/, "").trim();
-  if (!hash) return {};
+  if (!hash) {
+    return {
+      subject: querySubject,
+      view: queryView,
+      lec: queryLec,
+      model: queryModel,
+      ref: queryRef,
+      qId: queryQId
+    };
+  }
 
   // حالة سؤال مباشر في بنك الأسئلة مثل #q-toc:m1:1 أو #question-123
   if (/^(?:q|question)-([a-zA-Z0-9_:.\u0600-\u06FF-]+)$/i.test(hash)) {
     const qMatch = hash.match(/^(?:q|question)-([a-zA-Z0-9_:.\u0600-\u06FF-]+)$/i);
     return {
+      subject: querySubject,
       view: "questions",
       qId: qMatch ? qMatch[1] : undefined
     };
@@ -339,21 +358,24 @@ export function parseLocationHash(): ParsedLocationState {
     const raw = slideHashMatch[1].toUpperCase();
     const lecMatch = raw.match(/^(L\d+)[-_]/i);
     return {
+      subject: querySubject,
       view: "slides",
       ref: raw,
       lec: lecMatch ? lecMatch[1].toUpperCase() : undefined
     };
   }
 
-  // حالة معلمات استعلام: view=slides&lec=L1&ref=L1-S005
+  // حالة معلمات استعلام: subject=pm&view=slides&lec=L1&ref=L1-S005
   if (hash.includes("=") || hash.includes("&")) {
     const params = new URLSearchParams(hash);
-    const view = params.get("view") as ActiveView | null;
-    const lec = params.get("lec") || undefined;
-    const model = params.get("model") || undefined;
-    const ref = params.get("ref") || undefined;
-    const qId = params.get("q") || params.get("qId") || undefined;
+    const subject = (params.get("subject") || params.get("s") || "").trim().toLowerCase() || querySubject;
+    const view = (params.get("view") as ActiveView | null) || queryView;
+    const lec = params.get("lec") || queryLec;
+    const model = params.get("model") || queryModel;
+    const ref = params.get("ref") || queryRef;
+    const qId = params.get("q") || params.get("qId") || queryQId;
     return {
+      subject,
       view: view || undefined,
       lec,
       model,
@@ -378,10 +400,17 @@ export function parseLocationHash(): ParsedLocationState {
     "lab"
   ];
   if (validViews.includes(hash as ActiveView)) {
-    return { view: hash as ActiveView };
+    return { subject: querySubject, view: hash as ActiveView };
   }
 
-  return {};
+  return {
+    subject: querySubject,
+    view: queryView,
+    lec: queryLec,
+    model: queryModel,
+    ref: queryRef,
+    qId: queryQId
+  };
 }
 
 export function buildLocationHash(
@@ -389,9 +418,11 @@ export function buildLocationHash(
   lec?: string,
   model?: string,
   ref?: string,
-  qId?: string
+  qId?: string,
+  subject?: string
 ): string {
   const params = new URLSearchParams();
+  if (subject) params.set("subject", subject);
   params.set("view", view);
   if (lec && lec !== "all") params.set("lec", lec);
   if (model && model !== "all") params.set("model", model);

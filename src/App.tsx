@@ -80,14 +80,14 @@ const AdminReviewModal = lazy(() =>
 );
 
 export const App: React.FC = () => {
+  const initialHash = useMemo(() => parseLocationHash(), []);
   const [subjects, setSubjects] = useState<SubjectMeta[]>([]);
   const [currentSubjectCode, setCurrentSubjectCode] = useState<string>(() => {
-    return localStorage.getItem("unified_active_subject") || "phy";
+    return initialHash.subject || localStorage.getItem("unified_active_subject") || "phy";
   });
   const [bundle, setBundle] = useState<SubjectBundle | null>(null);
   const [userProgress, setUserProgress] = useState<UserStudyProgress | null>(null);
   // استخراج الحالة الأولية من الـ URL Hash أو الجلسة المحفوظة لضمان البقاء في نفس الموضع والقسم بعد التحديث (القاعدة 11)
-  const initialHash = useMemo(() => parseLocationHash(), []);
   const initialStored = useMemo(() => {
     try {
       const saved = sessionStorage.getItem(`unified_pos_${currentSubjectCode}`);
@@ -585,9 +585,9 @@ export const App: React.FC = () => {
       setTargetPatternRuleId(null);
       try {
         const parsed = parseLocationHash();
-        if (parsed.ref || parsed.qId) {
-          const cleanHash = buildLocationHash(activeView);
-          history.replaceState({ view: activeView, scroll: 0 }, "", cleanHash);
+        if (parsed.ref || parsed.qId || parsed.subject !== currentSubjectCode) {
+          const cleanHash = buildLocationHash(activeView, undefined, undefined, undefined, undefined, currentSubjectCode);
+          history.replaceState({ view: activeView, subject: currentSubjectCode, scroll: 0 }, "", cleanHash);
         }
       } catch (_) {}
     }
@@ -696,6 +696,9 @@ export const App: React.FC = () => {
       const parsed = parseLocationHash();
       lastHandledHashRef.current = { hash: window.location.hash, at: Date.now() };
       setJumpReturn(null);
+      if (parsed.subject && parsed.subject !== currentSubjectCode && subjects.some((s) => s.code === parsed.subject)) {
+        setCurrentSubjectCode(parsed.subject);
+      }
       const targetView = state?.view || parsed.view || "slides";
       let targetLec = state?.lec || parsed.lec;
       const targetModel = state?.model || parsed.model;
@@ -759,6 +762,15 @@ export const App: React.FC = () => {
       lastHandledHashRef.current = { hash: currentHash, at: now };
 
       const parsed = parseLocationHash();
+      if (parsed.subject && parsed.subject !== currentSubjectCode && subjects.some((s) => s.code === parsed.subject)) {
+        setCurrentSubjectCode(parsed.subject);
+      }
+      if (parsed.view && parsed.view !== activeView) {
+        setActiveView(parsed.view);
+      }
+      if (parsed.model) {
+        setSelectedModelId(parsed.model);
+      }
       if (parsed.ref) {
         const resolved = resolveSlideReference(parsed.ref, activeLectureId, bundle?.slides);
         const canonical = resolved ? resolved.ref : parsed.ref;
@@ -779,7 +791,7 @@ export const App: React.FC = () => {
       window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("hashchange", handleHashChange);
     };
-  }, [bundle?.slides, activeLectureId, currentSubjectCode]);
+  }, [bundle?.slides, activeLectureId, currentSubjectCode, subjects, activeView]);
 
   // تبديل القسم مع استعادة الموضع السابق لكل قسم وتحديث التاريخ والـ URL Hash بدقة (القاعدة 11)
   const handleSelectView = useCallback((nextView: ActiveView, opts: { keepScroll?: boolean } = {}) => {
@@ -810,7 +822,10 @@ export const App: React.FC = () => {
       const hash = buildLocationHash(
         nextView,
         nextView === "slides" ? activeLectureId : undefined,
-        nextView === "questions" ? selectedModelId : undefined
+        nextView === "questions" ? selectedModelId : undefined,
+        undefined,
+        undefined,
+        currentSubjectCode
       );
       history.pushState(
         {
@@ -835,26 +850,26 @@ export const App: React.FC = () => {
       return resolved && resolved.lecture_id === lecId ? prev : null;
     });
     try {
-      const hash = buildLocationHash(activeView, lecId, selectedModelId);
+      const hash = buildLocationHash(activeView, lecId, selectedModelId, undefined, undefined, currentSubjectCode);
       history.replaceState(
         { view: activeView, lec: lecId, model: selectedModelId, scroll: window.scrollY },
         "",
         hash
       );
     } catch (_) {}
-  }, [activeView, selectedModelId, bundle?.slides]);
+  }, [activeView, selectedModelId, bundle?.slides, currentSubjectCode]);
 
   const handleSelectModel = useCallback((modelId: string) => {
     setSelectedModelId(modelId);
     try {
-      const hash = buildLocationHash(activeView, activeLectureId, modelId);
+      const hash = buildLocationHash(activeView, activeLectureId, modelId, undefined, undefined, currentSubjectCode);
       history.replaceState(
         { view: activeView, lec: activeLectureId, model: modelId, scroll: window.scrollY },
         "",
         hash
       );
     } catch (_) {}
-  }, [activeView, activeLectureId]);
+  }, [activeView, activeLectureId, currentSubjectCode]);
 
   // قفزات البحث السريع إلى الجداول والملخص والتعاريف وملخص الملخص والمعجم والأنماط
   const handleJumpToTable = useCallback((tableId: string) => {
@@ -1402,7 +1417,10 @@ export const App: React.FC = () => {
         const hash = buildLocationHash(
           next,
           next === "slides" ? activeLectureId : undefined,
-          next === "questions" ? selectedModelId : undefined
+          next === "questions" ? selectedModelId : undefined,
+          undefined,
+          undefined,
+          currentSubjectCode
         );
         history.replaceState(
           { view: next, lec: activeLectureId, model: selectedModelId, scroll: 0 },
