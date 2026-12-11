@@ -135,111 +135,115 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
           </button>
         </div>
 
-        {/* التوضيح الإرشادي للطالب */}
-        <div className="usp-askai-guide">
-          <Icons.Tip size={16} />
-          <div>
-            <strong>طريقة الاستخدام:</strong> انسخ البرومبت الجاهز أدناه ثم الصقه وأرسله مباشرة إلى أي
-            نموذج ذكاء اصطناعي مثل <b>ChatGPT</b> أو <b>Gemini</b> أو <b>Claude</b> ليبدأ بشرح المحتوى
-            والإجابة بدقة بناءً على منهج مادتك.
-          </div>
-        </div>
-
-        {/* مبدّل النطاق (الشريحة فقط مقابل المحاضرة كاملة) */}
-        {canSwitchScope && (
-          <div className="usp-askai-scope-row">
-            <span className="usp-askai-lbl">نطاق المحتوى المرفق:</span>
-            <div className="usp-askai-scope-seg" role="group" aria-label="نطاق البرومبت">
-              <button
-                type="button"
-                className={scope === "single" ? "active" : ""}
-                onClick={() => setScope("single")}
-              >
-                {isBook ? "هذه الصفحة فقط" : "هذه الشريحة فقط"} ({context.slide.ref})
-              </button>
-              <button
-                type="button"
-                className={scope === "lecture" ? "active" : ""}
-                onClick={() => setScope("lecture")}
-              >
-                {isBook ? "الفصل كاملاً" : "المحاضرة كاملة"} ({context.lectureSlides?.length || 0})
-              </button>
+        <div className="usp-askai-body">
+          {/* التوضيح الإرشادي للطالب */}
+          <div className="usp-askai-guide">
+            <Icons.Tip size={15} />
+            <div>
+              <strong>طريقة الاستخدام:</strong> انسخ البرومبت أدناه ثم الصقه في{" "}
+              <b>ChatGPT</b> أو <b>Gemini</b> أو <b>Claude</b> ليبدأ الشرح بناءً على منهج مادتك.
             </div>
           </div>
-        )}
 
-        {/* قوالب الأهداف السريعة + سؤال اختياري */}
-        <div className="usp-askai-goals">
-          {ASK_AI_GOALS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              className={`fchip ${goalId === g.id && !customQuestion.trim() ? "on" : ""}`}
-              onClick={() => {
-                setGoalId(g.id);
-                setCustomQuestion("");
-              }}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="usp-askai-input-wrap">
-          <input
-            type="text"
-            className="usp-askai-input"
-            value={customQuestion}
-            onChange={(e) => setCustomQuestion(e.target.value)}
-            placeholder="اكتب سؤالك المحدد هنا (اختياري — وإلا سيُستخدم القالب المختار أعلاه)..."
-            aria-label="سؤالك المحدد للذكاء الاصطناعي"
-          />
-          {context.kind !== "question" && (
-            <label className="usp-askai-check">
-              <input
-                type="checkbox"
-                checked={includeNotes}
-                onChange={(e) => setIncludeNotes(e.target.checked)}
-              />
-              <span>تضمين شرح المنصة</span>
-            </label>
+          {/* مبدّل النطاق (الشريحة فقط مقابل المحاضرة كاملة) */}
+          {canSwitchScope && (
+            <div className="usp-askai-scope-row">
+              <span className="usp-askai-lbl">نطاق المحتوى المرفق:</span>
+              <div className="usp-askai-scope-seg" role="group" aria-label="نطاق البرومبت">
+                <button
+                  type="button"
+                  className={scope === "single" ? "active" : ""}
+                  onClick={() => setScope("single")}
+                >
+                  {isBook ? "هذه الصفحة فقط" : "هذه الشريحة فقط"} (<bdi dir="ltr">{context.slide.ref}</bdi>)
+                </button>
+                <button
+                  type="button"
+                  className={scope === "lecture" ? "active" : ""}
+                  onClick={() => setScope("lecture")}
+                >
+                  {isBook ? "الفصل كاملاً" : "المحاضرة كاملة"} (<bdi className="usp-num">{context.lectureSlides?.length || 0}</bdi>)
+                </button>
+              </div>
+            </div>
           )}
-        </div>
 
-        {/* معاينة البرومبت: بداية البرومبت ظاهرة + محتوى السلايد مطوي افتراضياً */}
-        <div className="usp-askai-preview">
-          <div className="usp-askai-preview-head">
-            <span>بداية البرومبت (System Prompt ومعلومات المادة)</span>
-            <span className="usp-num">إجمالي {built.fullPrompt.length} حرف</span>
+          {/* قوالب الأهداف السريعة + سؤال اختياري */}
+          <div className="usp-askai-goals">
+            {ASK_AI_GOALS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={`fchip ${goalId === g.id && !customQuestion.trim() ? "on" : ""}`}
+                onClick={() => {
+                  setGoalId(g.id);
+                  setCustomQuestion("");
+                }}
+              >
+                {g.label}
+              </button>
+            ))}
           </div>
 
-          <pre className="usp-askai-system-box">{built.systemHeader}</pre>
-
-          <div className={`usp-askai-fold ${contentExpanded ? "is-open" : ""}`}>
-            <button
-              type="button"
-              className="usp-askai-fold-toggle"
-              onClick={() => setContentExpanded((v) => !v)}
-              aria-expanded={contentExpanded}
-            >
-              <span className="usp-askai-fold-left">
-                <Icons.Summary size={14} />
-                <span>{built.contentLabel}</span>
-                <small className="usp-num">({built.contentCharCount} حرف · يُنسخ تلقائياً)</small>
-              </span>
-              <span className="usp-askai-fold-right">
-                <span>{contentExpanded ? "طي المحتوى" : "معاينة المحتوى"}</span>
-                {contentExpanded ? <Icons.ChevronUp size={14} /> : <Icons.ChevronDown size={14} />}
-              </span>
-            </button>
-
-            {contentExpanded && (
-              <pre className="usp-askai-content-box">{built.embeddedContent}</pre>
+          <div className="usp-askai-input-wrap">
+            <input
+              type="text"
+              className="usp-askai-input"
+              value={customQuestion}
+              onChange={(e) => setCustomQuestion(e.target.value)}
+              placeholder="اكتب سؤالك المحدد هنا (اختياري — وإلا سيُستخدم القالب المختار أعلاه)..."
+              aria-label="سؤالك المحدد للذكاء الاصطناعي"
+            />
+            {context.kind !== "question" && (
+              <label className="usp-askai-check">
+                <input
+                  type="checkbox"
+                  checked={includeNotes}
+                  onChange={(e) => setIncludeNotes(e.target.checked)}
+                />
+                <span>تضمين شرح المنصة</span>
+              </label>
             )}
           </div>
+
+          {/* معاينة البرومبت: بداية البرومبت ظاهرة + محتوى السلايد مطوي افتراضياً */}
+          <div className="usp-askai-preview">
+            <div className="usp-askai-preview-head">
+              <span>بداية البرومبت (System Prompt ومعلومات المادة)</span>
+              <span className="usp-askai-count-badge usp-num">إجمالي {built.fullPrompt.length} حرف</span>
+            </div>
+
+            <pre className="usp-askai-system-box">{built.systemHeader}</pre>
+
+            <div className={`usp-askai-fold ${contentExpanded ? "is-open" : ""}`}>
+              <button
+                type="button"
+                className="usp-askai-fold-toggle"
+                onClick={() => setContentExpanded((v) => !v)}
+                aria-expanded={contentExpanded}
+              >
+                <span className="usp-askai-fold-main">
+                  <Icons.Summary size={14} />
+                  <span className="usp-askai-fold-title">{built.contentLabel}</span>
+                  <bdi dir="ltr" className="usp-askai-tag-pill usp-num">{built.contentTag}</bdi>
+                </span>
+                <span className="usp-askai-fold-meta">
+                  <small className="usp-num">{built.contentCharCount} حرف · يُنسخ تلقائياً</small>
+                  <span className="usp-askai-fold-right">
+                    <span>{contentExpanded ? "طي" : "معاينة المحتوى"}</span>
+                    {contentExpanded ? <Icons.ChevronUp size={14} /> : <Icons.ChevronDown size={14} />}
+                  </span>
+                </span>
+              </button>
+
+              {contentExpanded && (
+                <pre className="usp-askai-content-box">{built.embeddedContent}</pre>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* أزرار النسخ والفتح السريع */}
+        {/* أزرار النسخ والفتح السريع المثبتة أسفل النافذة */}
         <div className="usp-askai-footer">
           <button
             type="button"
@@ -255,7 +259,7 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
               href="https://chatgpt.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-sm"
+              className="btn btn-sm usp-askai-launcher-btn"
               title="فتح ChatGPT في تبويب جديد"
             >
               <span>ChatGPT</span>
@@ -265,7 +269,7 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
               href="https://gemini.google.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-sm"
+              className="btn btn-sm usp-askai-launcher-btn"
               title="فتح Gemini في تبويب جديد"
             >
               <span>Gemini</span>

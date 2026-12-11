@@ -64,6 +64,7 @@ export interface BuiltAskAiPrompt {
   closingInstruction: string;
   fullPrompt: string;
   contentLabel: string;
+  contentTag: string;
   contentCharCount: number;
   slideCount: number;
 }
@@ -166,12 +167,14 @@ export function buildAskAiPrompt(params: {
   let scopeMetaLine = "";
   let embeddedContent = "";
   let contentLabel = "";
+  let contentTag = "";
   let slideCount = 1;
 
   if (context.kind === "question") {
     scopeMetaLine = `- النطاق: سؤال من بنك الأسئلة (${context.question.id})${context.question.slide_ref ? ` · المرجع: ${context.question.slide_ref}` : ""}`;
     embeddedContent = formatQuestionAsMarkdown(context.question, context.linkedSlide, isBook);
-    contentLabel = `محتوى السؤال والخيارات المرفق (${context.question.id})`;
+    contentLabel = "محتوى السؤال والخيارات المرفق";
+    contentTag = context.question.id;
     slideCount = context.linkedSlide ? 1 : 0;
   } else if (context.kind === "lecture" || (context.kind === "slide" && scope === "lecture")) {
     const lec = context.kind === "lecture" ? context.lecture : context.lecture;
@@ -188,14 +191,16 @@ export function buildAskAiPrompt(params: {
       "",
       ...list.map((s) => formatSlideAsMarkdown(s, isBook, includeNotes))
     ].join("\n\n");
-    contentLabel = `محتوى ${isBook ? "الفصل" : "المحاضرة"} المرفق (${slideCount} ${isBook ? "صفحة" : "شريحة"} · Markdown)`;
+    contentLabel = `محتوى ${isBook ? "الفصل" : "المحاضرة"} المرفق`;
+    contentTag = `${slideCount} ${isBook ? "صفحة" : "شريحة"} · Markdown`;
   } else {
     const s = context.slide;
     const lec = context.lecture;
     const lecPart = lec ? ` | ${lec.id}: ${lec.title_ar}` : s.lecture_id ? ` | ${s.lecture_id}` : "";
     scopeMetaLine = `- النطاق: ${isBook ? "صفحة" : "شريحة"} واحدة (${s.ref}${lecPart})`;
     embeddedContent = formatSlideAsMarkdown(s, isBook, includeNotes);
-    contentLabel = `محتوى ${isBook ? "الصفحة" : "الشريحة"} المرفق داخل البرومبت (${s.ref} · Markdown)`;
+    contentLabel = `محتوى ${isBook ? "الصفحة" : "الشريحة"} المرفق داخل البرومبت`;
+    contentTag = `${s.ref} · Markdown`;
     slideCount = 1;
   }
 
@@ -235,6 +240,7 @@ export function buildAskAiPrompt(params: {
     closingInstruction,
     fullPrompt,
     contentLabel,
+    contentTag,
     contentCharCount: embeddedContent.length,
     slideCount
   };
