@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 8;
+const BUNDLE_VERSION = 9;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -624,6 +624,7 @@ function buildSlides(def, data) {
       const ref = `${lectureId}-S${String(slideNum).padStart(3, "0")}`;
       const arEntry = arMap[ref];
       const contentAr = Array.isArray(arEntry?.ar) ? arEntry.ar.join("\n") : (arEntry?.ar || "");
+      const contentMd = typeof arEntry?.md === "string" && arEntry.md.trim() ? arEntry.md : contentAr;
       const notesAr = exMap[ref] || arEntry?.explain || "";
       slides.push({
         subject_code: def.code,
@@ -632,6 +633,7 @@ function buildSlides(def, data) {
         ref,
         title: slide.t || ref,
         image_url: resolveSlideAssetUrl(def.code, lectureId, slideNum, false),
+        ...(contentMd ? { content_md: contentMd } : {}),
         content_ar: contentAr,
         content_en: slide.t || "",
         notes_ar: notesAr

@@ -9,13 +9,13 @@
     "icon_name": "cpu",
     "is_active": true,
     "arabic_only": false,
+    "page_layout": "slides",
     "lectures_count": 8,
     "questions_count": 226,
     "tables_count": 28,
-    "bundle_version": 8,
+    "bundle_version": 9,
     "has_lab": false,
-    "data_status": "full",
-    "page_layout": "slides"
+    "data_status": "full"
   },
   {
     "code": "rm",
@@ -27,13 +27,13 @@
     "icon_name": "compass",
     "is_active": true,
     "arabic_only": false,
+    "page_layout": "slides",
     "lectures_count": 6,
     "questions_count": 445,
     "tables_count": 1,
-    "bundle_version": 8,
+    "bundle_version": 9,
     "has_lab": false,
-    "data_status": "theory-only",
-    "page_layout": "slides"
+    "data_status": "theory-only"
   },
   {
     "code": "sec",
@@ -45,15 +45,15 @@
     "icon_name": "shield",
     "is_active": true,
     "arabic_only": false,
+    "page_layout": "slides",
     "lectures_count": 6,
     "questions_count": 956,
     "tables_count": 29,
-    "bundle_version": 8,
+    "bundle_version": 9,
     "has_lab": true,
     "lab_url": "https://koros1sama.github.io/sec-lab-viewer/",
     "lab_title": "ملحق معمل أمن المعلومات",
-    "data_status": "full",
-    "page_layout": "slides"
+    "data_status": "full"
   },
   {
     "code": "se",
@@ -65,13 +65,13 @@
     "icon_name": "layers",
     "is_active": true,
     "arabic_only": false,
+    "page_layout": "slides",
     "lectures_count": 9,
     "questions_count": 808,
     "tables_count": 21,
-    "bundle_version": 8,
+    "bundle_version": 9,
     "has_lab": false,
-    "data_status": "full",
-    "page_layout": "slides"
+    "data_status": "full"
   },
   {
     "code": "pm",
@@ -83,13 +83,13 @@
     "icon_name": "award",
     "is_active": true,
     "arabic_only": false,
-    "lectures_count": 2,
-    "questions_count": 65,
-    "tables_count": 16,
-    "bundle_version": 8,
+    "page_layout": "slides",
+    "lectures_count": 6,
+    "questions_count": 125,
+    "tables_count": 20,
+    "bundle_version": 9,
     "has_lab": false,
-    "data_status": "full",
-    "page_layout": "slides"
+    "data_status": "full"
   },
   {
     "code": "phy",
@@ -104,7 +104,7 @@
     "lectures_count": 15,
     "questions_count": 90,
     "tables_count": 18,
-    "bundle_version": 8,
+    "bundle_version": 9,
     "has_lab": false,
     "data_status": "full",
     "page_layout": "book"
