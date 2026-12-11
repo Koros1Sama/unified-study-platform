@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 10;
+const BUNDLE_VERSION = 11;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -92,6 +92,17 @@ const SUBJECTS = {
     professor_name: "د. محمد شكري",
     accent_color: "#22d3ee",
     icon_name: "cpu",
+    term: 2,
+    page_layout: "book"
+  },
+  mad: {
+    code: "mad",
+    dir: "MAD_Viewer",
+    name_ar: "تطوير تطبيقات الموبايل",
+    name_en: "Mobile Application Development",
+    professor_name: "د. محمد زايد",
+    accent_color: "#818cf8",
+    icon_name: "layout",
     term: 2,
     page_layout: "book"
   }

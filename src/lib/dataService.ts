@@ -238,6 +238,17 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     icon_name: "cpu",
     is_active: true,
     page_layout: "book"
+  },
+  {
+    code: "mad",
+    name_ar: "تطوير تطبيقات الموبايل",
+    name_en: "Mobile Application Development",
+    term: 2,
+    professor_name: "د. محمد زايد",
+    accent_color: "#818cf8",
+    icon_name: "layout",
+    is_active: true,
+    page_layout: "book"
   }
 ];
 
