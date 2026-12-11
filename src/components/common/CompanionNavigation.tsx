@@ -248,6 +248,7 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
     }
 
     if (activeView === "questions" && models.length > 0) {
+      const visibleBottomModels = models.filter((m) => !m.archived || m.id === selectedModelId);
       return [
         {
           id: "all",
@@ -259,7 +260,7 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
             window.scrollTo({ top: 0, behavior: "smooth" });
           }
         },
-        ...models.map((m) => {
+        ...visibleBottomModels.map((m) => {
           const modelQs = questions.filter((q) => q.model_id === m.id);
           const allRight =
             modelQs.length > 0 &&
@@ -517,7 +518,7 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
                 <span className="le">All Models Merged</span>
               </button>
 
-              {models.map((m) => {
+              {models.filter((m) => !m.archived).map((m) => {
                 const isActive = selectedModelId === m.id;
                 return (
                   <button
@@ -534,6 +535,28 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
                   </button>
                 );
               })}
+
+              {models.some((m) => Boolean(m.archived)) && (
+                <details className="mid-side-archive" open={models.some((m) => m.archived && m.id === selectedModelId)}>
+                  <summary className="mid-side-archive-sum">أرشيف النصفي (مقالي)</summary>
+                  {models.filter((m) => Boolean(m.archived)).map((m) => {
+                    const isActive = selectedModelId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`lec-btn ${isActive ? "active" : ""}`}
+                        onClick={() => onSelectModel && onSelectModel(m.id)}
+                      >
+                        <span className="lt">
+                          <span>{m.short_label || m.title_ar}</span>
+                          {m.kind && <span className="cnt">{m.kind}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </details>
+              )}
             </div>
           </div>
         )}

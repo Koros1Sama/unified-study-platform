@@ -9,7 +9,17 @@ import React, { useState, useEffect, useRef } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { cleanArabicOnly } from "../../lib/textUtils";
 import { resolveAssetUrl } from "../../lib/dataService";
-import type { UnifiedQuestion, DistractorDetail, ExplanationMode, BookmarkColor, BookmarkLabels } from "../../types";
+import { MidtermDiagram } from "./MidtermDiagram";
+import type { UnifiedQuestion, DistractorDetail, ExplanationMode, BookmarkColor, BookmarkLabels, EssaySubtype } from "../../types";
+
+const ESSAY_SUBTYPE_LABELS: Record<EssaySubtype, string> = {
+  definition: "عرّف المصطلح",
+  tf_correct: "صواب / خطأ مع التصحيح",
+  fill_blank: "أكمل الفراغات",
+  problem: "مسألة وتطبيق",
+  diagram: "رسم / مخطط",
+  essay: "سؤال مقالي"
+};
 
 interface QuestionCardProps {
   question: UnifiedQuestion;
@@ -105,6 +115,8 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
     return false;
   });
   const [showEssay, setShowEssay] = useState<boolean>(false);
+  const [essayDraft, setEssayDraft] = useState<string>("");
+  const [tfSelfGuess, setTfSelfGuess] = useState<"true" | "false" | null>(null);
   const [isBmDropdownOpen, setIsBmDropdownOpen] = useState<boolean>(false);
   const [bmAlign, setBmAlign] = useState<"left" | "right">("right");
   const bmWrapRef = useRef<HTMLDivElement>(null);
@@ -199,11 +211,19 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
         <span className="q-num">س {displayNumber || question.orig_q_num}</span>
 
         {isEssay ? (
-          <span className="q-type" style={{ color: "var(--acc)", borderColor: "var(--acc)" }}>سؤال مقالي</span>
+          <span className="q-type" style={{ color: "var(--acc)", borderColor: "var(--acc)" }}>
+            {question.essay_subtype ? ESSAY_SUBTYPE_LABELS[question.essay_subtype] : "سؤال مقالي"}
+          </span>
         ) : question.type === "tf" ? (
           <span className="q-type" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>صح / خطأ</span>
         ) : (
           <span className="q-type">اختيار من متعدد</span>
+        )}
+
+        {question.points_label && (
+          <span className="q-orig-model-badge" style={{ color: "var(--ok)", borderColor: "var(--ok)" }}>
+            {question.points_label}
+          </span>
         )}
 
         <span className="q-orig-model-badge">{question.model_id.toUpperCase()}</span>
@@ -351,50 +371,107 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
       </div>
 
       <div className="q-text" style={{ margin: "10px 0 14px" }}>
-        {(languageMode === "en" || languageMode === "both" || languageMode === "smart") && question.question_en && (
-          <div
-            className={`q-stem-en ${languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() ? "hover-ar" : ""}`}
-            data-ar={cleanArabicOnly(question.question_ar || "")}
-            onPointerEnter={(e) => {
-              if (
-                e.pointerType === "mouse" &&
-                languageMode === "smart" &&
-                question.question_ar &&
-                question.question_ar.trim() !== question.question_en.trim() &&
-                onShowTranslate
-              ) {
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 4 });
-              }
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === "mouse" && onScheduleHideTranslate) {
-                onScheduleHideTranslate();
-              }
-            }}
-            onClick={(e) => {
-              if (languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() && onShowTranslate) {
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 6 });
-              }
-            }}
-          >
-            {question.question_en}
-          </div>
-        )}
-        {(languageMode === "ar" || (languageMode === "both" && question.question_ar && question.question_ar.trim() !== question.question_en.trim()) || (!question.question_en && question.question_ar)) && (
-          <div className="q-stem-ar">
-            {cleanArabicOnly(question.question_ar || question.question_en)}
-          </div>
+        {(() => {
+          const isMidtermWritten = Boolean(isEssay && question.essay_subtype && question.question_ar);
+          const showEn =
+            !isMidtermWritten
+              ? (languageMode === "en" || languageMode === "both" || languageMode === "smart") && Boolean(question.question_en)
+              : (languageMode === "en" || languageMode === "both") && Boolean(question.question_en) && question.question_en.trim() !== question.question_ar.trim();
+          const showAr =
+            isMidtermWritten
+              ? languageMode !== "en" && Boolean(question.question_ar)
+              : languageMode === "ar" ||
+                (languageMode === "both" && Boolean(question.question_ar) && question.question_ar.trim() !== question.question_en.trim()) ||
+                (!question.question_en && Boolean(question.question_ar));
+
+          return (
+            <>
+              {showEn && (
+                <div
+                  className={`q-stem-en ${languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() ? "hover-ar" : ""}`}
+                  data-ar={cleanArabicOnly(question.question_ar || "")}
+                  onPointerEnter={(e) => {
+                    if (
+                      e.pointerType === "mouse" &&
+                      languageMode === "smart" &&
+                      question.question_ar &&
+                      question.question_ar.trim() !== question.question_en.trim() &&
+                      onShowTranslate
+                    ) {
+                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 4 });
+                    }
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType === "mouse" && onScheduleHideTranslate) {
+                      onScheduleHideTranslate();
+                    }
+                  }}
+                  onClick={(e) => {
+                    if (languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() && onShowTranslate) {
+                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 6 });
+                    }
+                  }}
+                >
+                  {question.question_en}
+                </div>
+              )}
+              {showAr && (
+                <div className="q-stem-ar" style={isMidtermWritten ? { whiteSpace: "pre-line" } : undefined}>
+                  {cleanArabicOnly(question.question_ar || question.question_en)}
+                </div>
+              )}
+            </>
+          );
+        })()}
+        {question.diagram && (
+          <MidtermDiagram spec={question.diagram} showSolution={showEssay} />
         )}
         {question.image_url && (
           <img className="q-image" src={resolveAssetUrl(question.image_url)} alt={question.slide_ref || question.id} loading="lazy" />
         )}
       </div>
 
-      {/* الأسئلة المقالية: إجابة نموذجية قابلة للكشف + تتبع المراجعة */}
+      {/* الأسئلة المقالية: مساحة تدريب ذاتي + إجابة نموذجية قابلة للكشف + تتبع المراجعة */}
       {isEssay ? (
         <div className="essay-box">
+          {!readOnly && (
+            <div className="essay-practice-box">
+              {question.essay_subtype === "tf_correct" && (
+                <div className="essay-tf-toggle" role="group" aria-label="تقييم صواب أو خطأ ذاتي">
+                  <span className="essay-tf-lbl">تقديرك قبل الكشف:</span>
+                  <button
+                    type="button"
+                    className={`fchip ${tfSelfGuess === "true" ? "on" : ""}`}
+                    onClick={() => setTfSelfGuess((prev) => (prev === "true" ? null : "true"))}
+                  >
+                    صواب
+                  </button>
+                  <button
+                    type="button"
+                    className={`fchip ${tfSelfGuess === "false" ? "on" : ""}`}
+                    onClick={() => setTfSelfGuess((prev) => (prev === "false" ? null : "false"))}
+                  >
+                    خطأ (مع التصحيح أدناه)
+                  </button>
+                </div>
+              )}
+              <textarea
+                className="essay-draft-input"
+                rows={question.essay_subtype === "problem" || question.essay_subtype === "diagram" ? 3 : 2}
+                value={essayDraft}
+                onChange={(e) => setEssayDraft(e.target.value)}
+                placeholder={
+                  question.essay_subtype === "fill_blank"
+                    ? "اكتب الكلمات الناقصة بالترتيب للتدريب الذاتي قبل كشف الإجابة..."
+                    : question.essay_subtype === "tf_correct"
+                      ? "اكتب التصحيح إذا كانت العبارة خاطئة للتدريب قبل كشف الحل..."
+                      : "مسودة تدريب ذاتي: اكتب إجابتك أو خطوات الحل هنا قبل كشف النموذج..."
+                }
+              />
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button
               type="button"

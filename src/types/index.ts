@@ -280,9 +280,9 @@ export interface DistractorDetail {
 export type DistractorAnalysisMap = Record<string, DistractorDetail | string>;
 
 export interface QuestionModelInfo {
-  id: string; // "m1", "b1"
+  id: string; // "m1", "b1", "mid1"
   title_ar: string;
-  kind: string; // "رسمي", "عملي", "تنبؤي AI"
+  kind: string; // "رسمي", "عملي", "تنبؤي AI", "نصفي سابق", "نصفي تنبؤي"
   sort_order?: number;
   short_label?: string;
   origin_ar?: string;
@@ -290,7 +290,56 @@ export interface QuestionModelInfo {
   origin_url?: string;
   origin_sources?: Array<{ label: string; url?: string }>;
   questions_count?: number;
+  is_midterm?: boolean;
+  archived?: boolean;
 }
+
+export type EssaySubtype =
+  | "definition"
+  | "tf_correct"
+  | "fill_blank"
+  | "problem"
+  | "diagram"
+  | "essay";
+
+export interface CpmNodeSpec {
+  id: string;
+  label?: string;
+  duration: number;
+  x: number;
+  y: number;
+  es?: number;
+  ef?: number;
+  ls?: number;
+  lf?: number;
+  float?: number;
+  critical?: boolean;
+}
+
+export interface CpmDiagramSpec {
+  kind: "cpm_network";
+  title?: string;
+  nodes: CpmNodeSpec[];
+  edges: Array<[string, string]>;
+}
+
+export interface LifecycleCurvesDiagramSpec {
+  kind: "lifecycle_curves";
+  title?: string;
+}
+
+export interface BurndownDiagramSpec {
+  kind: "burndown";
+  title?: string;
+  iterations?: string[];
+  ideal?: number[];
+  actual?: number[];
+}
+
+export type MidtermDiagramSpec =
+  | CpmDiagramSpec
+  | LifecycleCurvesDiagramSpec
+  | BurndownDiagramSpec;
 
 export interface UnifiedQuestion {
   id: string; // Canonical ID: e.g. "toc:m1:1"
@@ -299,6 +348,9 @@ export interface UnifiedQuestion {
   orig_q_num: number;
   sort_order?: number;
   type: "mcq" | "tf" | "essay";
+  essay_subtype?: EssaySubtype;
+  points_label?: string;
+  diagram?: MidtermDiagramSpec;
   lecture_id?: string;
   slide_ref?: string;
   question_en: string;

@@ -7107,3 +7107,177 @@ html[data-mode="light"] .tsl-smart-sub-btn.is-on {
     justify-content: center;
   }
 }
+
+/* ------------------------------------------------------------------------------
+   22. Midterm Written Exception & Interactive Diagrams
+   ------------------------------------------------------------------------------ */
+
+.mid-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  border-radius: var(--r-l);
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--ln));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acc) 12%, var(--sf)), var(--sf));
+}
+.mid-quick-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 0.84rem;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.mid-exc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  color: var(--acc);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.mid-exception-banner {
+  padding: 15px 17px;
+  margin-bottom: 14px;
+  border-radius: var(--r-l);
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--ln));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--acc) 10%, var(--bg-s)), var(--bg-s));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mid-exc-head h2 {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 7px 0 4px;
+}
+.mid-exc-head p {
+  font-size: 0.82rem;
+  color: var(--ink-m);
+  line-height: 1.7;
+  margin: 0;
+}
+.mid-exc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.model-pill.is-midterm {
+  border-color: color-mix(in srgb, var(--acc) 42%, var(--ln));
+}
+.model-pill.mid-archive-toggle {
+  border-style: dashed;
+  opacity: 0.88;
+}
+.mid-side-archive {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--ln);
+}
+.mid-side-archive-sum {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink-m);
+  padding: 6px 8px;
+  user-select: none;
+}
+
+.essay-practice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.essay-tf-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.essay-tf-lbl {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-m);
+}
+.essay-draft-input {
+  width: 100%;
+  min-height: 54px;
+  padding: 9px 12px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--ln);
+  background: var(--sf);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  resize: vertical;
+}
+.essay-draft-input:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+
+.mid-diagram-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--ln);
+  background: var(--sf);
+}
+.mid-diagram-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--acc);
+  margin-bottom: 8px;
+}
+.mid-diagram-hint {
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--ink-m);
+  padding: 6px 2px;
+}
+.mid-diagram-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.mid-diagram-svg {
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+  display: block;
+}
+.mid-cpm-table-wrap {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.mid-cpm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  text-align: center;
+}
+.mid-cpm-table th,
+.mid-cpm-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--ln);
+}
+.mid-cpm-table th {
+  background: var(--sf2);
+  color: var(--ink);
+  font-weight: 800;
+}
+.mid-cpm-table tr.is-crit td {
+  background: color-mix(in srgb, var(--acc) 11%, transparent);
+  color: var(--ink);
+}
+

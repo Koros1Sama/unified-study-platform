@@ -1559,6 +1559,40 @@ export const App: React.FC = () => {
                   </div>
                 }
               >
+                {(() => {
+                  const activeMidterms = (bundle?.question_models || []).filter(
+                    (m) => Boolean(m.is_midterm) && !m.archived
+                  );
+                  if (
+                    activeMidterms.length === 0 ||
+                    (activeView !== "slides" && activeView !== "summary" && activeView !== "emergency")
+                  ) {
+                    return null;
+                  }
+                  const firstMid = activeMidterms[0];
+                  return (
+                    <div className="mid-quick-strip" role="region" aria-label="التجهيز للاختبار النصفي">
+                      <div className="mid-quick-copy">
+                        <span className="mid-exc-badge">استثناء الاختبار النصفي</span>
+                        <span>
+                          جاهز الآن: {activeMidterms.length} نماذج مقالية تدريبية ({activeMidterms.map((m) => m.short_label || m.id.toUpperCase()).join(" · ")}) تغطي L1–L6 بنمط د. منصور نعمان.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setSelectedModelId(firstMid.id);
+                          handleSelectView("questions");
+                        }}
+                      >
+                        <Icons.Pen size={13} />
+                        <span>افتح نماذج النصفي</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+
                 {activeView === "slides" && (
                   <SlidesViewer
                     key={currentSubjectCode}

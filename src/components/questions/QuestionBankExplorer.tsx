@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { MidtermDiagram } from "./MidtermDiagram";
 import { highlightSearchText, matchesNormalizedTerms } from "../../lib/textUtils";
 import type { UnifiedQuestion } from "../../types";
 
@@ -379,8 +380,9 @@ export const QuestionBankExplorer: React.FC<QuestionBankExplorerProps> = ({
 
                   <div className="explorer-full-why">
                     <strong style={{ color: "var(--ok)" }}>{q.type === "essay" ? "الإجابة النموذجية: " : "التعليل: "}</strong>
-                    <span>{q.type === "essay" ? (q.essay_answer_ar || q.essay_answer_en || q.why_correct) : q.why_correct}</span>
+                    <span style={{ whiteSpace: "pre-line" }}>{q.type === "essay" ? (q.essay_answer_ar || q.essay_answer_en || q.why_correct) : q.why_correct}</span>
                   </div>
+                  {q.diagram && <MidtermDiagram spec={q.diagram} showSolution />}
                 </div>
               ))}
             </div>

@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 9;
+const BUNDLE_VERSION = 10;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -344,6 +344,9 @@ function buildQuestions(def, data, warnings) {
           model_id: modelId,
           orig_q_num: Number(q.n || questionIndex + 1),
           type: "essay",
+          ...(q.essay_subtype ? { essay_subtype: q.essay_subtype } : {}),
+          ...(q.points_label ? { points_label: q.points_label } : {}),
+          ...(q.diagram ? { diagram: q.diagram } : {}),
           lecture_id: ref.includes("-") ? ref.split("-")[0] : undefined,
           slide_ref: ref || undefined,
           question_en: essayEn,
@@ -448,7 +451,9 @@ function buildQuestions(def, data, warnings) {
       origin_tag: model.origin_tag,
       origin_url: model.origin_url || "",
       origin_sources: model.origin_sources,
-      questions_count: modelCount
+      questions_count: modelCount,
+      ...(model.is_midterm ? { is_midterm: true } : {}),
+      ...(model.archived ? { archived: true } : {})
     });
   });
 

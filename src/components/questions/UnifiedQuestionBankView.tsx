@@ -258,9 +258,40 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
   const answeredMap = userProgress.answered_questions || {};
   const bookmarksMap = userProgress.bookmarks || {};
 
+  const regularModels = useMemo(() => models.filter((m) => !m.is_midterm), [models]);
+  const activeMidtermModels = useMemo(
+    () => models.filter((m) => Boolean(m.is_midterm) && !m.archived),
+    [models]
+  );
+  const archivedMidtermModels = useMemo(
+    () => models.filter((m) => Boolean(m.is_midterm) && Boolean(m.archived)),
+    [models]
+  );
+  const midtermModelIds = useMemo(
+    () => new Set(models.filter((m) => Boolean(m.is_midterm)).map((m) => m.id)),
+    [models]
+  );
+  const [showArchivedMidterm, setShowArchivedMidterm] = useState<boolean>(() =>
+    archivedMidtermModels.some((m) => m.id === selectedModelId)
+  );
+
+  useEffect(() => {
+    if (archivedMidtermModels.some((m) => m.id === selectedModelId)) {
+      setShowArchivedMidterm(true);
+    }
+  }, [archivedMidtermModels, selectedModelId]);
+
+  const regularQuestions = useMemo(
+    () =>
+      regularModels.length > 0
+        ? questions.filter((q) => !midtermModelIds.has(q.model_id))
+        : questions,
+    [questions, regularModels.length, midtermModelIds]
+  );
+
   const modelQuestions = useMemo(
-    () => (selectedModelId === "all" ? questions : questions.filter((q) => q.model_id === selectedModelId)),
-    [questions, selectedModelId]
+    () => (selectedModelId === "all" ? regularQuestions : questions.filter((q) => q.model_id === selectedModelId)),
+    [questions, regularQuestions, selectedModelId]
   );
 
   const twinGroupsMap = useMemo(() => {
@@ -486,7 +517,7 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
       { id: string; name: string; total: number; answered: number; correct: number; wrong: number }
     >();
 
-    questions.forEach((q) => {
+    regularQuestions.forEach((q) => {
       const groupId = hasLecData ? questionLecture(q) : q.model_id;
       if (!groupId || groupId === "عام") {
         if (hasLecData) return;
@@ -779,9 +810,14 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
   const modelScoresMap = useMemo(() => {
     const map = new Map<string, { right: number; total: number }>();
     let allRight = 0;
+    let allTotal = 0;
+    const excludeMidFromAll = regularModels.length > 0;
     for (const q of questions) {
       const isRight = Boolean(answeredMap[q.id]?.is_correct);
-      if (isRight) allRight++;
+      if (!excludeMidFromAll || !midtermModelIds.has(q.model_id)) {
+        allTotal++;
+        if (isRight) allRight++;
+      }
       const entry = map.get(q.model_id);
       if (entry) {
         entry.total++;
@@ -790,9 +826,9 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
         map.set(q.model_id, { right: isRight ? 1 : 0, total: 1 });
       }
     }
-    map.set("all", { right: allRight, total: questions.length });
+    map.set("all", { right: allRight, total: allTotal });
     return map;
-  }, [questions, answeredMap]);
+  }, [questions, answeredMap, regularModels.length, midtermModelIds]);
 
   const getModelScore = (mId: string) => modelScoresMap.get(mId) || { right: 0, total: 0 };
 
@@ -925,19 +961,56 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
           <span className="dot" />
           <span>
             {selectedModelId === "all"
-              ? `البنك الشامل المجمع · ${questions.length} سؤالاً`
+              ? `البنك الشامل المجمع · ${regularQuestions.length} سؤالاً`
               : `${activeModelMeta?.title_ar || selectedModelId.toUpperCase()} · ${modelQuestions.length} سؤالاً`}
           </span>
         </div>
         <h1>
           {selectedModelId === "all"
-            ? `بنك الأسئلة الشامل (${questions.length} سؤالاً)`
+            ? `بنك الأسئلة الشامل (${regularQuestions.length} سؤالاً)`
             : activeModelMeta?.title_ar || "نماذج الاختبارات"}
         </h1>
         <p className="sub">
           أجبت عن {stats.answered} من {stats.total} سؤالاً · نسبة الدقة الإجمالية: {stats.percentage}%
         </p>
       </div>
+
+      {/* بوابة الاستعداد للاختبار النصفي (تظهر بوضوح ما دامت غير مؤرشفة، وتنتقل للأرشيف الجانبي بعد النصفي) */}
+      {activeMidtermModels.length > 0 && (
+        <section className="mid-exception-banner" aria-label="استثناء الاختبار النصفي المقالي">
+          <div className="mid-exc-head">
+            <span className="mid-exc-badge">استثناء الاختبار النصفي · مقالي (L1–L6)</span>
+            <h2>التدريب على النمط المقالي المتوقع للنصفي (د. منصور نعمان)</h2>
+            <p>
+              النهائي موضوعي (اختيارات وصح/خطأ)، أما النصفي فاستثناء بصيغة مقالية: تعاريف، صح وخطأ مع التصحيح، أكمل الفراغات، ومسائل شبكية ورسومات.
+            </p>
+          </div>
+          <div className="mid-exc-pills">
+            {activeMidtermModels.map((m) => {
+              const s = getModelScore(m.id);
+              const isAct = selectedModelId === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`model-pill is-midterm ${isAct ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedModelId(m.id);
+                    setLectureFilter("all");
+                  }}
+                >
+                  <span className="kind-badge">
+                    <Icons.Pen size={12} />
+                    {m.kind || "نصفي"}
+                  </span>
+                  <span>{m.short_label || m.title_ar}</span>
+                  <span className="model-score">{s.right} / {s.total}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Model Pills with proper icons & clean titles */}
       <div className="model-pills" id="modelPills">
@@ -961,7 +1034,7 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
             </button>
           );
         })()}
-        {models.map((m) => {
+        {[...regularModels, ...activeMidtermModels].map((m) => {
           const s = getModelScore(m.id);
           const short = m.short_label || m.id.toUpperCase();
           const cleanTitle = m.title_ar.includes(short)
@@ -972,7 +1045,7 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
             <button
               key={m.id}
               type="button"
-              className={`model-pill ${selectedModelId === m.id ? "active" : ""}`}
+              className={`model-pill ${m.is_midterm ? "is-midterm" : ""} ${selectedModelId === m.id ? "active" : ""}`}
               onClick={() => {
                 setSelectedModelId(m.id);
                 setLectureFilter("all");
@@ -987,6 +1060,46 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
             </button>
           );
         })}
+
+        {archivedMidtermModels.length > 0 && (
+          <>
+            <button
+              type="button"
+              className={`model-pill mid-archive-toggle ${showArchivedMidterm ? "active" : ""}`}
+              onClick={() => setShowArchivedMidterm((v) => !v)}
+              title="نماذج الاستعداد للاختبار النصفي المقالي (مؤرشفة جانبياً بعد انتهاء النصفي)"
+            >
+              <span className="kind-badge">
+                <Icons.Layers size={12} />
+                أرشيف النصفي
+              </span>
+              <span>{showArchivedMidterm ? "إخفاء نماذج النصفي" : `نماذج النصفي المقالي (${archivedMidtermModels.length})`}</span>
+            </button>
+            {showArchivedMidterm &&
+              archivedMidtermModels.map((m) => {
+                const s = getModelScore(m.id);
+                const short = m.short_label || m.id.toUpperCase();
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`model-pill is-midterm ${selectedModelId === m.id ? "active" : ""}`}
+                    onClick={() => {
+                      setSelectedModelId(m.id);
+                      setLectureFilter("all");
+                    }}
+                  >
+                    <span className="kind-badge">
+                      <Icons.Pen size={12} />
+                      {m.kind || "نصفي"}
+                    </span>
+                    <span>{short}</span>
+                    <span className="model-score">{s.right} / {s.total}</span>
+                  </button>
+                );
+              })}
+          </>
+        )}
       </div>
 
       <div className="model-progress">
