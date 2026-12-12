@@ -260,6 +260,17 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     icon_name: "code",
     is_active: true,
     page_layout: "slides"
+  },
+  {
+    code: "cg",
+    name_ar: "الرسم بالحاسوب",
+    name_en: "Computer Graphics",
+    term: 2,
+    professor_name: "أ. رويدا العامري",
+    accent_color: "#ec4899",
+    icon_name: "layers",
+    is_active: true,
+    page_layout: "slides"
   }
 ];
 
