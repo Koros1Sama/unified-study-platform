@@ -249,6 +249,17 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     icon_name: "layout",
     is_active: true,
     page_layout: "book"
+  },
+  {
+    code: "comp",
+    name_ar: "تصميم المترجمات",
+    name_en: "Compiler Design",
+    term: 2,
+    professor_name: "أ.د. موسى غراب",
+    accent_color: "#f97316",
+    icon_name: "code",
+    is_active: true,
+    page_layout: "slides"
   }
 ];
 
