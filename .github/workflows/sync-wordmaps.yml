@@ -35,20 +35,7 @@ jobs:
           if [ -n "${{ inputs.subject }}" ]; then
             echo "subjects=[\"${{ inputs.subject }}\"]" >> "$GITHUB_OUTPUT"
           else
-            SUBJS=$(python3 -c '
-import json
-from pathlib import Path
-items = json.loads(Path("public/data/subjects.json").read_text(encoding="utf-8"))
-out = []
-for s in items:
-    if s.get("arabic_only") or s.get("source_language") == "ar":
-        continue
-    code = s["code"]
-    p = Path("public/slides") / code
-    if p.exists() and any(f.suffix.lower() in {".webp",".png",".jpg",".jpeg"} for f in p.rglob("*") if f.is_file()):
-        out.append(code)
-print(json.dumps(out))
-')
+            SUBJS=$(python3 -c "import json; from pathlib import Path; items=json.loads(Path('public/data/subjects.json').read_text(encoding='utf-8')); print(json.dumps([s['code'] for s in items if not s.get('arabic_only') and s.get('source_language')!='ar' and (Path('public/slides')/s['code']).exists() and any(f.suffix.lower() in {'.webp','.png','.jpg','.jpeg'} for f in (Path('public/slides')/s['code']).rglob('*') if f.is_file())]))")
             echo "subjects=${SUBJS}" >> "$GITHUB_OUTPUT"
           fi
 
