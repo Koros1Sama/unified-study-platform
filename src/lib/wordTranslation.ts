@@ -641,6 +641,33 @@ function lookupSingleWordKey(
   }
   if (subEntry) return subEntry;
   if (globEntry) return globEntry;
+
+  // 4. احتياطي للكلمات المركّبة بشرطة (مثل two-state / high-level / client-side)
+  const normRaw = normalizeLookupKey(rawWord);
+  if (normRaw.includes("-")) {
+    const asSpaced = normRaw.replace(/-/g, " ");
+    const spacedPhrase = lookupPhraseKey(asSpaced, subjectIdx, lexicon);
+    if (spacedPhrase) return spacedPhrase;
+
+    const pieces = normRaw.split("-").filter(Boolean);
+    if (pieces.length >= 2 && pieces.length <= 3) {
+      const translatedParts: string[] = [];
+      let matchedAny = false;
+      for (const piece of pieces) {
+        const pieceHit = lookupSingleWordKey(piece, subjectIdx, lexicon);
+        if (pieceHit) {
+          matchedAny = true;
+          translatedParts.push(pieceHit.arabic.split("/")[0].trim());
+        } else {
+          translatedParts.push(piece);
+        }
+      }
+      if (matchedAny) {
+        return { arabic: translatedParts.join(" — "), pos: "مركّب" };
+      }
+    }
+  }
+
   return null;
 }
 
