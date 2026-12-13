@@ -521,6 +521,20 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     }, 180);
   }, []);
 
+  // إغلاق الشريط المكشوف من وضع «كلمات» بزر Escape
+  useEffect(() => {
+    if (!lineRevealedFromWord) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLineRevealedFromWord(false);
+        setPinnedRelPct(null);
+        setBand(INACTIVE_BAND);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lineRevealedFromWord]);
+
   // وضع «بالتمرير»: مزامنة دقيقة مع تمرير الصفحة + التكبير الأصلي بإصبعين (visualViewport) + اللايت بوكس (scale/pan/transition)
   const prevSyncKeyRef = useRef(syncKey);
   useEffect(() => {
@@ -620,6 +634,11 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
     // وضع ترجمة الكلمات على الحاسوب: نفس سلاسة Hover الاختبارات مع تأخير دافئ لمنع الوميض
     if (isWordMode) {
+      // عند كشف السطر السياقي يدوياً نجمّد التمرير المؤقت حتى لا تعود الفقاعة لتغطية السطر العربي أثناء قراءته
+      if (lineRevealedFromWord) {
+        if (isOverWord) setIsOverWord(false);
+        return;
+      }
       if (!wordIndex || isInsideWordPopoverRef.current) return;
       if ((e.target as HTMLElement | null)?.closest(".tsl-word-tip")) return;
       const el = wrapRef.current;
@@ -752,6 +771,18 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       if (smartPaused) onResumeSmart?.();
 
       if (wordIndex) {
+        // إذا كان السطر العربي مكشوفاً وضغط المستخدم داخله أو على زر الإخفاء، نطوي السطر أولاً ليعود للإنجليزية بسلاسة
+        if (lineRevealedFromWord && band.active) {
+          const relPct = ny * 100;
+          if (relPct >= band.topPct && relPct <= band.topPct + band.heightPct) {
+            clearWordTimers();
+            setLineRevealedFromWord(false);
+            setPinnedRelPct(null);
+            setBand(INACTIVE_BAND);
+            return;
+          }
+        }
+
         const isTouch = e.pointerType !== "mouse";
         const hit = hitTestSlideWord(wordIndex, nx, ny, isTouch ? "touch" : "mouse");
         clearWordTimers();
@@ -848,11 +879,18 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       setBand(INACTIVE_BAND);
     } else {
       const centerPct = (activeWordMeta.line.y + activeWordMeta.line.h * 0.5) * 100;
+      // نغلق فقاعة الكلمة فوراً حتى لا تغطي السطر العربي المكشوف، ونبقي شريط Google Lens مفتوحاً بوضوح كامل
+      clearWordTimers();
+      isInsideWordPopoverRef.current = false;
+      lastWordCloseTimeRef.current = Date.now();
+      setWordSel(null);
+      setWordAnchorRect(null);
+      setIsOverWord(false);
       setLineRevealedFromWord(true);
       setPinnedRelPct(centerPct);
       computeBandAtRelPct(centerPct);
     }
-  }, [activeWordMeta, translationReady, lineRevealedFromWord, computeBandAtRelPct]);
+  }, [activeWordMeta, translationReady, lineRevealedFromWord, computeBandAtRelPct, clearWordTimers]);
 
   const handleSelectDetectedPhrase = useCallback((phrase: ResolvedPhraseHint) => {
     setWordSel((prev) =>
@@ -943,13 +981,33 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
           {band.active && (
             <div
-              className="tsl-hover-frame"
+              className={`tsl-hover-frame ${lineRevealedFromWord && isWordMode ? "has-dismiss" : ""}`}
               style={{
                 top: `${band.topPct}%`,
                 height: `${band.heightPct}%`
               }}
-              aria-hidden="true"
-            />
+              aria-hidden={!(lineRevealedFromWord && isWordMode)}
+            >
+              {lineRevealedFromWord && isWordMode && (
+                <button
+                  type="button"
+                  className={`tsl-band-dismiss-btn ${band.topPct < 11 ? "is-below-edge" : ""}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLineRevealedFromWord(false);
+                    setPinnedRelPct(null);
+                    setBand(INACTIVE_BAND);
+                  }}
+                  title="إخفاء السطر العربي والعودة لترجمة الكلمات (Esc)"
+                  aria-label="إخفاء السطر العربي"
+                >
+                  <Icons.Cross size={11} />
+                  <span>إخفاء السطر</span>
+                </button>
+              )}
+            </div>
           )}
         </>
       )}
@@ -983,7 +1041,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       )}
 
       {/* شارة إرشادية خفيفة في وضع «كلمات» تميّز الصفحة المفعّلة عن بقية الصفحات */}
-      {isWordMode && wordIndex && !activeWordMeta && !isLightbox && (
+      {isWordMode && wordIndex && !activeWordMeta && !lineRevealedFromWord && !isLightbox && (
         <span className="tsl-word-ready-badge">
           <Icons.WordFocus size={11} />
           <span>{isCoarsePointerDevice() ? "اضغط على أي كلمة للترجمة" : "مرّر الماوس على أي كلمة للترجمة"}</span>

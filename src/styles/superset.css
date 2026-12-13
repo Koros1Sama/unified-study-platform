@@ -4268,6 +4268,40 @@ html[data-mode="light"] .tsl-word-hl {
   z-index: 3;
 }
 
+.tsl-band-dismiss-btn {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  inset-inline-end: 8px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--acc) 65%, var(--ln));
+  background: rgba(15, 18, 25, 0.92);
+  color: var(--acc);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.tsl-band-dismiss-btn.is-below-edge {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
+
+.tsl-band-dismiss-btn:hover {
+  background: var(--acc);
+  color: #111318;
+}
+
 /* زر سفلي صغير وأنيق لتكبير السلايد/الصفحة في اللايت بوكس (دائم الظهور بدون تشتيت) */
 .sc-imgwrap .zoom-btn {
   position: absolute;
