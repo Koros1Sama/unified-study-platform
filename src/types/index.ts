@@ -589,6 +589,7 @@ export type BookLayoutMode = "split" | "continuous" | "spread";
 export type BookPaperFilter = "original" | "warm" | "night";
 export type SlideImageMode = "en" | "ar" | "hover";
 export type SmartBandTrigger = "scroll" | "tap" | "word";
+export type QuestionSmartMode = "context" | "word";
 export type OfflineSlideLangMode = "en" | "ar" | "both";
 
 export interface ShuffleSettings {

@@ -302,6 +302,7 @@ const BACKUP_PREF_KEYS = [
   "unified_mode",
   "unified_font_scale",
   "unified_lang",
+  "unified_q_smart_mode",
   "unified_auto_ar",
   "unified_auto_ex",
   "unified_shuffle_choices",

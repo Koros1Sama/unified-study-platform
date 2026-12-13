@@ -790,6 +790,80 @@ export function resolveWordRangeTranslation(req: WordRangeLookupRequest): Resolv
 }
 
 // ------------------------------------------------------------------------------
+// Text Tokenizer for Interactive Question Bank & Exam Word-Level Translation
+// ------------------------------------------------------------------------------
+
+export interface TextTokenSegment {
+  kind: "word" | "sep";
+  text: string;
+  wordIdx?: number;
+}
+
+export interface TokenizedTextLine {
+  segments: TextTokenSegment[];
+  wordLine: WordLine;
+}
+
+const ENGLISH_TEXT_WORD_RE = /[A-Za-z]+(?:['\u2019-][A-Za-z]+)*/g;
+
+/**
+ * يحوّل أي نص إنجليزي (سؤال أو خيار) إلى مقاطع نصية مع فهرسة الكلمات في WordLine
+ * لإعادة استخدام نفس محرك القاموس والعبارات والـ Lemmatizer بالكامل دون تكرار.
+ */
+export function buildWordLineFromText(rawText: string): TokenizedTextLine {
+  const input = String(rawText || "");
+  const segments: TextTokenSegment[] = [];
+  const words: WordBox[] = [];
+
+  ENGLISH_TEXT_WORD_RE.lastIndex = 0;
+  let lastEnd = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = ENGLISH_TEXT_WORD_RE.exec(input)) !== null) {
+    const start = match.index;
+    const token = match[0];
+
+    if (start > lastEnd) {
+      segments.push({ kind: "sep", text: input.slice(lastEnd, start) });
+    }
+
+    // استثناء المتغيرات الرياضية المفردة (x, n, m) عدا الكلمات الحقيقية (a, I)
+    const isSingleMathVar = token.length === 1 && token.toLowerCase() !== "a" && token.toLowerCase() !== "i";
+    if (isSingleMathVar) {
+      segments.push({ kind: "sep", text: token });
+    } else {
+      const wordIdx = words.length;
+      words.push({
+        text: token.replace(/[\u2018\u2019]/g, "'"),
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        lineIdx: 0,
+        wordIdx
+      });
+      segments.push({ kind: "word", text: token, wordIdx });
+    }
+
+    lastEnd = start + token.length;
+  }
+
+  if (lastEnd < input.length) {
+    segments.push({ kind: "sep", text: input.slice(lastEnd) });
+  }
+
+  return {
+    segments,
+    wordLine: {
+      lineIdx: 0,
+      y: 0,
+      h: 0,
+      words
+    }
+  };
+}
+
+// ------------------------------------------------------------------------------
 // Web Speech API Pronunciation (Zero Bytes · Chrome GC Safe · iOS User-Gesture Safe)
 // ------------------------------------------------------------------------------
 

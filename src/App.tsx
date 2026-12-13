@@ -338,6 +338,10 @@ export const App: React.FC = () => {
   const [languageMode, setLanguageMode] = useState<"smart" | "en" | "ar" | "both">(() => {
     return (localStorage.getItem("unified_lang") as "smart" | "en" | "ar" | "both") || "smart";
   });
+  const [questionSmartMode, setQuestionSmartMode] = useState<"context" | "word">(() => {
+    const saved = localStorage.getItem("unified_q_smart_mode");
+    return saved === "word" ? "word" : "context";
+  });
   const [autoTranslateSlides, setAutoTranslateSlides] = useState<boolean>(() => {
     const saved = localStorage.getItem("unified_auto_ar");
     return saved !== null ? saved === "true" : true;
@@ -462,6 +466,11 @@ export const App: React.FC = () => {
   const handleLanguageChange = (lang: "smart" | "en" | "ar" | "both") => {
     setLanguageMode(lang);
     localStorage.setItem("unified_lang", lang);
+  };
+
+  const handleQuestionSmartModeChange = (next: "context" | "word") => {
+    setQuestionSmartMode(next);
+    localStorage.setItem("unified_q_smart_mode", next);
   };
 
   const handleToggleAutoTranslate = () => {
@@ -985,6 +994,12 @@ export const App: React.FC = () => {
         ) {
           setLanguageMode(restoredPreferences.unified_lang);
         }
+        if (
+          restoredPreferences.unified_q_smart_mode === "context" ||
+          restoredPreferences.unified_q_smart_mode === "word"
+        ) {
+          setQuestionSmartMode(restoredPreferences.unified_q_smart_mode);
+        }
         if (restoredPreferences.unified_auto_ar !== undefined) {
           setAutoTranslateSlides(restoredPreferences.unified_auto_ar === "true");
         }
@@ -1467,6 +1482,8 @@ export const App: React.FC = () => {
         onZenChange={handleZenChange}
         languageMode={effectiveLanguageMode}
         onLanguageChange={handleLanguageChange}
+        questionSmartMode={questionSmartMode}
+        onQuestionSmartModeChange={handleQuestionSmartModeChange}
         autoTranslateSlides={!isArabicOnly && autoTranslateSlides}
         onToggleAutoTranslate={handleToggleAutoTranslate}
         autoExplainSlides={autoExplainSlides}
@@ -1710,6 +1727,9 @@ export const App: React.FC = () => {
                     onFocusQuestionHandled={() => setFocusQuestionId(null)}
                     languageMode={effectiveLanguageMode}
                     onLanguageChange={handleLanguageChange}
+                    questionSmartMode={questionSmartMode}
+                    onQuestionSmartModeChange={handleQuestionSmartModeChange}
+                    glossary={bundle?.glossary || null}
                     arabicOnly={isArabicOnly}
                     showBookmarks={showBookmarks}
                     bmLabels={bmLabels}
@@ -1769,6 +1789,9 @@ export const App: React.FC = () => {
                     onRecordResult={handleRecordExamResult}
                     onJumpToSlide={handleJumpToSlide}
                     languageMode={effectiveLanguageMode}
+                    questionSmartMode={questionSmartMode}
+                    onQuestionSmartModeChange={handleQuestionSmartModeChange}
+                    glossary={bundle?.glossary || null}
                     arabicOnly={isArabicOnly}
                     pageLayout={currentSubjectMeta.page_layout}
                     shuffleChoices={shuffleChoices}

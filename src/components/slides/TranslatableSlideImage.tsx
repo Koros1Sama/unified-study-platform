@@ -460,14 +460,16 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     };
   }, [isWordMode, wordIndex, wordSel, subjectGlossary, globalLexicon]);
 
-  // مزامنة موقع فقاعة الترجمة مع إحداثيات الكلمة المحددة (آمن مع التكبير واللايت بوكس)
+  // مزامنة موقع فقاعة الترجمة مع إحداثيات الكلمة المحددة (آمن مع التكبير واللايت بوكس والتمرير)
   useEffect(() => {
     if (!activeWordMeta) {
       setWordAnchorRect(null);
       return;
     }
 
+    let rafId = 0;
     const syncAnchor = () => {
+      rafId = 0;
       const el = wrapRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -479,19 +481,33 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         bottom: rect.top + (activeWordMeta.line.y + activeWordMeta.line.h) * rect.height
       });
     };
+    const scheduleSync = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncAnchor);
+    };
 
     syncAnchor();
+    const postTransitionTimer = isLightbox ? window.setTimeout(syncAnchor, 180) : 0;
+    const stageEl = isLightbox ? lightboxViewportRef?.current : null;
+    const el = wrapRef.current;
     const vv = window.visualViewport;
-    window.addEventListener("resize", syncAnchor, { passive: true });
-    vv?.addEventListener("resize", syncAnchor, { passive: true });
-    vv?.addEventListener("scroll", syncAnchor, { passive: true });
+    window.addEventListener("scroll", scheduleSync, { passive: true });
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    vv?.addEventListener("resize", scheduleSync, { passive: true });
+    vv?.addEventListener("scroll", scheduleSync, { passive: true });
+    stageEl?.addEventListener("scroll", scheduleSync, { passive: true });
+    el?.addEventListener("transitionend", scheduleSync, { passive: true });
 
     return () => {
-      window.removeEventListener("resize", syncAnchor);
-      vv?.removeEventListener("resize", syncAnchor);
-      vv?.removeEventListener("scroll", syncAnchor);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (postTransitionTimer) window.clearTimeout(postTransitionTimer);
+      window.removeEventListener("scroll", scheduleSync);
+      window.removeEventListener("resize", scheduleSync);
+      vv?.removeEventListener("resize", scheduleSync);
+      vv?.removeEventListener("scroll", scheduleSync);
+      stageEl?.removeEventListener("scroll", scheduleSync);
+      el?.removeEventListener("transitionend", scheduleSync);
     };
-  }, [activeWordMeta, syncKey]);
+  }, [activeWordMeta, syncKey, isLightbox, lightboxViewportRef]);
 
   const scheduleHideWordPopover = useCallback(() => {
     if (wordHideTimerRef.current) clearTimeout(wordHideTimerRef.current);
@@ -1017,6 +1033,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         canExpandNext={activeWordMeta.canExpandNext}
         canRevealLine={translationReady}
         lineBandRevealed={lineRevealedFromWord}
+        ownerRef={wrapRef}
         onExpandPrev={() =>
           setWordSel((prev) =>
             prev && prev.startIdx > 0 ? { ...prev, startIdx: prev.startIdx - 1, pinned: true } : prev

@@ -264,7 +264,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       const prev = lastTouchRef.current;
       const tapDist = Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y);
 
-      if (!wasPinchingRef.current && now - prev.time < 300 && tapDist < 44) {
+      const doubleTapLimit = slideImageMode === "hover" && smartTrigger === "word" ? 20 : 44;
+      if (!wasPinchingRef.current && now - prev.time < 300 && tapDist < doubleTapLimit) {
         handleDoubleTap();
         lastTouchRef.current = { time: 0, x: 0, y: 0 };
         swipeStartRef.current = null;

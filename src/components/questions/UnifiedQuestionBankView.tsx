@@ -27,7 +27,9 @@ import type {
   UserStudyProgress,
   ExplanationMode,
   BookmarkColor,
-  BookmarkLabels
+  BookmarkLabels,
+  GlossaryData,
+  QuestionSmartMode
 } from "../../types";
 
 interface UnifiedQuestionBankViewProps {
@@ -41,6 +43,9 @@ interface UnifiedQuestionBankViewProps {
   onJumpToQuestion?: (questionId: string) => void;
   languageMode?: "smart" | "en" | "ar" | "both";
   onLanguageChange?: (mode: "smart" | "en" | "ar" | "both") => void;
+  questionSmartMode?: QuestionSmartMode;
+  onQuestionSmartModeChange?: (mode: QuestionSmartMode) => void;
+  glossary?: GlossaryData | null;
   arabicOnly?: boolean;
   selectedModelId?: string;
   onSelectModel?: (id: string) => void;
@@ -131,6 +136,9 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
   onJumpToQuestion,
   languageMode = "smart",
   onLanguageChange,
+  questionSmartMode = "context",
+  onQuestionSmartModeChange,
+  glossary = null,
   arabicOnly = false,
   selectedModelId: propSelectedModelId,
   onSelectModel,
@@ -1264,11 +1272,49 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
           إعادة اختبار الأخطاء{statusCounts.wrong > 0 ? ` (${statusCounts.wrong})` : ""}
         </button>
 
-        {/* مبدّل لغة الأسئلة خارج الإعدادات */}
+        {/* مبدّل لغة الأسئلة مع خياري الترجمة الذكية (سياقي / كلمات) مدمجين بنظافة */}
         {!arabicOnly && onLanguageChange && (
-          <div className="fchip-group" role="group" aria-label="لغة أسئلة البنك">
+          <div className="tsl-mode-bar q-lang-bar" role="group" aria-label="لغة أسئلة البنك">
+            <div className={`tsl-smart-pill ${languageMode === "smart" ? "active" : ""}`}>
+              <button
+                type="button"
+                className={`tsl-smart-main ${languageMode === "smart" ? "active" : ""}`}
+                aria-pressed={languageMode === "smart"}
+                onClick={() => onLanguageChange("smart")}
+                title="الترجمة الذكية: إما سياقية للجملة الكاملة أو حرفية على مستوى الكلمة"
+              >
+                <Icons.Translate size={12} />
+                <span>ذكي</span>
+              </button>
+
+              {languageMode === "smart" && onQuestionSmartModeChange && (
+                <div className="tsl-smart-sub" role="radiogroup" aria-label="نمط الترجمة الذكية للأسئلة">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={questionSmartMode === "context"}
+                    className={`tsl-smart-sub-btn ${questionSmartMode === "context" ? "is-on" : ""}`}
+                    onClick={() => onQuestionSmartModeChange("context")}
+                    title="ترجمة سياقية كاملة للسؤال أو الخيار عند التمرير أو النقر"
+                  >
+                    <span>سياقي</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={questionSmartMode === "word"}
+                    className={`tsl-smart-sub-btn ${questionSmartMode === "word" ? "is-on" : ""}`}
+                    onClick={() => onQuestionSmartModeChange("word")}
+                    title="ترجمة حرفية فورية على مستوى الكلمة مع زر لكشف السياق الكامل"
+                  >
+                    <Icons.WordFocus size={10} />
+                    <span>كلمات</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             {[
-              { id: "smart" as const, label: "ذكي", title: "الإنجليزية مع الترجمة الفورية عند التمرير بالماوس أو النقر" },
               { id: "en" as const, label: "English", title: "عرض الأسئلة بالإنجليزية فقط" },
               { id: "ar" as const, label: "عربي", title: "عرض الأسئلة بالعربية فقط" },
               { id: "both" as const, label: "الاثنين", title: "عرض الإنجليزية والعربية معاً" }
@@ -1276,11 +1322,11 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
               <button
                 key={lang.id}
                 type="button"
-                className={`fchip ${languageMode === lang.id ? "on" : ""}`}
+                className={`tsl-mode-btn ${languageMode === lang.id ? "active" : ""}`}
+                aria-pressed={languageMode === lang.id}
                 onClick={() => onLanguageChange(lang.id)}
                 title={lang.title}
               >
-                {lang.id === "smart" && <Icons.Translate size={13} />}
                 <span>{lang.label}</span>
               </button>
             ))}
@@ -1561,6 +1607,8 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
                 onShowTranslate={handleShowTranslate}
                 onScheduleHideTranslate={handleScheduleHideTranslate}
                 languageMode={languageMode}
+                questionSmartMode={questionSmartMode}
+                subjectGlossary={glossary}
                 showBookmarks={showBookmarks}
                 bookmarks={bookmarksMap[q.id] || []}
                 bmLabels={bmLabels}

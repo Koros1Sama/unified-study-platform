@@ -19,6 +19,8 @@ import {
 import type {
   BookPaperFilter,
   ExplanationMode,
+  GlossaryData,
+  QuestionSmartMode,
   SlideImageMode,
   SlideItem,
   SmartBandTrigger,
@@ -35,6 +37,9 @@ interface ExamSimulatorProps {
   onRecordResult: (result: { total: number; score: number; timeSpentSec: number; mode: string }) => void;
   onJumpToSlide?: (ref: string) => void;
   languageMode?: "smart" | "en" | "ar" | "both";
+  questionSmartMode?: QuestionSmartMode;
+  onQuestionSmartModeChange?: (mode: QuestionSmartMode) => void;
+  glossary?: GlossaryData | null;
   arabicOnly?: boolean;
   pageLayout?: "slides" | "book";
   shuffleChoices?: boolean;
@@ -83,6 +88,9 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   onRecordResult,
   onJumpToSlide,
   languageMode = "smart",
+  questionSmartMode = "context",
+  onQuestionSmartModeChange,
+  glossary = null,
   arabicOnly = false,
   pageLayout = "slides",
   shuffleChoices = false,
@@ -529,6 +537,31 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
           </div>
 
           <div className="exam-hud-right">
+            {!arabicOnly && languageMode === "smart" && onQuestionSmartModeChange && (
+              <div className="tsl-mode-bar exam-q-smart-bar" role="radiogroup" aria-label="نمط ترجمة السؤال">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={questionSmartMode === "context"}
+                  className={`tsl-mode-btn ${questionSmartMode === "context" ? "active" : ""}`}
+                  onClick={() => onQuestionSmartModeChange("context")}
+                  title="ترجمة سياقية كاملة للسؤال أو الخيار"
+                >
+                  سياقي
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={questionSmartMode === "word"}
+                  className={`tsl-mode-btn ${questionSmartMode === "word" ? "active" : ""}`}
+                  onClick={() => onQuestionSmartModeChange("word")}
+                  title="ترجمة حرفية على مستوى الكلمة"
+                >
+                  <Icons.WordFocus size={11} />
+                  <span>كلمات</span>
+                </button>
+              </div>
+            )}
             <div className={`exam-hud-timer ${urgent ? "urgent" : ""}`}>
               <Icons.Clock size={18} />
               <span>{formatTime(timeValue)}</span>
@@ -552,6 +585,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             onShowTranslate={handleShowTranslate}
             onScheduleHideTranslate={handleScheduleHideTranslate}
             languageMode={languageMode}
+            questionSmartMode={questionSmartMode}
+            subjectGlossary={glossary}
             expMode={expMode}
             expPromptSeen={expPromptSeen}
             onDismissExpPrompt={onDismissExpPrompt}
@@ -794,6 +829,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             onShowTranslate={handleShowTranslate}
             onScheduleHideTranslate={handleScheduleHideTranslate}
             languageMode={languageMode}
+            questionSmartMode={questionSmartMode}
+            subjectGlossary={glossary}
             expMode={expMode}
             expPromptSeen={expPromptSeen}
             onDismissExpPrompt={onDismissExpPrompt}
@@ -818,6 +855,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         smartTrigger={smartTrigger}
         onChangeSmartTrigger={handleChangeSmartTrigger}
         canTranslateSlide={canTranslateSlide}
+        subjectGlossary={glossary}
         isSlideFlipped={isSlideFlipped}
         onToggleSlideFlip={handleToggleSlideFlip}
       />

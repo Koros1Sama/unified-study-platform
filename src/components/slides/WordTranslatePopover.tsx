@@ -1,10 +1,10 @@
 // ==============================================================================
-// المنصة التعليمية الموحدة — فقاعة ترجمة الكلمات الذكية فوق السلايد (.wtip.tsl-word-tip)
-// Portal-Rendered · Viewport-Clamped (360px Safe) · Hover Keep-Alive · Zero Emojis
-// Web Speech Pronunciation · Phrase Auto-Snap · One-Tap Expand · Lens Line Bridge
+// المنصة التعليمية الموحدة — فقاعة ترجمة الكلمات الذكية (.wtip.tsl-word-tip)
+// Portal-Rendered · Pinch-Zoom Dynamic Scaling (1/vv.scale) · Measured Height
+// Hover Bridge · Web Speech Pronunciation · Phrase Auto-Snap · Contextual Bridge
 // ==============================================================================
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icons } from "../icons/SvgIcons";
 import {
@@ -13,13 +13,17 @@ import {
   type ResolvedPhraseHint,
   type ResolvedWordLookup
 } from "../../lib/wordTranslation";
+import {
+  broadcastPopoverOpen,
+  computeZoomAwarePopoverBox,
+  createPopoverInstanceId,
+  getVisualViewportMetrics,
+  subscribeOtherPopoverOpen,
+  useVisualViewportRevision,
+  type PopoverAnchorRect
+} from "../../lib/viewportPopover";
 
-export interface WordAnchorRect {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+export type WordAnchorRect = PopoverAnchorRect;
 
 export interface WordTranslatePopoverProps {
   visible: boolean;
@@ -29,12 +33,14 @@ export interface WordTranslatePopoverProps {
   isTouch: boolean;
   canExpandPrev: boolean;
   canExpandNext: boolean;
-  canRevealLine: boolean;
-  lineBandRevealed: boolean;
+  canRevealLine?: boolean;
+  lineBandRevealed?: boolean;
+  contextTextAr?: string;
+  ownerRef?: React.RefObject<HTMLElement | null>;
   onExpandPrev: () => void;
   onExpandNext: () => void;
   onSelectPhrase: (phrase: ResolvedPhraseHint) => void;
-  onToggleRevealLine: () => void;
+  onToggleRevealLine?: () => void;
   onClose: () => void;
   onMouseEnterPopover?: () => void;
   onMouseLeavePopover?: () => void;
@@ -48,8 +54,10 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
   isTouch,
   canExpandPrev,
   canExpandNext,
-  canRevealLine,
-  lineBandRevealed,
+  canRevealLine = false,
+  lineBandRevealed = false,
+  contextTextAr,
+  ownerRef,
   onExpandPrev,
   onExpandNext,
   onSelectPhrase,
@@ -60,14 +68,46 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
 }) => {
   const tipRef = useRef<HTMLDivElement>(null);
   const openTimeRef = useRef<number>(0);
+  const instanceIdRef = useRef<number>(0);
+  if (instanceIdRef.current === 0) {
+    instanceIdRef.current = createPopoverInstanceId();
+  }
+  const [measuredH, setMeasuredH] = useState<number>(0);
+  const [showInlineContext, setShowInlineContext] = useState(false);
+
+  // إعادة الحساب تلقائياً عند التكبير بإصبعين أو تحريك نافذة التكبير
+  const vvRev = useVisualViewportRevision(visible);
+
+  useEffect(() => {
+    setShowInlineContext(false);
+    if (!visible) setMeasuredH(0);
+  }, [lookup?.sourceText, visible]);
+
+  useLayoutEffect(() => {
+    if (!visible || !tipRef.current) return;
+    const h = tipRef.current.offsetHeight;
+    if (h > 0 && Math.abs(h - measuredH) > 2) {
+      setMeasuredH(h);
+    }
+  }, [visible, lookup, showInlineContext, vvRev, measuredH]);
 
   useEffect(() => {
     if (!visible) return;
     openTimeRef.current = Date.now();
+    broadcastPopoverOpen(instanceIdRef.current);
+    const unsubOther = subscribeOtherPopoverOpen(instanceIdRef.current, onClose);
 
-    const openScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let openScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let lastScale = getVisualViewportMetrics().scale;
     const handleScroll = () => {
-      if (Math.abs(window.scrollY - openScrollY) > 28) {
+      const curScale = getVisualViewportMetrics().scale;
+      // تجاهل إزاحة التمرير التلقائية التي يسببها التكبير بالإصبعين أثناء تغيّر نسبة التكبير
+      if (Math.abs(curScale - lastScale) > 0.04) {
+        lastScale = curScale;
+        openScrollY = window.scrollY;
+        return;
+      }
+      if (Math.abs(window.scrollY - openScrollY) > Math.max(24, 56 / curScale)) {
         onClose();
       }
     };
@@ -80,8 +120,14 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
       if (Date.now() - openTimeRef.current < 260) return;
       const target = e.target as Node | null;
       if (tipRef.current && target && tipRef.current.contains(target)) return;
-      // السماح بالنقر على كلمة أخرى فوق السلايد ليُعالجه السلايد نفسه دون إغلاق مزدوج
-      if (target instanceof HTMLElement && target.closest("[data-tsl-stage='true']")) return;
+      if (ownerRef?.current && target && ownerRef.current.contains(target)) return;
+      if (
+        !ownerRef &&
+        target instanceof HTMLElement &&
+        (target.closest("[data-tsl-stage='true']") || target.closest("[data-qt-word-root='true']"))
+      ) {
+        return;
+      }
       onClose();
     };
 
@@ -90,41 +136,39 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
     document.addEventListener("pointerdown", handleOutsidePointerDown, { passive: true });
 
     return () => {
+      unsubOther();
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handleOutsidePointerDown);
     };
-  }, [visible, onClose]);
+  }, [visible, onClose, ownerRef]);
 
   if (!visible || !anchorRect || !lookup || typeof document === "undefined") {
     return null;
   }
 
-  const vw = window.innerWidth || 1000;
-  const vh = window.innerHeight || 800;
-  const safeMargin = 10;
-  const maxWidth = Math.min(340, Math.max(220, vw - safeMargin * 2));
-  const anchorCenterX = (anchorRect.left + anchorRect.right) * 0.5;
-  const left = Math.min(
-    Math.max(safeMargin, anchorCenterX - maxWidth * 0.5),
-    Math.max(safeMargin, vw - maxWidth - safeMargin)
-  );
+  const cleanContextAr = (contextTextAr || "").trim();
+  const hasContextBridge = Boolean(cleanContextAr);
 
-  // نفضّل العرض أسفل الكلمة مباشرة، وننقلها أعلى الكلمة إذا اقتربت من أسفل الشاشة حتى لا تُغطيها
-  const estimatedHeight =
+  const estimatedVisualHeight =
     118 +
-    (lookup.altSenses ? 22 : 0) +
-    (lookup.subjectContext ? 32 : 0) +
-    (lookup.detectedPhrase ? 38 : 0);
-  const spaceBelow = vh - anchorRect.bottom;
-  const spaceAbove = anchorRect.top;
-  const placeAbove = spaceBelow < estimatedHeight + 14 && spaceAbove > spaceBelow;
-  const top = placeAbove
-    ? Math.max(safeMargin, anchorRect.top - estimatedHeight - 4)
-    : Math.min(vh - estimatedHeight - safeMargin, Math.max(safeMargin, anchorRect.bottom + 4));
+    (lookup.altSenses ? 24 : 0) +
+    (lookup.subjectContext ? 36 : 0) +
+    (lookup.detectedPhrase ? 44 : 0) +
+    (showInlineContext && hasContextBridge ? 56 : 0);
+
+  const box = computeZoomAwarePopoverBox({
+    anchorRect,
+    maxVisualWidth: 340,
+    measuredVisualHeight: measuredH || undefined,
+    estimatedVisualHeight,
+    visualMargin: 10,
+    visualGap: 5,
+    maxViewportHeightRatio: 0.44
+  });
 
   const showSpeaker = canSpeakEnglish();
-  const hasFooterActions = canExpandPrev || canExpandNext || canRevealLine;
+  const hasFooterActions = canExpandPrev || canExpandNext || canRevealLine || hasContextBridge;
 
   const content = (
     <>
@@ -141,11 +185,13 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
 
       <div
         ref={tipRef}
-        className={`wtip tsl-word-tip ${isPinned ? "is-pinned" : ""} ${placeAbove ? "is-above" : "is-below"}`}
+        className={`wtip tsl-word-tip ${isPinned ? "is-pinned" : ""} ${box.placeAbove ? "is-above" : "is-below"}`}
         style={{
-          left: `${left}px`,
-          top: `${top}px`,
-          width: `${maxWidth}px`,
+          left: `${box.left}px`,
+          top: `${box.top}px`,
+          width: `${box.visualWidth}px`,
+          transform: box.scale !== 1 ? `scale(${box.scale})` : undefined,
+          transformOrigin: "top left",
           zIndex: 99990
         }}
         role="tooltip"
@@ -162,105 +208,123 @@ export const WordTranslatePopover: React.FC<WordTranslatePopoverProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
       >
-        <div className="tsl-word-tip-scroll">
-        <div className="tsl-word-tip-head">
-          <div className="tsl-word-tip-en-wrap" dir="ltr">
-            <span className="tsl-word-tip-en">{lookup.sourceText}</span>
-            {showSpeaker && (
-              <button
-                type="button"
-                className="tsl-word-tip-icon-btn"
-                title="نطق الكلمة بالإنجليزية"
-                aria-label="نطق الكلمة بالإنجليزية"
-                onClick={() => speakEnglishText(lookup.sourceText)}
-              >
-                <Icons.Volume size={13} />
-              </button>
-            )}
+        <div className="tsl-word-tip-scroll" style={{ maxHeight: `${box.visualMaxHeight}px` }}>
+          <div className="tsl-word-tip-head">
+            <div className="tsl-word-tip-en-wrap" dir="ltr">
+              <span className="tsl-word-tip-en">{lookup.sourceText}</span>
+              {showSpeaker && (
+                <button
+                  type="button"
+                  className="tsl-word-tip-icon-btn"
+                  title="نطق الكلمة بالإنجليزية"
+                  aria-label="نطق الكلمة بالإنجليزية"
+                  onClick={() => speakEnglishText(lookup.sourceText)}
+                >
+                  <Icons.Volume size={13} />
+                </button>
+              )}
+            </div>
+
+            <div className="tsl-word-tip-meta">
+              {lookup.pos && (
+                <span className={`tsl-word-pos ${lookup.fromSubjectGlossary ? "is-subject" : ""}`}>
+                  {lookup.pos}
+                </span>
+              )}
+              {(isTouch || isPinned) && (
+                <button
+                  type="button"
+                  className="tsl-word-tip-icon-btn"
+                  onClick={onClose}
+                  aria-label="إغلاق"
+                  title="إغلاق"
+                >
+                  <Icons.Cross size={13} />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="tsl-word-tip-meta">
-            {lookup.pos && (
-              <span className={`tsl-word-pos ${lookup.fromSubjectGlossary ? "is-subject" : ""}`}>
-                {lookup.pos}
+          <div className="tsl-word-tip-ar">{lookup.arabic}</div>
+
+          {lookup.altSenses && (
+            <div className="tsl-word-tip-alt">
+              <span>معانٍ أخرى:</span> {lookup.altSenses}
+            </div>
+          )}
+
+          {lookup.subjectContext && (
+            <div className="tsl-word-tip-ctx">{lookup.subjectContext}</div>
+          )}
+
+          {lookup.detectedPhrase && (
+            <button
+              type="button"
+              className="tsl-word-phrase-chip"
+              title="اضغط لتحديد العبارة الكاملة"
+              onClick={() => onSelectPhrase(lookup.detectedPhrase!)}
+            >
+              <span className="tsl-word-phrase-lbl">في العبارة:</span>
+              <span className="tsl-word-phrase-en" dir="ltr">
+                {lookup.detectedPhrase.text}
               </span>
-            )}
-            {(isTouch || isPinned) && (
-              <button
-                type="button"
-                className="tsl-word-tip-icon-btn"
-                onClick={onClose}
-                aria-label="إغلاق"
-                title="إغلاق"
-              >
-                <Icons.Cross size={13} />
-              </button>
-            )}
-          </div>
-        </div>
+              <span className="tsl-word-phrase-ar">{lookup.detectedPhrase.arabic}</span>
+            </button>
+          )}
 
-        <div className="tsl-word-tip-ar">{lookup.arabic}</div>
+          {showInlineContext && hasContextBridge && (
+            <div className="tsl-word-inline-context">
+              <div className="tsl-word-inline-context-lbl">الترجمة السياقية الكاملة:</div>
+              <div>{cleanContextAr}</div>
+            </div>
+          )}
 
-        {lookup.altSenses && (
-          <div className="tsl-word-tip-alt">
-            <span>معانٍ أخرى:</span> {lookup.altSenses}
-          </div>
-        )}
-
-        {lookup.subjectContext && (
-          <div className="tsl-word-tip-ctx">{lookup.subjectContext}</div>
-        )}
-
-        {lookup.detectedPhrase && (
-          <button
-            type="button"
-            className="tsl-word-phrase-chip"
-            title="اضغط لتحديد العبارة الكاملة على الصفحة"
-            onClick={() => onSelectPhrase(lookup.detectedPhrase!)}
-          >
-            <span className="tsl-word-phrase-lbl">في العبارة:</span>
-            <span className="tsl-word-phrase-en" dir="ltr">
-              {lookup.detectedPhrase.text}
-            </span>
-            <span className="tsl-word-phrase-ar">{lookup.detectedPhrase.arabic}</span>
-          </button>
-        )}
-
-        {hasFooterActions && (
-          <div className="tsl-word-tip-actions">
-            {canExpandPrev && (
-              <button
-                type="button"
-                className="tsl-word-act-btn"
-                onClick={onExpandPrev}
-                title="ضمّ الكلمة السابقة إلى التحديد"
-              >
-                + السابق
-              </button>
-            )}
-            {canExpandNext && (
-              <button
-                type="button"
-                className="tsl-word-act-btn"
-                onClick={onExpandNext}
-                title="ضمّ الكلمة التالية إلى التحديد"
-              >
-                + التالي
-              </button>
-            )}
-            {canRevealLine && (
-              <button
-                type="button"
-                className={`tsl-word-act-btn is-line-btn ${lineBandRevealed ? "is-on" : ""}`}
-                onClick={onToggleRevealLine}
-                title="إظهار أو إخفاء ترجمة Google Lens للسطر كاملاً"
-              >
-                <Icons.Translate size={11} />
-                <span>{lineBandRevealed ? "إخفاء السطر" : "كشف السطر"}</span>
-              </button>
-            )}
-          </div>
-        )}
+          {hasFooterActions && (
+            <div className="tsl-word-tip-actions">
+              {canExpandPrev && (
+                <button
+                  type="button"
+                  className="tsl-word-act-btn"
+                  onClick={onExpandPrev}
+                  title="ضمّ الكلمة السابقة إلى التحديد"
+                >
+                  + السابق
+                </button>
+              )}
+              {canExpandNext && (
+                <button
+                  type="button"
+                  className="tsl-word-act-btn"
+                  onClick={onExpandNext}
+                  title="ضمّ الكلمة التالية إلى التحديد"
+                >
+                  + التالي
+                </button>
+              )}
+              {canRevealLine && onToggleRevealLine && (
+                <button
+                  type="button"
+                  className={`tsl-word-act-btn is-line-btn ${lineBandRevealed ? "is-on" : ""}`}
+                  onClick={onToggleRevealLine}
+                  title="إظهار أو إخفاء ترجمة Google Lens السياقية للسطر كاملاً"
+                >
+                  <Icons.Translate size={11} />
+                  <span>{lineBandRevealed ? "إخفاء السطر" : "كشف السطر"}</span>
+                </button>
+              )}
+              {hasContextBridge && (
+                <button
+                  type="button"
+                  className={`tsl-word-act-btn is-line-btn ${showInlineContext ? "is-on" : ""}`}
+                  onClick={() => setShowInlineContext((v) => !v)}
+                  title="إظهار أو إخفاء الترجمة السياقية الكاملة للجملة"
+                >
+                  <Icons.Translate size={11} />
+                  <span>{showInlineContext ? "إخفاء السياق" : "ترجمة الجملة"}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>

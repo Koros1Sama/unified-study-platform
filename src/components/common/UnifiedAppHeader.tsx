@@ -11,7 +11,7 @@ import {
   getUserInitials,
   type CloudSyncStatus
 } from "../../lib/authSyncService";
-import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode } from "../../types";
+import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode, QuestionSmartMode } from "../../types";
 
 export const THEME_LIST = [
   { id: "amber", name: "كهرماني دافئ" },
@@ -38,6 +38,8 @@ interface UnifiedAppHeaderProps {
   onZenChange: (level: ZenZoomLevel) => void;
   languageMode: "smart" | "en" | "ar" | "both";
   onLanguageChange: (lang: "smart" | "en" | "ar" | "both") => void;
+  questionSmartMode?: QuestionSmartMode;
+  onQuestionSmartModeChange?: (mode: QuestionSmartMode) => void;
   autoTranslateSlides: boolean;
   onToggleAutoTranslate: () => void;
   autoExplainSlides: boolean;
@@ -88,6 +90,8 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   onZenChange,
   languageMode,
   onLanguageChange,
+  questionSmartMode = "context",
+  onQuestionSmartModeChange,
   autoTranslateSlides,
   onToggleAutoTranslate,
   autoExplainSlides,
@@ -940,7 +944,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                   <span className="set-acc-badge">
                     {isArabicOnly
                       ? `${expMode === "always" ? "شرح دائم" : expMode === "wrong_only" ? "عند الخطأ" : "يدوي"}`
-                      : `${languageMode === "smart" ? "ذكي" : languageMode === "en" ? "English" : languageMode === "ar" ? "عربي" : "الاثنين"} · ${expMode === "always" ? "شرح دائم" : expMode === "wrong_only" ? "عند الخطأ" : "يدوي"}`}
+                      : `${languageMode === "smart" ? (questionSmartMode === "word" ? "ذكي (كلمات)" : "ذكي (سياقي)") : languageMode === "en" ? "English" : languageMode === "ar" ? "عربي" : "الاثنين"} · ${expMode === "always" ? "شرح دائم" : expMode === "wrong_only" ? "عند الخطأ" : "يدوي"}`}
                   </span>
                   <span className="set-acc-chevron">
                     <Icons.ChevronDown size={15} />
@@ -988,9 +992,31 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                             <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z"/>
                             <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z"/>
                           </svg>
-                          <span>ذكي (مرّر يظهر العربي)</span>
+                          <span>ذكي (سياقي أو كلمات)</span>
                         </button>
                       </div>
+                      {languageMode === "smart" && onQuestionSmartModeChange && (
+                        <div className="setopts" style={{ marginTop: "8px" }}>
+                          <button
+                            type="button"
+                            className={`set-opt ${questionSmartMode === "context" ? "on" : ""}`}
+                            onClick={() => onQuestionSmartModeChange("context")}
+                            title="تمرير أو ضغط على نص السؤال أو الخيار لإظهار ترجمته السياقية الكاملة"
+                          >
+                            <Icons.Translate size={13} />
+                            <span>سياقي (جملة كاملة)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`set-opt ${questionSmartMode === "word" ? "on" : ""}`}
+                            onClick={() => onQuestionSmartModeChange("word")}
+                            title="تمرير أو ضغط على أي كلمة مفردة لترجمتها حرفياً مع عباراتها ومعانيها وزر كشف الجملة"
+                          >
+                            <Icons.WordFocus size={13} />
+                            <span>كلمات (ترجمة مفردة)</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 

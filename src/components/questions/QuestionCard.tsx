@@ -10,7 +10,17 @@ import { Icons } from "../icons/SvgIcons";
 import { cleanArabicOnly } from "../../lib/textUtils";
 import { resolveAssetUrl } from "../../lib/dataService";
 import { MidtermDiagram } from "./MidtermDiagram";
-import type { UnifiedQuestion, DistractorDetail, ExplanationMode, BookmarkColor, BookmarkLabels, EssaySubtype } from "../../types";
+import { TranslatableQuestionText } from "./TranslatableQuestionText";
+import type {
+  UnifiedQuestion,
+  DistractorDetail,
+  ExplanationMode,
+  BookmarkColor,
+  BookmarkLabels,
+  EssaySubtype,
+  GlossaryData,
+  QuestionSmartMode
+} from "../../types";
 
 const ESSAY_SUBTYPE_LABELS: Record<EssaySubtype, string> = {
   definition: "عرّف المصطلح",
@@ -30,6 +40,8 @@ interface QuestionCardProps {
   onShowTranslate?: (text: string, pos: { x: number; y: number }) => void;
   onScheduleHideTranslate?: () => void;
   languageMode?: "smart" | "en" | "ar" | "both";
+  questionSmartMode?: QuestionSmartMode;
+  subjectGlossary?: GlossaryData | null;
   readOnly?: boolean;
   examBlindMode?: boolean;
   showBookmarks?: boolean;
@@ -84,6 +96,8 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
   onShowTranslate,
   onScheduleHideTranslate,
   languageMode = "smart",
+  questionSmartMode = "context",
+  subjectGlossary = null,
   readOnly = false,
   examBlindMode = false,
   showBookmarks = true,
@@ -165,6 +179,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
     : "";
 
   const handleSelectOption = (idx: number) => {
+    if (readOnly) return;
     // في وضع المحاكاة العمياء يسمح للطالب بتبديل اختياره بحرية قبل التسليم
     if (isAnswered && !examBlindMode) return;
     const ok = idx === question.correct_answer;
@@ -185,7 +200,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
     e.stopPropagation();
     if (onShowTranslate) {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      onShowTranslate(cleanArabicOnly(text), { x: rect.left, y: rect.bottom + 6 });
+      onShowTranslate(cleanArabicOnly(text), { x: rect.left + rect.width / 2, y: rect.bottom + 6 });
     }
   };
 
@@ -384,38 +399,66 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
                 (languageMode === "both" && Boolean(question.question_ar) && question.question_ar.trim() !== question.question_en.trim()) ||
                 (!question.question_en && Boolean(question.question_ar));
 
+          const isSmartWordMode = languageMode === "smart" && questionSmartMode === "word";
+          const isSmartContextMode = languageMode === "smart" && questionSmartMode === "context";
+          const hasDistinctStemAr = Boolean(
+            question.question_ar && question.question_ar.trim() !== question.question_en.trim()
+          );
+
           return (
             <>
               {showEn && (
-                <div
-                  className={`q-stem-en ${languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() ? "hover-ar" : ""}`}
-                  data-ar={cleanArabicOnly(question.question_ar || "")}
-                  onPointerEnter={(e) => {
-                    if (
-                      e.pointerType === "mouse" &&
-                      languageMode === "smart" &&
-                      question.question_ar &&
-                      question.question_ar.trim() !== question.question_en.trim() &&
-                      onShowTranslate
-                    ) {
-                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 4 });
-                    }
-                  }}
-                  onPointerLeave={(e) => {
-                    if (e.pointerType === "mouse" && onScheduleHideTranslate) {
-                      onScheduleHideTranslate();
-                    }
-                  }}
-                  onClick={(e) => {
-                    if (languageMode === "smart" && question.question_ar && question.question_ar.trim() !== question.question_en.trim() && onShowTranslate) {
-                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 6 });
-                    }
-                  }}
-                >
-                  {question.question_en}
-                </div>
+                isSmartWordMode ? (
+                  <div className="q-stem-word-row">
+                    {hasDistinctStemAr && onShowTranslate && (
+                      <button
+                        type="button"
+                        className="opt-tr q-stem-tr"
+                        onClick={(e) => handleTranslateClick(e, question.question_ar)}
+                        title="عرض الترجمة السياقية الكاملة للسؤال"
+                        aria-label="عرض الترجمة السياقية للسؤال"
+                      >
+                        <Icons.Translate size={15} />
+                      </button>
+                    )}
+                    <div className="q-stem-en is-word-smart">
+                      <TranslatableQuestionText
+                        text={question.question_en}
+                        fullArabic={hasDistinctStemAr ? question.question_ar : undefined}
+                        subjectGlossary={subjectGlossary}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`q-stem-en ${isSmartContextMode && hasDistinctStemAr ? "hover-ar" : ""}`}
+                    data-ar={cleanArabicOnly(question.question_ar || "")}
+                    onPointerEnter={(e) => {
+                      if (
+                        e.pointerType === "mouse" &&
+                        isSmartContextMode &&
+                        hasDistinctStemAr &&
+                        onShowTranslate
+                      ) {
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 4 });
+                      }
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === "mouse" && onScheduleHideTranslate) {
+                        onScheduleHideTranslate();
+                      }
+                    }}
+                    onClick={(e) => {
+                      if (isSmartContextMode && hasDistinctStemAr && onShowTranslate) {
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        onShowTranslate(cleanArabicOnly(question.question_ar), { x: rect.left + rect.width / 2, y: rect.bottom + 6 });
+                      }
+                    }}
+                  >
+                    {question.question_en}
+                  </div>
+                )
               )}
               {showAr && (
                 <div className="q-stem-ar" style={isMidtermWritten ? { whiteSpace: "pre-line" } : undefined}>
@@ -501,7 +544,17 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
                 <div className="essay-ans-ar">{cleanArabicOnly(question.essay_answer_ar)}</div>
               )}
               {question.essay_answer_en && (
-                <div className="essay-ans-en" dir="ltr">{question.essay_answer_en}</div>
+                <div className="essay-ans-en" dir="ltr">
+                  {languageMode === "smart" && questionSmartMode === "word" ? (
+                    <TranslatableQuestionText
+                      text={question.essay_answer_en}
+                      fullArabic={question.essay_answer_ar}
+                      subjectGlossary={subjectGlossary}
+                    />
+                  ) : (
+                    question.essay_answer_en
+                  )}
+                </div>
               )}
               {!question.essay_answer_ar && !question.essay_answer_en && (
                 <div className="essay-ans-ar">{cleanArabicOnly(question.why_correct || "لا توجد إجابة نموذجية محفوظة لهذا السؤال.")}</div>
@@ -524,7 +577,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
               const isRightOpt = idx === question.correct_answer;
               const isRtlOpt = languageMode === "ar" || (!optEn && !!optAr);
 
-              let btnClass = "opt-btn " + (isRtlOpt ? "is-rtl" : "is-ltr");
+              let btnClass = "opt-btn " + (isRtlOpt ? "is-rtl" : "is-ltr") + (readOnly ? " is-readonly" : "");
               if (showFeedback) {
                 if (isRightOpt) btnClass += " correct";
                 else if (isSelected) btnClass += " wrong selected";
@@ -560,6 +613,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
                       if (
                         e.pointerType === "mouse" &&
                         languageMode === "smart" &&
+                        questionSmartMode === "context" &&
                         optAr &&
                         optAr.trim() !== optEn.trim() &&
                         onShowTranslate
@@ -569,11 +623,11 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
                       }
                     }}
                     onPointerLeave={(e) => {
-                      if (e.pointerType === "mouse" && onScheduleHideTranslate) {
+                      if (e.pointerType === "mouse" && questionSmartMode === "context" && onScheduleHideTranslate) {
                         onScheduleHideTranslate();
                       }
                     }}
-                    disabled={readOnly}
+                    aria-disabled={readOnly || undefined}
                   >
                     <span className="letter">{letter}</span>
                     <span className={`opt-text-wrap ${isRtlOpt ? "is-rtl" : "is-ltr"}`}>
@@ -588,6 +642,15 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
                             </div>
                           )}
                         </div>
+                      ) : languageMode === "smart" && questionSmartMode === "word" && optEn ? (
+                        <span className="opt-en is-word-smart">
+                          <TranslatableQuestionText
+                            text={optEn}
+                            fullArabic={optAr && optAr.trim() !== optEn.trim() ? optAr : undefined}
+                            subjectGlossary={subjectGlossary}
+                            insideOptionButton
+                          />
+                        </span>
                       ) : (
                         <span className={`opt-en ${languageMode === "smart" && optAr && optAr.trim() !== optEn.trim() ? "hover-ar" : ""}`}>
                           {optEn}
@@ -794,6 +857,8 @@ export const QuestionCard = React.memo(QuestionCardComponent, (prev, next) => {
     prev.examBlindMode === next.examBlindMode &&
     prev.showBookmarks === next.showBookmarks &&
     prev.languageMode === next.languageMode &&
+    prev.questionSmartMode === next.questionSmartMode &&
+    prev.subjectGlossary === next.subjectGlossary &&
     prev.expMode === next.expMode &&
     prev.expPromptSeen === next.expPromptSeen &&
     prev.isRetestQuestion === next.isRetestQuestion &&
