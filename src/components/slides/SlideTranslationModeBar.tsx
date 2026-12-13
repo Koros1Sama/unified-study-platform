@@ -12,6 +12,7 @@ export interface SlideTranslationModeBarProps {
   onChangeMode: (mode: SlideImageMode) => void;
   smartTrigger?: SmartBandTrigger;
   onChangeSmartTrigger?: (trigger: SmartBandTrigger) => void;
+  hasLineTranslation?: boolean;
   variant?: "toolbar" | "lightbox";
   isFlipped?: boolean;
   onToggleFlip?: () => void;
@@ -22,12 +23,14 @@ export const SlideTranslationModeBar: React.FC<SlideTranslationModeBarProps> = (
   onChangeMode,
   smartTrigger = "scroll",
   onChangeSmartTrigger,
+  hasLineTranslation = true,
   variant = "toolbar",
   isFlipped = false,
   onToggleFlip
 }) => {
   const isLb = variant === "lightbox";
   const isSmartActive = mode === "hover";
+  const activeTrigger: SmartBandTrigger = hasLineTranslation ? smartTrigger : "word";
 
   return (
     <div
@@ -41,14 +44,23 @@ export const SlideTranslationModeBar: React.FC<SlideTranslationModeBarProps> = (
         </span>
       )}
 
-      {/* خيار الترجمة الذكية مع المبدّل الفرعي (تمرير / ضغط) مدمجاً بداخله كخيار تابع له حصراً */}
+      {/* خيار الترجمة الذكية مع المبدّل الفرعي (تمرير / ضغط / كلمات) مدمجاً بداخله كخيار تابع له حصراً */}
       <div className={`tsl-smart-pill ${isSmartActive ? "active" : ""}`}>
         <button
           type="button"
           className={`tsl-smart-main ${isSmartActive ? "active" : ""}`}
           aria-pressed={isSmartActive}
-          title="الترجمة الذكية: شريط ترجمة أفقي فوق السطر المطلوب فقط"
-          onClick={() => onChangeMode("hover")}
+          title={
+            hasLineTranslation
+              ? "الترجمة الذكية: شريط ترجمة أفقي فوق السطر أو ترجمة فورية على مستوى الكلمة"
+              : "الترجمة الذكية على مستوى الكلمة عند التمرير بالماوس أو الضغط"
+          }
+          onClick={() => {
+            onChangeMode("hover");
+            if (!hasLineTranslation && onChangeSmartTrigger) {
+              onChangeSmartTrigger("word");
+            }
+          }}
         >
           <span>ذكي</span>
         </button>
@@ -59,53 +71,74 @@ export const SlideTranslationModeBar: React.FC<SlideTranslationModeBarProps> = (
             role="radiogroup"
             aria-label="طريقة تفعيل الشريط الذكي"
           >
+            {hasLineTranslation && (
+              <>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeTrigger === "scroll"}
+                  className={`tsl-smart-sub-btn ${activeTrigger === "scroll" ? "is-on" : ""}`}
+                  title="ترجمة سياقية للسطر (Google Lens) تتحرك تلقائياً مع التمرير أو المؤشر"
+                  onClick={() => onChangeSmartTrigger("scroll")}
+                >
+                  <Icons.ScrollVertical size={10} />
+                  <span>تمرير</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeTrigger === "tap"}
+                  className={`tsl-smart-sub-btn ${activeTrigger === "tap" ? "is-on" : ""}`}
+                  title="ترجمة سياقية للسطر (Google Lens) تظهر فقط عند الضغط على السطر"
+                  onClick={() => onChangeSmartTrigger("tap")}
+                >
+                  <Icons.TapRipple size={10} />
+                  <span>ضغط</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               role="radio"
-              aria-checked={smartTrigger === "scroll"}
-              className={`tsl-smart-sub-btn ${smartTrigger === "scroll" ? "is-on" : ""}`}
-              title="يتحرّك شريط الترجمة تلقائياً مع التمرير أو المؤشر"
-              onClick={() => onChangeSmartTrigger("scroll")}
+              aria-checked={activeTrigger === "word"}
+              className={`tsl-smart-sub-btn ${activeTrigger === "word" ? "is-on" : ""}`}
+              title="ترجمة مفردة على مستوى الكلمة (بالتمرير على الحاسوب أو بالضغط على الجوال)"
+              onClick={() => onChangeSmartTrigger("word")}
             >
-              <Icons.ScrollVertical size={10} />
-              <span>تمرير</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={smartTrigger === "tap"}
-              className={`tsl-smart-sub-btn ${smartTrigger === "tap" ? "is-on" : ""}`}
-              title="يظهر شريط الترجمة فقط عند الضغط على السطر الذي تريده"
-              onClick={() => onChangeSmartTrigger("tap")}
-            >
-              <Icons.TapRipple size={10} />
-              <span>ضغط</span>
+              <Icons.WordFocus size={10} />
+              <span>كلمات</span>
             </button>
           </div>
         )}
       </div>
 
-      <button
-        type="button"
-        className={`tsl-mode-btn ${mode === "ar" ? "active" : ""}`}
-        aria-pressed={mode === "ar"}
-        title="عرض جميع السلايدات مترجمة للعربية مع زر عكس فردي للإنجليزية"
-        onClick={() => onChangeMode("ar")}
-      >
-        عربي
-      </button>
+      {hasLineTranslation && (
+        <button
+          type="button"
+          className={`tsl-mode-btn ${mode === "ar" ? "active" : ""}`}
+          aria-pressed={mode === "ar"}
+          title="عرض جميع السلايدات مترجمة للعربية مع زر عكس فردي للإنجليزية"
+          onClick={() => onChangeMode("ar")}
+        >
+          عربي
+        </button>
+      )}
 
       <button
         type="button"
         className={`tsl-mode-btn ${mode === "en" ? "active" : ""}`}
         aria-pressed={mode === "en"}
-        title="عرض جميع السلايدات بالإنجليزية مع زر ترجمة فردي للعربية"
+        title={
+          hasLineTranslation
+            ? "عرض جميع السلايدات بالإنجليزية مع زر ترجمة فردي للعربية"
+            : "عرض السلايدات بالإنجليزية بدون تظليل الكلمات"
+        }
         onClick={() => onChangeMode("en")}
       >
         {isLb ? "EN" : "إنجليزي"}
       </button>
 
-      {isLb && !isSmartActive && onToggleFlip && (
+      {isLb && hasLineTranslation && !isSmartActive && onToggleFlip && (
         <button
           type="button"
           className={`tsl-mode-btn ${isFlipped ? "active" : ""}`}

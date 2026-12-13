@@ -8,7 +8,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
-import type { BookPaperFilter, SlideImageMode, SlideItem, SmartBandTrigger } from "../../types";
+import { loadLectureWordMapForSlide } from "../../lib/wordTranslation";
+import type { BookPaperFilter, GlossaryData, SlideImageMode, SlideItem, SmartBandTrigger } from "../../types";
 
 interface LightboxModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ interface LightboxModalProps {
   smartTrigger?: SmartBandTrigger;
   onChangeSmartTrigger?: (trigger: SmartBandTrigger) => void;
   canTranslateSlide?: (slide: SlideItem) => boolean;
+  subjectGlossary?: GlossaryData | null;
   isSlideFlipped?: (ref: string) => boolean;
   onToggleSlideFlip?: (ref: string) => void;
 }
@@ -44,6 +46,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   smartTrigger = "scroll",
   onChangeSmartTrigger,
   canTranslateSlide,
+  subjectGlossary = null,
   isSlideFlipped,
   onToggleSlideFlip
 }) => {
@@ -53,6 +56,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const [isPinching, setIsPinching] = useState(false);
   const [fitMode, setFitMode] = useState<"page" | "width">("page");
   const [showDrawer, setShowDrawer] = useState(true);
+  const [hasSlideWordMap, setHasSlideWordMap] = useState(false);
 
   const dragStart = useRef({ x: 0, y: 0 });
   const panStart = useRef({ x: 0, y: 0 });
@@ -67,6 +71,20 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const currentSlide = slides[currentIndex];
   const unitLabel = isBookMode ? "صفحة" : "شريحة";
   const unitDefinite = isBookMode ? "الصفحة" : "الشريحة";
+
+  useEffect(() => {
+    if (!isOpen || arabicOnly || !currentSlide?.image_url) {
+      setHasSlideWordMap(false);
+      return;
+    }
+    let active = true;
+    loadLectureWordMapForSlide(currentSlide.image_url).then((wm) => {
+      if (active) setHasSlideWordMap(Boolean(wm));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, arabicOnly, currentSlide?.image_url]);
 
   const clampPan = useCallback((x: number, y: number, s: number) => {
     if (s <= 1) return { x: 0, y: 0 };
@@ -364,13 +382,14 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
         {/* أزرار التحكم بالزوم والورق وملاءمة العرض ولغة الصورة */}
         <div className="lb-top-controls">
-          {!arabicOnly && canTranslateSlide?.(currentSlide) && onChangeSlideImageMode && (
+          {!arabicOnly && (canTranslateSlide?.(currentSlide) || hasSlideWordMap) && onChangeSlideImageMode && (
             <SlideTranslationModeBar
               variant="lightbox"
               mode={slideImageMode}
               onChangeMode={onChangeSlideImageMode}
-              smartTrigger={smartTrigger}
+              smartTrigger={canTranslateSlide?.(currentSlide) ? smartTrigger : "word"}
               onChangeSmartTrigger={onChangeSmartTrigger}
+              hasLineTranslation={Boolean(canTranslateSlide?.(currentSlide))}
               isFlipped={Boolean(isSlideFlipped?.(currentSlide.ref))}
               onToggleFlip={onToggleSlideFlip ? () => onToggleSlideFlip(currentSlide.ref) : undefined}
             />
@@ -487,6 +506,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               smartTrigger={smartTrigger}
               isFlipped={Boolean(isSlideFlipped?.(currentSlide.ref))}
               canTranslate={Boolean(!arabicOnly && canTranslateSlide?.(currentSlide))}
+              subjectGlossary={subjectGlossary}
               imgClassName={`lb-img ${paperFilterClass} ${fitMode === "width" ? "is-fit-width" : ""}`}
               stageStyle={
                 fitMode === "width"

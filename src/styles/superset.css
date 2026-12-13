@@ -3803,6 +3803,334 @@ html[data-mode="light"] .tsl-smart-sub-btn.is-on {
   cursor: ns-resize;
 }
 
+.tsl-stage.is-word-mode {
+  cursor: default;
+}
+
+.tsl-stage.is-word-mode.is-over-word {
+  cursor: pointer;
+}
+
+/* طبقة تظليل الكلمة والعبارة النشطة فوق صورة السلايد */
+.tsl-word-hl {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--acc) 26%, transparent);
+  box-shadow:
+    inset 0 -2px 0 color-mix(in srgb, var(--acc) 92%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--acc) 45%, transparent);
+  transition: left 0.08s ease, top 0.08s ease, width 0.08s ease, height 0.08s ease, background 0.12s ease;
+}
+
+.tsl-word-hl.is-pinned {
+  background: color-mix(in srgb, var(--acc) 34%, transparent);
+  box-shadow:
+    inset 0 -2.5px 0 var(--acc),
+    0 0 0 1.5px color-mix(in srgb, var(--acc) 75%, transparent);
+}
+
+.tsl-word-phrase-hl {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--acc) 62%, transparent);
+}
+
+.tsl-word-ready-badge {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(15, 18, 25, 0.84);
+  border: 1px solid color-mix(in srgb, var(--acc) 65%, transparent);
+  color: var(--acc);
+  font-size: 0.68rem;
+  font-weight: 800;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.tsl-word-unindexed-badge {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  z-index: 5;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: rgba(15, 18, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #d6dbe6;
+  font-size: 0.66rem;
+  font-weight: 700;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* فقاعة ترجمة الكلمة الذكية (امتداد متناغم مع .wtip في الاختبارات) */
+.tsl-word-tip {
+  padding: 0 !important;
+  overflow: visible !important;
+  background: var(--sf, #191c24) !important;
+  opacity: 1 !important;
+  animation: tslWordTipIn 0.08s ease-out forwards !important;
+  border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--ln)) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 0 1px color-mix(in srgb, var(--acc) 16%, transparent) !important;
+}
+
+@keyframes tslWordTipIn {
+  from {
+    opacity: 0.94;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* جسر تمرير غير مرئي يسد الفجوة بين الكلمة والفقاعة حتى يتحرك المؤشر بسلاسة نحو الأزرار دون التقاط كلمة بالأسفل */
+.tsl-word-tip::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  height: 14px;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.tsl-word-tip.is-below::before {
+  top: -14px;
+}
+
+.tsl-word-tip.is-above::before {
+  bottom: -14px;
+}
+
+.tsl-word-tip-scroll {
+  padding: 10px 12px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+.tsl-word-tip.is-pinned {
+  border-color: color-mix(in srgb, var(--acc) 68%, var(--ln)) !important;
+}
+
+.tsl-word-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--ln-s);
+}
+
+.tsl-word-tip-en-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tsl-word-tip-en {
+  font-family: var(--fm, ui-monospace, monospace);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--acc);
+  word-break: break-word;
+}
+
+.tsl-word-tip-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tsl-word-pos {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--sf2);
+  color: var(--ink-m);
+  border: 1px solid var(--ln-s);
+  white-space: nowrap;
+}
+
+.tsl-word-pos.is-subject {
+  background: color-mix(in srgb, var(--acc) 16%, var(--sf2));
+  color: var(--acc);
+  border-color: color-mix(in srgb, var(--acc) 36%, transparent);
+}
+
+.tsl-word-tip-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-m);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.tsl-word-tip-icon-btn:hover {
+  background: var(--sf2);
+  color: var(--acc);
+  border-color: var(--ln);
+}
+
+.tsl-word-tip-ar {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.tsl-word-tip-alt {
+  margin-top: 4px;
+  font-size: 0.77rem;
+  color: var(--ink-m);
+  line-height: 1.45;
+}
+
+.tsl-word-tip-alt > span {
+  font-weight: 700;
+  color: var(--ink-d, var(--ink-m));
+}
+
+.tsl-word-tip-ctx {
+  margin-top: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--sf2);
+  border-inline-start: 2px solid var(--acc);
+  font-size: 0.75rem;
+  color: var(--ink-m);
+  line-height: 1.45;
+}
+
+.tsl-word-phrase-chip {
+  margin-top: 7px;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 10%, var(--sf2));
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.75rem;
+  text-align: right;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.tsl-word-phrase-chip:hover {
+  background: color-mix(in srgb, var(--acc) 18%, var(--sf2));
+  border-color: var(--acc);
+}
+
+.tsl-word-phrase-lbl {
+  font-weight: 800;
+  color: var(--acc);
+}
+
+.tsl-word-phrase-en {
+  font-family: var(--fm, ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-m);
+}
+
+.tsl-word-phrase-ar {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tsl-word-tip-actions {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--ln-s);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.tsl-word-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink-m);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.tsl-word-act-btn:hover {
+  color: var(--ink);
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 12%, var(--sf2));
+}
+
+.tsl-word-act-btn.is-line-btn {
+  margin-inline-start: auto;
+  color: var(--acc);
+  border-color: color-mix(in srgb, var(--acc) 35%, var(--ln));
+}
+
+.tsl-word-act-btn.is-line-btn.is-on {
+  background: var(--acc);
+  color: var(--bg);
+  border-color: var(--acc);
+}
+
+html[data-mode="light"] .tsl-word-tip {
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), 0 0 0 1px color-mix(in srgb, var(--acc) 22%, transparent) !important;
+}
+
+html[data-mode="light"] .tsl-word-hl {
+  background: color-mix(in srgb, var(--acc) 22%, transparent);
+}
+
+@media (max-width: 440px) {
+  .tsl-smart-sub-btn {
+    padding: 2px 5px;
+    font-size: 0.62rem;
+    gap: 2px;
+  }
+}
+
 .tsl-hover-overlay {
   position: absolute;
   inset: 0;

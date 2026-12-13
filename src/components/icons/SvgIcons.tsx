@@ -543,6 +543,21 @@ export const Icons = {
       <circle cx="12" cy="12" r="8" strokeDasharray="3 2.5" />
     </SvgIcon>
   ),
+  WordFocus: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <path d="M5 17L9.5 6h1l4.5 11" />
+      <line x1="7" y1="13.5" x2="13" y2="13.5" />
+      <line x1="4" y1="20" x2="20" y2="20" />
+      <circle cx="18.5" cy="8.5" r="2" />
+    </SvgIcon>
+  ),
+  Volume: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </SvgIcon>
+  ),
   User: (p: IconProps) => (
     <SvgIcon {...p}>
       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />

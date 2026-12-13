@@ -5,8 +5,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v48";
-const RUNTIME = "usp-runtime-v48";
+const CORE = "usp-core-v49";
+const RUNTIME = "usp-runtime-v49";
 
 const CORE_ASSETS = [
   "./",
@@ -61,6 +61,7 @@ self.addEventListener("activate", (e) => {
             const oldReqs = await oldC.keys();
             const slideReqs = oldReqs.filter((req) => {
               const u = new URL(req.url);
+              if (u.pathname.startsWith("/src/")) return false;
               return u.pathname.includes("/slides/") || u.pathname.includes("/icons/");
             });
 
@@ -117,8 +118,16 @@ self.addEventListener("fetch", (e) => {
   // عدم اعتراض الطلبات الخارجية عدا سلايدات Cloudflare R2 المعتمدة
   if (url.origin !== self.location.origin && !isR2Slide) return;
 
-  // عدم تخزين طلبات واجهة الـ API أبداً (البلاغات وطلبات المواد ولوحة المشرف)
-  if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) return;
+  // عدم تخزين طلبات واجهة الـ API أو وحدات التطوير (Vite HMR /src/components/slides/*.tsx) أبداً
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/src/") ||
+      url.pathname.startsWith("/@") ||
+      url.pathname.startsWith("/node_modules/"))
+  ) {
+    return;
+  }
 
   // 0. طلبات Cloudflare R2 (السلايدات الأصلية والمترجمة + manifest الترجمة)
   if (isR2Slide) {

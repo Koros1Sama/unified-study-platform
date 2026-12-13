@@ -15,6 +15,7 @@ import {
   resolveTranslatedSlideUrl,
   type SlideTranslationManifest
 } from "../../lib/slideTranslation";
+import { getGlobalLexiconUrl, getLectureWordMapUrlsForSlides } from "../../lib/wordTranslation";
 import type { OfflineSlideLangMode } from "../../types";
 
 export interface OfflineManagerModalProps {
@@ -116,6 +117,12 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
 
       if (mode !== "en" && translatedAvailableCount > 0) {
         list.push(getTranslationManifestUrl());
+      }
+
+      // تضمين القاموس الشامل وخرائط كلمات المحاضرات للعمل أوفلاين في وضع «كلمات»
+      if (!arabicOnly && allSlideImageUrls.length > 0) {
+        list.push(getGlobalLexiconUrl());
+        list.push(...getLectureWordMapUrlsForSlides(allSlideImageUrls));
       }
 
       for (const rawUrl of allSlideImageUrls) {

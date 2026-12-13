@@ -1103,6 +1103,18 @@ async def translate_all_slides(
     stats = {"translated": 0, "skipped_arabic": 0, "failed": 0, "done": 0}
     dirty_since_save = 0
     lock = asyncio.Lock()
+    lecture_wordmaps: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+
+    try:
+        from extract_slide_words import (
+            lens_blocks_to_raw_lines,
+            r2_get_json,
+            r2_put_json,
+            serialize_lecture_wordmap,
+        )
+        wordmap_hook_ready = True
+    except Exception:
+        wordmap_hook_ready = False
 
     async def process_one(path: Path, key: str, sha_hex: str) -> None:
         nonlocal dirty_since_save
@@ -1198,6 +1210,17 @@ async def translate_all_slides(
                         entry["orig_rv"] = next_orig_rv
                     slides_map[key] = entry
 
+                    # Zero-cost word-map extraction from the exact same Google Lens response
+                    if wordmap_hook_ready and res and res.get("detailed_blocks"):
+                        raw_lines = lens_blocks_to_raw_lines(
+                            res.get("detailed_blocks") or [],
+                            res.get("word_data") or [],
+                        )
+                        if raw_lines:
+                            lec_dir_key = key.rsplit("/", 1)[0]  # e.g. slides/phy/L1
+                            fname = key.rsplit("/", 1)[-1]
+                            lecture_wordmaps.setdefault(lec_dir_key, {})[fname] = raw_lines
+
                 dirty_since_save += 1
                 if dirty_since_save >= 25 or stats["done"] == len(todo):
                     save_manifest(client, bucket, manifest)
@@ -1212,6 +1235,16 @@ async def translate_all_slides(
 
     await asyncio.gather(*(process_one(p, k, s) for p, k, s in todo))
     save_manifest(client, bucket, manifest)
+
+    # Flush updated per-lecture words.json files to Cloudflare R2
+    if wordmap_hook_ready and lecture_wordmaps:
+        for lec_dir_key, slides_raw in sorted(lecture_wordmaps.items()):
+            wm_key = f"{lec_dir_key}/words.json"
+            existing_wm = r2_get_json(client, bucket, wm_key)
+            merged_wm = serialize_lecture_wordmap(existing_wm, slides_raw, engine="google-lens")
+            raw_len = r2_put_json(client, bucket, wm_key, merged_wm, max_age=86400)
+            print(f"[WordMap] Synced {wm_key} ({len(slides_raw)} updated slides, {raw_len} B)")
+
     print(
         f"[Lens] Finished! translated={stats['translated']}, "
         f"skipped_arabic={stats['skipped_arabic']}, failed={stats['failed']}"

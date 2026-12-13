@@ -4,11 +4,22 @@
 // Mobile Lightbox Scale/Pan/Transition Safe · Pure GPU clip-path (%) · Zero Emojis
 // ==============================================================================
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
 import { resolveOriginalSlideUrl, resolveTranslatedSlideUrl } from "../../lib/slideTranslation";
-import type { SlideImageMode, SmartBandTrigger } from "../../types";
+import {
+  getCachedGlobalLexicon,
+  hitTestSlideWord,
+  loadGlobalLexicon,
+  loadSlideWordIndex,
+  resolveWordRangeTranslation,
+  type GlobalLexiconPayload,
+  type ResolvedPhraseHint,
+  type SlideWordIndex
+} from "../../lib/wordTranslation";
+import { WordTranslatePopover, type WordAnchorRect } from "./WordTranslatePopover";
+import type { GlossaryData, SlideImageMode, SmartBandTrigger } from "../../types";
 
 export interface TranslatableSlideImageProps {
   imageUrl: string;
@@ -17,6 +28,7 @@ export interface TranslatableSlideImageProps {
   smartTrigger?: SmartBandTrigger;
   isFlipped: boolean;
   canTranslate: boolean;
+  subjectGlossary?: GlossaryData | null;
   smartPaused?: boolean;
   onResumeSmart?: () => void;
   onToggleFlip?: () => void;
@@ -31,6 +43,14 @@ export interface TranslatableSlideImageProps {
   isLightbox?: boolean;
   lightboxViewportRef?: React.RefObject<HTMLDivElement | null>;
   syncKey?: string;
+}
+
+interface WordSelectionState {
+  lineIdx: number;
+  startIdx: number;
+  endIdx: number;
+  pinned: boolean;
+  isTouch: boolean;
 }
 
 interface BandState {
@@ -126,6 +146,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   smartTrigger = "scroll",
   isFlipped,
   canTranslate,
+  subjectGlossary = null,
   smartPaused = false,
   onResumeSmart,
   onToggleFlip,
@@ -147,15 +168,53 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   const hadMultiTouchRef = useRef(false);
   const customTouchYRef = useRef<number | null>(null);
 
+  // مؤقتات التمرير الدافئ لوضع ترجمة الكلمات (Hover Dwell + 180ms Safe Grace)
+  const wordDwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wordHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastWordCloseTimeRef = useRef<number>(0);
+  const isInsideWordPopoverRef = useRef<boolean>(false);
+
   const [arBroken, setArBroken] = useState(false);
   const [useLocalEnFallback, setUseLocalEnFallback] = useState(false);
   const [band, setBand] = useState<BandState>(INACTIVE_BAND);
   // في وضع «بالضغط» نثبّت الشريط بنسبة مئوية على السلايد نفسه حتى يبقى على نفس السطر أثناء التمرير أو التكبير
   const [pinnedRelPct, setPinnedRelPct] = useState<number | null>(null);
 
+  // حالة وضع ترجمة الكلمات
+  const [wordIndex, setWordIndex] = useState<SlideWordIndex | null>(null);
+  const [wordIndexLoaded, setWordIndexLoaded] = useState(false);
+  const [globalLexicon, setGlobalLexicon] = useState<GlobalLexiconPayload | null>(() => getCachedGlobalLexicon());
+  const [wordSel, setWordSel] = useState<WordSelectionState | null>(null);
+  const [wordAnchorRect, setWordAnchorRect] = useState<WordAnchorRect | null>(null);
+  const [isOverWord, setIsOverWord] = useState(false);
+  const [lineRevealedFromWord, setLineRevealedFromWord] = useState(false);
+
+  const clearWordTimers = useCallback(() => {
+    if (wordDwellTimerRef.current) {
+      clearTimeout(wordDwellTimerRef.current);
+      wordDwellTimerRef.current = null;
+    }
+    if (wordHideTimerRef.current) {
+      clearTimeout(wordHideTimerRef.current);
+      wordHideTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissWordSelection = useCallback(() => {
+    clearWordTimers();
+    isInsideWordPopoverRef.current = false;
+    lastWordCloseTimeRef.current = Date.now();
+    setWordSel(null);
+    setWordAnchorRect(null);
+    setLineRevealedFromWord(false);
+    setPinnedRelPct(null);
+    setBand(INACTIVE_BAND);
+  }, [clearWordTimers]);
+
   useEffect(() => {
     ensureGlobalPointerTracker();
-  }, []);
+    return () => clearWordTimers();
+  }, [clearWordTimers]);
 
   useEffect(() => {
     setArBroken(false);
@@ -163,23 +222,31 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     setBand(INACTIVE_BAND);
     customTouchYRef.current = null;
     setPinnedRelPct(null);
-  }, [imageUrl]);
+    setWordIndex(null);
+    setWordIndexLoaded(false);
+    dismissWordSelection();
+  }, [imageUrl, dismissWordSelection]);
 
   useEffect(() => {
     customTouchYRef.current = null;
     setPinnedRelPct(null);
-    if (smartTrigger === "tap") {
+    if (smartTrigger === "tap" || smartTrigger === "word") {
       setBand(INACTIVE_BAND);
     }
-  }, [smartTrigger, mode]);
+    if (smartTrigger !== "word" || mode !== "hover") {
+      dismissWordSelection();
+      setIsOverWord(false);
+    }
+  }, [smartTrigger, mode, dismissWordSelection]);
 
   useEffect(() => {
     if (smartPaused) {
       customTouchYRef.current = null;
       setPinnedRelPct(null);
       setBand(INACTIVE_BAND);
+      dismissWordSelection();
     }
-  }, [smartPaused]);
+  }, [smartPaused, dismissWordSelection]);
 
   const cdnEnSrc = resolveOriginalSlideUrl(imageUrl);
   const localEnSrc = resolveLocalAssetUrl(imageUrl);
@@ -191,7 +258,30 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     translationReady &&
     ((mode === "ar" && !isFlipped) || (mode === "en" && isFlipped));
 
-  const isSmartMode = translationReady && mode === "hover";
+  const isWordMode = mode === "hover" && smartTrigger === "word";
+  const isSmartMode = (translationReady && mode === "hover") || isWordMode;
+
+  // تحميل خريطة الكلمات والقاموس العام عند تفعيل وضع «كلمات» فقط (Lazy + Cached)
+  useEffect(() => {
+    if (!isWordMode || !imageUrl) return;
+    let active = true;
+
+    loadSlideWordIndex(imageUrl).then((idx) => {
+      if (!active) return;
+      setWordIndex(idx);
+      setWordIndexLoaded(true);
+    });
+
+    if (!globalLexicon) {
+      loadGlobalLexicon().then((lex) => {
+        if (active && lex) setGlobalLexicon(lex);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isWordMode, imageUrl, globalLexicon]);
 
   const computeBandHeightPx = useCallback(
     (rectHeight: number) => {
@@ -280,9 +370,11 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
     [computeBandHeightPx]
   );
 
-  // وضع «بالضغط»: إعادة احتساب ارتفاع الشريط المثبّت عند أي تكبير/تحجيم أو بعد انتهاء انتقال الزوم باللايت بوكس
+  // وضع «بالضغط» أو عند كشف السطر من فقاعة الكلمة: إعادة احتساب ارتفاع الشريط المثبّت عند التكبير/التحجيم
   useEffect(() => {
-    if (!isSmartMode || smartTrigger !== "tap") return;
+    if (!isSmartMode || (smartTrigger !== "tap" && !(smartTrigger === "word" && lineRevealedFromWord))) {
+      return;
+    }
     if (pinnedRelPct === null || smartPaused) {
       setBand((prev) => (prev.active ? INACTIVE_BAND : prev));
       return;
@@ -313,7 +405,105 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       vv?.removeEventListener("resize", schedule);
       el?.removeEventListener("transitionend", schedule);
     };
-  }, [isSmartMode, smartTrigger, pinnedRelPct, smartPaused, isLightbox, syncKey, computeBandAtRelPct]);
+  }, [isSmartMode, smartTrigger, lineRevealedFromWord, pinnedRelPct, smartPaused, isLightbox, syncKey, computeBandAtRelPct]);
+
+  // حساب صندوق التظليل المئوي والترجمة الفورية للكلمة/العبارة النشطة
+  const activeWordMeta = useMemo(() => {
+    if (!isWordMode || !wordIndex || !wordSel) return null;
+    const line = wordIndex.lines[wordSel.lineIdx];
+    if (!line || line.words.length === 0) return null;
+
+    const sIdx = Math.max(0, Math.min(wordSel.startIdx, line.words.length - 1));
+    const eIdx = Math.max(sIdx, Math.min(wordSel.endIdx, line.words.length - 1));
+    const firstW = line.words[sIdx];
+    const lastW = line.words[eIdx];
+    const minX = firstW.x;
+    const maxX = lastW.x + lastW.w;
+
+    const lookup = resolveWordRangeTranslation({
+      line,
+      startIdx: sIdx,
+      endIdx: eIdx,
+      subjectGlossary,
+      lexicon: globalLexicon,
+      contextOverrides: wordIndex.contextOverrides
+    });
+
+    let phraseBox: { leftPct: number; topPct: number; widthPct: number; heightPct: number } | null = null;
+    if (sIdx === eIdx && lookup.detectedPhrase) {
+      const pf = line.words[lookup.detectedPhrase.startIdx];
+      const pl = line.words[lookup.detectedPhrase.endIdx];
+      if (pf && pl) {
+        phraseBox = {
+          leftPct: pf.x * 100,
+          topPct: line.y * 100,
+          widthPct: (pl.x + pl.w - pf.x) * 100,
+          heightPct: line.h * 100
+        };
+      }
+    }
+
+    return {
+      line,
+      startIdx: sIdx,
+      endIdx: eIdx,
+      minX,
+      maxX,
+      leftPct: minX * 100,
+      topPct: line.y * 100,
+      widthPct: (maxX - minX) * 100,
+      heightPct: line.h * 100,
+      phraseBox,
+      lookup,
+      canExpandPrev: sIdx > 0,
+      canExpandNext: eIdx < line.words.length - 1
+    };
+  }, [isWordMode, wordIndex, wordSel, subjectGlossary, globalLexicon]);
+
+  // مزامنة موقع فقاعة الترجمة مع إحداثيات الكلمة المحددة (آمن مع التكبير واللايت بوكس)
+  useEffect(() => {
+    if (!activeWordMeta) {
+      setWordAnchorRect(null);
+      return;
+    }
+
+    const syncAnchor = () => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      setWordAnchorRect({
+        left: rect.left + activeWordMeta.minX * rect.width,
+        right: rect.left + activeWordMeta.maxX * rect.width,
+        top: rect.top + activeWordMeta.line.y * rect.height,
+        bottom: rect.top + (activeWordMeta.line.y + activeWordMeta.line.h) * rect.height
+      });
+    };
+
+    syncAnchor();
+    const vv = window.visualViewport;
+    window.addEventListener("resize", syncAnchor, { passive: true });
+    vv?.addEventListener("resize", syncAnchor, { passive: true });
+    vv?.addEventListener("scroll", syncAnchor, { passive: true });
+
+    return () => {
+      window.removeEventListener("resize", syncAnchor);
+      vv?.removeEventListener("resize", syncAnchor);
+      vv?.removeEventListener("scroll", syncAnchor);
+    };
+  }, [activeWordMeta, syncKey]);
+
+  const scheduleHideWordPopover = useCallback(() => {
+    if (wordHideTimerRef.current) clearTimeout(wordHideTimerRef.current);
+    wordHideTimerRef.current = setTimeout(() => {
+      if (isInsideWordPopoverRef.current) return;
+      setWordSel((prev) => {
+        if (!prev || prev.pinned) return prev;
+        lastWordCloseTimeRef.current = Date.now();
+        return null;
+      });
+    }, 180);
+  }, []);
 
   // وضع «بالتمرير»: مزامنة دقيقة مع تمرير الصفحة + التكبير الأصلي بإصبعين (visualViewport) + اللايت بوكس (scale/pan/transition)
   const prevSyncKeyRef = useRef(syncKey);
@@ -410,13 +600,86 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   ]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isSmartMode || smartTrigger !== "scroll" || e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse") return;
+
+    // وضع ترجمة الكلمات على الحاسوب: نفس سلاسة Hover الاختبارات مع تأخير دافئ لمنع الوميض
+    if (isWordMode) {
+      if (!wordIndex || isInsideWordPopoverRef.current) return;
+      if ((e.target as HTMLElement | null)?.closest(".tsl-word-tip")) return;
+      const el = wrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const hit = hitTestSlideWord(wordIndex, nx, ny, "mouse");
+
+      setIsOverWord(Boolean(hit));
+
+      // إذا ثبّت المستخدم كلمة بالضغط، لا نبدّلها تلقائياً بمجرد تحريك الماوس
+      if (wordSel?.pinned) return;
+
+      if (hit) {
+        if (smartPaused) onResumeSmart?.();
+        if (wordHideTimerRef.current) {
+          clearTimeout(wordHideTimerRef.current);
+          wordHideTimerRef.current = null;
+        }
+        if (
+          wordSel &&
+          wordSel.lineIdx === hit.lineIdx &&
+          wordSel.startIdx === hit.wordIdx &&
+          wordSel.endIdx === hit.wordIdx
+        ) {
+          return;
+        }
+        if (wordDwellTimerRef.current) clearTimeout(wordDwellTimerRef.current);
+        const isWarm = Boolean(wordSel) || Date.now() - lastWordCloseTimeRef.current < 320;
+        const delayMs = isWarm ? 28 : 95;
+        wordDwellTimerRef.current = setTimeout(() => {
+          setLineRevealedFromWord(false);
+          setPinnedRelPct(null);
+          setBand(INACTIVE_BAND);
+          setWordSel({
+            lineIdx: hit.lineIdx,
+            startIdx: hit.wordIdx,
+            endIdx: hit.wordIdx,
+            pinned: false,
+            isTouch: false
+          });
+        }, delayMs);
+      } else {
+        if (wordDwellTimerRef.current) {
+          clearTimeout(wordDwellTimerRef.current);
+          wordDwellTimerRef.current = null;
+        }
+        if (wordSel && !wordSel.pinned && !isInsideWordPopoverRef.current) {
+          scheduleHideWordPopover();
+        }
+      }
+      return;
+    }
+
+    if (!isSmartMode || smartTrigger !== "scroll") return;
     if (smartPaused) onResumeSmart?.();
     computeBandAtClientY(e.clientY);
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isSmartMode || smartTrigger !== "scroll" || e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse") return;
+    if (isWordMode) {
+      setIsOverWord(false);
+      if (wordDwellTimerRef.current) {
+        clearTimeout(wordDwellTimerRef.current);
+        wordDwellTimerRef.current = null;
+      }
+      if (wordSel && !wordSel.pinned) {
+        scheduleHideWordPopover();
+      }
+      return;
+    }
+    if (!isSmartMode || smartTrigger !== "scroll") return;
     setBand(INACTIVE_BAND);
   };
 
@@ -459,6 +722,68 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
 
     if (!isSmartMode) return;
 
+    // وضع «كلمات»: الضغط على كلمة يثبّت ترجمتها على الحاسوب أو يفتحها على الجوال، والضغط في الفراغ يُخفيها
+    if (smartTrigger === "word") {
+      const el = wrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+      if (smartPaused) onResumeSmart?.();
+
+      if (wordIndex) {
+        const isTouch = e.pointerType !== "mouse";
+        const hit = hitTestSlideWord(wordIndex, nx, ny, isTouch ? "touch" : "mouse");
+        clearWordTimers();
+
+        if (!hit) {
+          dismissWordSelection();
+          return;
+        }
+
+        if (
+          wordSel &&
+          wordSel.pinned &&
+          wordSel.lineIdx === hit.lineIdx &&
+          wordSel.startIdx === hit.wordIdx &&
+          wordSel.endIdx === hit.wordIdx
+        ) {
+          dismissWordSelection();
+          return;
+        }
+
+        setLineRevealedFromWord(false);
+        setPinnedRelPct(null);
+        setBand(INACTIVE_BAND);
+        setWordSel({
+          lineIdx: hit.lineIdx,
+          startIdx: hit.wordIdx,
+          endIdx: hit.wordIdx,
+          pinned: true,
+          isTouch
+        });
+        return;
+      }
+
+      // احتياطي ذكي للصفحات التي لم تُولّد خريطة كلماتها بعد: يعمل الضغط كشريط سطر حتى لا تتعطل الصفحة
+      if (translationReady) {
+        const relPct = ny * 100;
+        if (band.active && relPct >= band.topPct && relPct <= band.topPct + band.heightPct) {
+          setPinnedRelPct(null);
+          setBand(INACTIVE_BAND);
+        } else {
+          setLineRevealedFromWord(true);
+          setPinnedRelPct(relPct);
+          computeBandAtRelPct(relPct);
+        }
+      }
+      return;
+    }
+
     // وضع «بالضغط»: يعمل على الجوال والحاسوب، وداخل اللايت بوكس وخارجه
     if (smartTrigger === "tap") {
       const el = wrapRef.current;
@@ -494,18 +819,50 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   };
 
   const handleWrapClick = () => {
-    // في وضع «بالضغط» أو على الجوال في الوضع الذكي، الضغط مخصص لشريط الترجمة والتكبير يتم بزر التكبير السفلي
-    if (isSmartMode && (smartTrigger === "tap" || isCoarsePointerDevice())) return;
+    // في وضعي «بالضغط» أو «كلمات» أو على الجوال في الوضع الذكي، الضغط مخصص للترجمة والتكبير يتم بزر التكبير السفلي
+    if (isSmartMode && (smartTrigger === "tap" || smartTrigger === "word" || isCoarsePointerDevice())) return;
     onOpenLightbox?.();
   };
+
+  const handleToggleRevealLineFromWord = useCallback(() => {
+    if (!activeWordMeta || !translationReady) return;
+    if (lineRevealedFromWord) {
+      setLineRevealedFromWord(false);
+      setPinnedRelPct(null);
+      setBand(INACTIVE_BAND);
+    } else {
+      const centerPct = (activeWordMeta.line.y + activeWordMeta.line.h * 0.5) * 100;
+      setLineRevealedFromWord(true);
+      setPinnedRelPct(centerPct);
+      computeBandAtRelPct(centerPct);
+    }
+  }, [activeWordMeta, translationReady, lineRevealedFromWord, computeBandAtRelPct]);
+
+  const handleSelectDetectedPhrase = useCallback((phrase: ResolvedPhraseHint) => {
+    setWordSel((prev) =>
+      prev
+        ? {
+            ...prev,
+            startIdx: phrase.startIdx,
+            endIdx: phrase.endIdx,
+            pinned: true
+          }
+        : null
+    );
+  }, []);
 
   const primarySrc = showingFullAr ? arSrc : enSrc;
 
   return (
+    <>
     <div
       ref={wrapRef}
       data-tsl-stage="true"
-      className={`tsl-stage ${isSmartMode && !smartPaused ? "is-hover-mode" : ""} ${band.active ? "is-band-active" : ""} ${isLightbox ? "is-lightbox" : ""}`}
+      className={`tsl-stage ${isSmartMode && !smartPaused && !isWordMode ? "is-hover-mode" : ""} ${
+        isWordMode ? "is-word-mode" : ""
+      } ${isWordMode && isOverWord ? "is-over-word" : ""} ${band.active ? "is-band-active" : ""} ${
+        isLightbox ? "is-lightbox" : ""
+      }`}
       style={stageStyle}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -547,7 +904,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
       />
 
       {/* طبقة شريط الترجمة الذكي الأفقي */}
-      {isSmartMode && (
+      {translationReady && mode === "hover" && (
         <>
           <img
             src={arSrc}
@@ -581,6 +938,51 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         </>
       )}
 
+      {/* طبقة تظليل الكلمة/العبارة النشطة في وضع «كلمات» (عنصر DOM واحد فقط بلا ثقل) */}
+      {isWordMode && activeWordMeta && !lineRevealedFromWord && (
+        <>
+          {activeWordMeta.phraseBox && (
+            <div
+              className="tsl-word-phrase-hl"
+              style={{
+                left: `${activeWordMeta.phraseBox.leftPct}%`,
+                top: `${activeWordMeta.phraseBox.topPct}%`,
+                width: `${activeWordMeta.phraseBox.widthPct}%`,
+                height: `${activeWordMeta.phraseBox.heightPct}%`
+              }}
+              aria-hidden="true"
+            />
+          )}
+          <div
+            className={`tsl-word-hl ${wordSel?.pinned ? "is-pinned" : ""}`}
+            style={{
+              left: `${activeWordMeta.leftPct}%`,
+              top: `${activeWordMeta.topPct}%`,
+              width: `${activeWordMeta.widthPct}%`,
+              height: `${activeWordMeta.heightPct}%`
+            }}
+            aria-hidden="true"
+          />
+        </>
+      )}
+
+      {/* شارة إرشادية خفيفة في وضع «كلمات» تميّز الصفحة المفعّلة عن بقية الصفحات */}
+      {isWordMode && wordIndex && !activeWordMeta && !isLightbox && (
+        <span className="tsl-word-ready-badge">
+          <Icons.WordFocus size={11} />
+          <span>{isCoarsePointerDevice() ? "اضغط على أي كلمة للترجمة" : "مرّر الماوس على أي كلمة للترجمة"}</span>
+        </span>
+      )}
+
+      {isWordMode && wordIndexLoaded && !wordIndex && !isLightbox && (
+        <span
+          className="tsl-word-unindexed-badge"
+          title="خريطة الكلمات غير جاهزة لهذه الصفحة بعد؛ يمكنك الضغط على أي سطر لكشف ترجمته السياقية"
+        >
+          اضغط على أي سطر لكشف الترجمة
+        </span>
+      )}
+
       {/* زر عكس لغة السلايد الفردي (سفلي صغير بوضعي عربي/إنجليزي فقط، مخفي في الوضع الذكي) */}
       {translationReady && mode !== "hover" && !isLightbox && onToggleFlip && (
         <button
@@ -602,5 +1004,44 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
         </button>
       )}
     </div>
+
+    {/* فقاعة ترجمة الكلمة/العبارة كشقيق مستقل خارج .tsl-stage لمنع تسرب أحداث React Portal */}
+    {isWordMode && activeWordMeta && wordSel && (
+      <WordTranslatePopover
+        visible={Boolean(wordAnchorRect)}
+        anchorRect={wordAnchorRect}
+        lookup={activeWordMeta.lookup}
+        isPinned={wordSel.pinned}
+        isTouch={wordSel.isTouch}
+        canExpandPrev={activeWordMeta.canExpandPrev}
+        canExpandNext={activeWordMeta.canExpandNext}
+        canRevealLine={translationReady}
+        lineBandRevealed={lineRevealedFromWord}
+        onExpandPrev={() =>
+          setWordSel((prev) =>
+            prev && prev.startIdx > 0 ? { ...prev, startIdx: prev.startIdx - 1, pinned: true } : prev
+          )
+        }
+        onExpandNext={() =>
+          setWordSel((prev) =>
+            prev && activeWordMeta.canExpandNext ? { ...prev, endIdx: prev.endIdx + 1, pinned: true } : prev
+          )
+        }
+        onSelectPhrase={handleSelectDetectedPhrase}
+        onToggleRevealLine={handleToggleRevealLineFromWord}
+        onClose={dismissWordSelection}
+        onMouseEnterPopover={() => {
+          isInsideWordPopoverRef.current = true;
+          clearWordTimers();
+        }}
+        onMouseLeavePopover={() => {
+          isInsideWordPopoverRef.current = false;
+          if (!wordSel.pinned) {
+            scheduleHideWordPopover();
+          }
+        }}
+      />
+    )}
+    </>
   );
 };

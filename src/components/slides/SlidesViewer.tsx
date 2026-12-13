@@ -16,10 +16,12 @@ import {
   loadTranslationManifest,
   type SlideTranslationManifest
 } from "../../lib/slideTranslation";
+import { loadLectureWordMapForSlide } from "../../lib/wordTranslation";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
 import type {
   BookLayoutMode,
   BookPaperFilter,
+  GlossaryData,
   Lecture,
   SlideImageMode,
   SlideItem,
@@ -30,6 +32,7 @@ interface SlidesViewerProps {
   subjectCode?: string;
   lectures: Lecture[];
   slides: SlideItem[];
+  glossary?: GlossaryData | null;
   targetSlideRef?: string | null;
   onTargetSlideHandled?: () => void;
   activeLectureId?: string;
@@ -54,6 +57,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   subjectCode = "default",
   lectures,
   slides,
+  glossary = null,
   targetSlideRef,
   onTargetSlideHandled,
   activeLectureId: controlledLectureId,
@@ -112,11 +116,13 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   });
   const [smartTrigger, setSmartTrigger] = useState<SmartBandTrigger>(() => {
     const saved = localStorage.getItem("unified_smart_trigger");
-    return saved === "tap" ? "tap" : "scroll";
+    if (saved === "tap" || saved === "word" || saved === "scroll") return saved;
+    return "scroll";
   });
   const [flippedSlides, setFlippedSlides] = useState<Record<string, boolean>>({});
   const [smartBandPaused, setSmartBandPaused] = useState(false);
   const [translationManifest, setTranslationManifest] = useState<SlideTranslationManifest | null>(null);
+  const [hasLectureWordMap, setHasLectureWordMap] = useState(false);
   const [seenFilter, setSeenFilter] = useState<"all" | "unseen" | "seen">("all");
   const [slideSearchQuery, setSlideSearchQuery] = useState<string>("");
   const [slideSearchScope, setSlideSearchScope] = useState<"all" | "lecture">("all");
@@ -197,7 +203,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (target.closest("[data-tsl-stage='true']")) return;
-      if (target.closest("button, a, input, select, textarea, .tsl-mode-bar, #lightboxModal")) return;
+      if (target.closest("button, a, input, select, textarea, .tsl-mode-bar, .wtip, #lightboxModal")) return;
       setSmartBandPaused(true);
     };
 
@@ -224,6 +230,29 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     if (arabicOnly) return false;
     return slides.some((s) => isSlideTranslationAvailable(translationManifest, s.image_url, arabicOnly));
   }, [slides, translationManifest, arabicOnly]);
+
+  const activeLectureSampleUrl = useMemo(() => {
+    if (arabicOnly) return "";
+    const firstInLecture = slides.find((s) => s.lecture_id === activeLectureId && s.image_url);
+    return firstInLecture?.image_url || slides.find((s) => s.image_url)?.image_url || "";
+  }, [slides, activeLectureId, arabicOnly]);
+
+  useEffect(() => {
+    if (arabicOnly || !activeLectureSampleUrl) {
+      setHasLectureWordMap(false);
+      return;
+    }
+    let active = true;
+    loadLectureWordMapForSlide(activeLectureSampleUrl).then((wm) => {
+      if (active) setHasLectureWordMap(Boolean(wm));
+    });
+    return () => {
+      active = false;
+    };
+  }, [arabicOnly, activeLectureSampleUrl]);
+
+  const effectiveSmartTrigger: SmartBandTrigger =
+    !hasAnyTranslatedSlide && hasLectureWordMap ? "word" : smartTrigger;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -816,13 +845,14 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
 
         {/* المجموعة 2: الترجمة + الشرح + فلتر راحة العين (لكل السلايدات العرضية والطولية) + تخطيط الحاسوب */}
         <div className="slides-bar-group">
-          {!arabicOnly && hasAnyTranslatedSlide ? (
+          {!arabicOnly && (hasAnyTranslatedSlide || hasLectureWordMap) ? (
             <SlideTranslationModeBar
               variant="toolbar"
               mode={slideImageMode}
               onChangeMode={handleSlideImageModeChange}
-              smartTrigger={smartTrigger}
+              smartTrigger={effectiveSmartTrigger}
               onChangeSmartTrigger={handleSmartTriggerChange}
+              hasLineTranslation={hasAnyTranslatedSlide}
             />
           ) : (
             !arabicOnly &&
@@ -1077,9 +1107,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                             imageUrl={sl.image_url}
                             alt={sl.ref}
                             mode={slideImageMode}
-                            smartTrigger={smartTrigger}
+                            smartTrigger={effectiveSmartTrigger}
                             isFlipped={Boolean(flippedSlides[sl.ref])}
                             canTranslate={canTranslateSlideItem(sl)}
+                            subjectGlossary={glossary}
                             smartPaused={smartBandPaused}
                             onResumeSmart={() => setSmartBandPaused(false)}
                             onToggleFlip={() => toggleSlideImageFlip(sl.ref)}
@@ -1180,9 +1211,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                         imageUrl={slide.image_url}
                         alt={slide.ref}
                         mode={slideImageMode}
-                        smartTrigger={smartTrigger}
+                        smartTrigger={effectiveSmartTrigger}
                         isFlipped={Boolean(flippedSlides[slide.ref])}
                         canTranslate={canTranslateSlideItem(slide)}
+                        subjectGlossary={glossary}
                         smartPaused={smartBandPaused}
                         onResumeSmart={() => setSmartBandPaused(false)}
                         onToggleFlip={() => toggleSlideImageFlip(slide.ref)}
@@ -1294,9 +1326,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         arabicOnly={arabicOnly}
         slideImageMode={slideImageMode}
         onChangeSlideImageMode={handleSlideImageModeChange}
-        smartTrigger={smartTrigger}
+        smartTrigger={effectiveSmartTrigger}
         onChangeSmartTrigger={handleSmartTriggerChange}
         canTranslateSlide={canTranslateSlideItem}
+        subjectGlossary={glossary}
         isSlideFlipped={(ref) => Boolean(flippedSlides[ref])}
         onToggleSlideFlip={toggleSlideImageFlip}
       />

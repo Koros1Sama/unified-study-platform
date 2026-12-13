@@ -1618,6 +1618,7 @@ export const App: React.FC = () => {
                     pageLayout={currentSubjectMeta.page_layout}
                     lectures={bundle?.lectures || []}
                     slides={bundle?.slides || []}
+                    glossary={bundle?.glossary || null}
                     targetSlideRef={targetSlideRef}
                     onTargetSlideHandled={() => setTargetSlideRef(null)}
                     activeLectureId={activeLectureId}

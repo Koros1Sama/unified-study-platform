@@ -30,3 +30,5 @@ scratch/
 __pycache__/
 *.pyc
 supabase/.temp/
+public/slides/**/*.ar.webp
+public/slides/translation-manifest.json

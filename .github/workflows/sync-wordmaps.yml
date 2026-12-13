@@ -1,0 +1,101 @@
+name: Cloud Slides Word-Map Extraction & R2 Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        description: "Single subject code (leave empty for ALL 8 subjects in parallel)"
+        required: false
+        default: ""
+      engine:
+        description: "OCR engine for word boxes"
+        type: choice
+        options:
+          - onnxtr
+          - lens
+        default: onnxtr
+      force:
+        description: "Force re-extraction even if cached on R2"
+        type: boolean
+        default: false
+
+concurrency:
+  group: "r2-wordmaps-pipeline"
+  cancel-in-progress: false
+
+jobs:
+  plan-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      subjects: ${{ steps.set-matrix.outputs.subjects }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set-matrix
+        run: |
+          if [ -n "${{ inputs.subject }}" ]; then
+            echo "subjects=[\"${{ inputs.subject }}\"]" >> "$GITHUB_OUTPUT"
+          else
+            SUBJS=$(python3 -c '
+import json
+from pathlib import Path
+items = json.loads(Path("public/data/subjects.json").read_text(encoding="utf-8"))
+out = []
+for s in items:
+    if s.get("arabic_only") or s.get("source_language") == "ar":
+        continue
+    code = s["code"]
+    p = Path("public/slides") / code
+    if p.exists() and any(f.suffix.lower() in {".webp",".png",".jpg",".jpeg"} for f in p.rglob("*") if f.is_file()):
+        out.append(code)
+print(json.dumps(out))
+')
+            echo "subjects=${SUBJS}" >> "$GITHUB_OUTPUT"
+          fi
+
+  extract-wordmaps:
+    needs: plan-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        subject: ${{ fromJson(needs.plan-matrix.outputs.subjects) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install OCR & R2 dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ inputs.engine || 'onnxtr' }}" = "lens" ]; then
+            pip install "chrome-lens-py>=4.0.0" "Pillow>=10.3.0" "boto3>=1.34.0"
+          else
+            pip install "onnxtr[cpu]>=0.9.0" "Pillow>=10.3.0" "boto3>=1.34.0"
+          fi
+
+      - name: Extract word maps for ${{ matrix.subject }} and upload to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          ARGS=(--subject "${{ matrix.subject }}" --engine "${{ inputs.engine || 'onnxtr' }}" --upload-r2 --no-local --export-tokens "tokens_${{ matrix.subject }}.json")
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS+=(--force)
+          fi
+          python scripts/extract_slide_words.py "${ARGS[@]}"
+
+      - name: Upload discovered OCR tokens artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocr-tokens-${{ matrix.subject }}
+          path: tokens_${{ matrix.subject }}.json
+          if-no-files-found: ignore
+          retention-days: 7

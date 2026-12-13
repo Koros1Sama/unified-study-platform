@@ -588,7 +588,7 @@ export type BookmarkLabels = Record<BookmarkColor, string>;
 export type BookLayoutMode = "split" | "continuous" | "spread";
 export type BookPaperFilter = "original" | "warm" | "night";
 export type SlideImageMode = "en" | "ar" | "hover";
-export type SmartBandTrigger = "scroll" | "tap";
+export type SmartBandTrigger = "scroll" | "tap" | "word";
 export type OfflineSlideLangMode = "en" | "ar" | "both";
 
 export interface ShuffleSettings {

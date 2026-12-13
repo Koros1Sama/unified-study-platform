@@ -119,7 +119,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   });
   const [smartTrigger, setSmartTrigger] = useState<SmartBandTrigger>(() => {
     const saved = localStorage.getItem("unified_smart_trigger");
-    return saved === "tap" ? "tap" : "scroll";
+    if (saved === "tap" || saved === "word" || saved === "scroll") return saved;
+    return "scroll";
   });
   const [paperFilter, setPaperFilter] = useState<BookPaperFilter>(() => {
     const saved = localStorage.getItem("unified_book_paper");
