@@ -89,6 +89,68 @@ export function getSlideVideoEntry(
   return bySubject[slideRef] ?? null;
 }
 
+export interface SubjectVideoGroup {
+  video: SlideVideoEntry;
+  slideRefs: string[];
+  primaryRef: string;
+  lectureId: string;
+}
+
+function parseSlideSortKey(ref: string): [number, number] {
+  const m = ref.match(/L(\d+)-S(\d+)/i);
+  if (!m) return [999, 999];
+  return [Number(m[1]), Number(m[2])];
+}
+
+/**
+ * Returns deduplicated list of explainer videos for a subject, grouping multiple
+ * slide refs that share the same video slug (e.g. L6-S019..S021 -> pm-l6-cpm).
+ */
+export function getSubjectVideoGroups(
+  manifest: VideoExplainerManifest | null,
+  subjectCode: string
+): SubjectVideoGroup[] {
+  if (!manifest || !subjectCode) return [];
+  const bySubject = manifest.subjects[subjectCode];
+  if (!bySubject) return [];
+
+  const bySlug = new Map<string, { video: SlideVideoEntry; refs: string[] }>();
+  for (const [ref, entry] of Object.entries(bySubject)) {
+    if (!entry?.slug) continue;
+    const existing = bySlug.get(entry.slug);
+    if (existing) {
+      existing.refs.push(ref);
+    } else {
+      bySlug.set(entry.slug, { video: entry, refs: [ref] });
+    }
+  }
+
+  const groups: SubjectVideoGroup[] = [];
+  for (const { video, refs } of bySlug.values()) {
+    refs.sort((a, b) => {
+      const [al, as] = parseSlideSortKey(a);
+      const [bl, bs] = parseSlideSortKey(b);
+      return al !== bl ? al - bl : as - bs;
+    });
+    const primaryRef = refs[0];
+    const lecMatch = primaryRef.match(/^(L\d+)/i);
+    groups.push({
+      video,
+      slideRefs: refs,
+      primaryRef,
+      lectureId: lecMatch ? lecMatch[1].toUpperCase() : "L1",
+    });
+  }
+
+  groups.sort((a, b) => {
+    const [al, as] = parseSlideSortKey(a.primaryRef);
+    const [bl, bs] = parseSlideSortKey(b.primaryRef);
+    return al !== bl ? al - bl : as - bs;
+  });
+
+  return groups;
+}
+
 /**
  * Lazily fetches the tiny (~2-3 KB gzipped) word-timed captions JSON ONLY when
  * the user turns captions ON — zero bandwidth overhead when captions remain off.

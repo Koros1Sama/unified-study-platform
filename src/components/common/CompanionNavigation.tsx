@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { resolveLocalAssetUrl } from "../../lib/dataService";
 import type { ActiveView, ExplanatoryTable, QuestionModelInfo } from "../../types";
 
 interface CompanionNavigationProps {
@@ -471,6 +472,32 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
             </svg>
             <span>الاختبار</span>
           </button>
+
+          {can("videos") && (
+            <button
+              type="button"
+              className={`side-pip-btn ${activeView === "videos" ? "active" : ""}`}
+              onClick={() => onSelectView("videos")}
+            >
+              <span className="pip-static-emblem pip-nav-ic" aria-hidden="true">
+                <img
+                  src={resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg")}
+                  alt=""
+                  className="pip-svg-dark"
+                  width={18}
+                  height={18}
+                />
+                <img
+                  src={resolveLocalAssetUrl("icons/pip/pip-hero-ceramic.svg")}
+                  alt=""
+                  className="pip-svg-light"
+                  width={18}
+                  height={18}
+                />
+              </span>
+              <span>فيديوهات</span>
+            </button>
+          )}
 
           {can("definitions") && (
             <button type="button" className={activeView === "definitions" ? "active" : ""} onClick={() => onSelectView("definitions")}>

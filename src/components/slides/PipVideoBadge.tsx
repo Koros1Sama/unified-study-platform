@@ -41,7 +41,7 @@ export const PipVideoBadge: React.FC<PipVideoBadgeProps> = ({
         aria-label={`مشاهدة شرح الفيديو للشريحة ${slideRef} (${durationLabel})`}
       >
         <Icons.Video size={12} />
-        <span>فيديو</span>
+        <span>شرح فيديو</span>
       </button>
     );
   }

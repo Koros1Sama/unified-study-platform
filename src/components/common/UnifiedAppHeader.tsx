@@ -6,6 +6,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Icons } from "../icons/SvgIcons";
+import { resolveLocalAssetUrl } from "../../lib/dataService";
 import {
   getUserDisplayName,
   getUserInitials,
@@ -573,6 +574,33 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               >
                 <Icons.Patterns size={16} />
                 <span>الأنماط</span>
+              </button>
+            )}
+
+            {can("videos") && (
+              <button
+                type="button"
+                className={`seg-pill seg-pill-pip ${activeView === "videos" ? "active" : ""}`}
+                onClick={() => onSelectView("videos")}
+                title="قسم جميع فيديوهات شرح Pip المتحركة"
+              >
+                <span className="pip-static-emblem pip-nav-ic" aria-hidden="true">
+                  <img
+                    src={resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg")}
+                    alt=""
+                    className="pip-svg-dark"
+                    width={18}
+                    height={18}
+                  />
+                  <img
+                    src={resolveLocalAssetUrl("icons/pip/pip-hero-ceramic.svg")}
+                    alt=""
+                    className="pip-svg-light"
+                    width={18}
+                    height={18}
+                  />
+                </span>
+                <span>فيديوهات Pip</span>
               </button>
             )}
 

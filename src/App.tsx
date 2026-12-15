@@ -43,6 +43,11 @@ import { hasInteractiveStudios, usesConceptStudios } from "./components/interact
 import type { ReportContext } from "./lib/submissionsService";
 import type { AskAiContext } from "./lib/askAiPrompt";
 import { SlidesViewer } from "./components/slides/SlidesViewer";
+import {
+  getSubjectVideoGroups,
+  loadVideoExplainerManifest,
+  type VideoExplainerManifest
+} from "./lib/videoExplainers";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
 import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
 import { ExplanatoryTablesView } from "./components/tables/ExplanatoryTablesView";
@@ -79,6 +84,9 @@ const LabAppendixView = lazy(() =>
 const AdminReviewModal = lazy(() =>
   import("./components/common/AdminReviewModal").then((m) => ({ default: m.AdminReviewModal }))
 );
+const PipVideosView = lazy(() =>
+  import("./components/slides/PipVideosView").then((m) => ({ default: m.PipVideosView }))
+);
 
 export const App: React.FC = () => {
   const initialHash = useMemo(() => parseLocationHash(), []);
@@ -87,7 +95,23 @@ export const App: React.FC = () => {
     return initialHash.subject || localStorage.getItem("unified_active_subject") || "phy";
   });
   const [bundle, setBundle] = useState<SubjectBundle | null>(null);
+  const [videoManifest, setVideoManifest] = useState<VideoExplainerManifest | null>(null);
+  const [videoManifestLoaded, setVideoManifestLoaded] = useState(false);
   const [userProgress, setUserProgress] = useState<UserStudyProgress | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadVideoExplainerManifest()
+      .then((m) => {
+        if (alive && m) setVideoManifest(m);
+      })
+      .finally(() => {
+        if (alive) setVideoManifestLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   // استخراج الحالة الأولية من الـ URL Hash أو الجلسة المحفوظة لضمان البقاء في نفس الموضع والقسم بعد التحديث (القاعدة 11)
   const initialStored = useMemo(() => {
     try {
@@ -1431,12 +1455,14 @@ export const App: React.FC = () => {
       definitions: Boolean(bundle?.definitions?.items?.length),
       glossary: Boolean(bundle?.glossary) && !isArabicOnly,
       patterns: Boolean(bundle?.patterns?.rules?.length),
-      lab: Boolean(bundle?.lab?.slides?.length)
+      lab: Boolean(bundle?.lab?.slides?.length),
+      videos: getSubjectVideoGroups(videoManifest, currentSubjectCode).length > 0
     };
-  }, [bundle, summaryTitle, emergencyTitle, hasQuestions, currentSubjectCode, isArabicOnly]);
+  }, [bundle, summaryTitle, emergencyTitle, hasQuestions, currentSubjectCode, isArabicOnly, videoManifest]);
 
   useEffect(() => {
     if (!bundle) return;
+    if (activeView === "videos" && !videoManifestLoaded) return;
     if (availableViews[activeView]) return;
     const order: ActiveView[] = [
       "questions",
@@ -1448,6 +1474,7 @@ export const App: React.FC = () => {
       "glossary",
       "patterns",
       "interactive",
+      "videos",
       "lab",
       "explorer",
       "exam"
@@ -1866,6 +1893,17 @@ export const App: React.FC = () => {
                     subjectName={currentSubjectMeta.name_ar}
                     activeSession={activeLabSession}
                     onSelectSession={setActiveLabSession}
+                  />
+                )}
+
+                {activeView === "videos" && (
+                  <PipVideosView
+                    key={currentSubjectCode}
+                    subjectCode={currentSubjectCode}
+                    subjectName={currentSubjectMeta.name_ar}
+                    lectures={bundle?.lectures || []}
+                    manifest={videoManifest}
+                    onJumpToSlide={handleJumpToSlide}
                   />
                 )}
 

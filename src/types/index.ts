@@ -617,4 +617,5 @@ export type ActiveView =
   | "definitions"
   | "glossary"
   | "patterns"
-  | "lab";
+  | "lab"
+  | "videos";
