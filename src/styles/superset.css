@@ -8574,6 +8574,62 @@ html[data-mode="light"] .vexp-ctrl-btn.vexp-ctrl-primary:hover {
   color: var(--acc);
 }
 
+/* Unified Resumable Download Button with Built-in GPU Progress Bar */
+.vexp-dl-btn {
+  position: relative;
+  overflow: hidden;
+  min-width: 96px;
+  isolation: isolate;
+}
+
+.vexp-dl-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--acc) 26%, transparent);
+  transform-origin: right center;
+  transition: transform 0.22s var(--ease), background-color 0.2s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vexp-dl-btn.is-ready {
+  border-color: color-mix(in srgb, var(--ok) 58%, var(--ln));
+  color: var(--ok);
+}
+.vexp-dl-btn.is-ready .vexp-dl-fill {
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+}
+.vexp-dl-btn.is-ready:hover {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.vexp-dl-btn.is-downloading {
+  border-color: var(--acc);
+  color: var(--ink);
+}
+.vexp-dl-btn.is-downloading .vexp-dl-fill {
+  background: color-mix(in srgb, var(--acc) 36%, transparent);
+}
+
+.vexp-dl-btn.is-paused {
+  border-color: color-mix(in srgb, var(--warn) 60%, var(--ln));
+  color: var(--warn);
+}
+.vexp-dl-btn.is-paused .vexp-dl-fill {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+.vexp-dl-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
 @media (max-width: 480px) {
   .vexp-backdrop {
     padding: 8px;
@@ -8599,6 +8655,7 @@ html[data-mode="light"] .vexp-ctrl-btn.vexp-ctrl-primary:hover {
   .vexp-cap-word,
   .vexp-center-play,
   .vexp-ctrl-btn,
+  .vexp-dl-fill,
   .vexp-close-btn {
     transition: none !important;
   }

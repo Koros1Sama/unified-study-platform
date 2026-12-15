@@ -15,6 +15,12 @@ import {
   type KineticCaptionTrack,
   type SlideVideoEntry,
 } from "../../lib/videoExplainers";
+import {
+  assembleCachedVideoBlob,
+  downloadVideoResumable,
+  getVideoCacheMeta,
+  triggerBlobFileSave,
+} from "../../lib/videoDownloadCache";
 
 interface VideoExplainerModalProps {
   isOpen: boolean;
@@ -29,6 +35,17 @@ const SPEEDS = [1, 1.25, 1.5, 0.75] as const;
 
 const PIP_DARK_SRC = resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg");
 const PIP_LIGHT_SRC = resolveLocalAssetUrl("icons/pip/pip-hero-ceramic.svg");
+
+type DownloadStatus = "idle" | "downloading" | "paused" | "ready" | "error";
+
+function computeBufferedPercent(el: HTMLVideoElement): number {
+  if (!el.duration || !Number.isFinite(el.duration) || el.duration <= 0) return 0;
+  let covered = 0;
+  for (let i = 0; i < el.buffered.length; i++) {
+    covered += Math.max(0, el.buffered.end(i) - el.buffered.start(i));
+  }
+  return Math.min(100, Math.round((covered / el.duration) * 100));
+}
 
 function findActiveCue(cues: KineticCaptionCue[], timeSec: number): KineticCaptionCue | null {
   if (!cues.length) return null;
@@ -70,6 +87,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const [speedIdx, setSpeedIdx] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [bufferedPct, setBufferedPct] = useState(0);
+  const [cachedPct, setCachedPct] = useState(0);
+  const [dlStatus, setDlStatus] = useState<DownloadStatus>("idle");
+  const [cachedBlobUrl, setCachedBlobUrl] = useState<string | null>(null);
+  const [cacheChecked, setCacheChecked] = useState(false);
+  const dlAbortRef = useRef<AbortController | null>(null);
 
   const [captionsOn, setCaptionsOn] = useState<boolean>(() => {
     try {
@@ -100,9 +123,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     };
   }, [isOpen]);
 
-  // Reset player state when opening a new video
+  // Reset player state & inspect local IndexedDB resumable cache when opening a video
   useEffect(() => {
     if (!isOpen || !video) return;
+    let alive = true;
+    let localObjUrl: string | null = null;
+
     setIsPlaying(false);
     setIsBuffering(true);
     setHasError(false);
@@ -111,7 +137,47 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setSpeedIdx(0);
     setCaptionTrack(null);
     setCaptionsFailed(false);
-  }, [isOpen, video, retryCount]);
+    setBufferedPct(0);
+    setCachedPct(0);
+    setDlStatus("idle");
+    setCachedBlobUrl(null);
+    setCacheChecked(false);
+
+    if (videoSrc) {
+      getVideoCacheMeta(videoSrc)
+        .then(async (meta) => {
+          if (!alive) return;
+          if (meta?.complete) {
+            setCachedPct(100);
+            setDlStatus("ready");
+            const blob = await assembleCachedVideoBlob(videoSrc);
+            if (!alive) return;
+            if (blob) {
+              localObjUrl = URL.createObjectURL(blob);
+              setCachedBlobUrl(localObjUrl);
+            }
+          } else if (meta && meta.downloadedBytes > 0 && meta.totalBytes > 0) {
+            const pct = Math.min(99, Math.round((meta.downloadedBytes / meta.totalBytes) * 100));
+            setCachedPct(pct);
+            setDlStatus("paused");
+          }
+        })
+        .finally(() => {
+          if (alive) setCacheChecked(true);
+        });
+    } else {
+      setCacheChecked(true);
+    }
+
+    return () => {
+      alive = false;
+      dlAbortRef.current?.abort();
+      dlAbortRef.current = null;
+      if (localObjUrl) {
+        URL.revokeObjectURL(localObjUrl);
+      }
+    };
+  }, [isOpen, video, videoSrc, retryCount]);
 
   // Lazily fetch ~2 KB gzipped kinetic captions ONLY when captions are enabled
   useEffect(() => {
@@ -231,6 +297,61 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setCurrentTime(clamped);
   }, [duration]);
 
+  const syncBufferedFromVideo = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) return;
+    const pct = computeBufferedPercent(el);
+    setBufferedPct((prev) => (pct > prev ? pct : prev));
+  }, []);
+
+  // Unified Resumable Download / Pause / Instant Save Handler
+  const handleDownloadAction = useCallback(async () => {
+    if (!video || !videoSrc) return;
+
+    // If actively downloading -> pause cleanly (already-saved 256KB chunks persist in IndexedDB!)
+    if (dlStatus === "downloading") {
+      dlAbortRef.current?.abort();
+      dlAbortRef.current = null;
+      setDlStatus("paused");
+      return;
+    }
+
+    // If already 100% cached in IndexedDB -> save to device instantly (0 network bytes!)
+    if (dlStatus === "ready" || cachedPct >= 100) {
+      const existing = await assembleCachedVideoBlob(videoSrc);
+      if (existing) {
+        triggerBlobFileSave(existing, downloadFileName);
+        return;
+      }
+    }
+
+    const ctrl = new AbortController();
+    dlAbortRef.current = ctrl;
+    setDlStatus("downloading");
+
+    try {
+      const blob = await downloadVideoResumable({
+        url: videoSrc,
+        expectedBytes: Math.round((video.size_mb || 0) * 1024 * 1024),
+        preferBrowserCache: bufferedPct >= 98,
+        signal: ctrl.signal,
+        onProgress: (p) => {
+          setCachedPct(p.percent);
+        },
+      });
+      dlAbortRef.current = null;
+      setCachedPct(100);
+      setDlStatus("ready");
+      triggerBlobFileSave(blob, downloadFileName);
+    } catch (err) {
+      dlAbortRef.current = null;
+      if ((err as DOMException)?.name === "AbortError") {
+        setDlStatus("paused");
+      } else {
+        setDlStatus("error");
+      }
+    }
+  }, [video, videoSrc, dlStatus, cachedPct, bufferedPct, downloadFileName]);
+
   // Keyboard shortcuts (Esc, Space/K, C captions, M mute, Left/Right seek)
   useEffect(() => {
     if (!isOpen) return;
@@ -278,6 +399,38 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const effectiveDuration = duration || video.duration_sec || 1;
   const progressPct = Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100));
   const currentSpeed = SPEEDS[speedIdx];
+  const activeVideoSrc = cachedBlobUrl || videoSrc;
+
+  // Unified download progress bar state (reflects online buffering + resumable IndexedDB cache!)
+  const displayDlPct =
+    dlStatus === "ready"
+      ? 100
+      : dlStatus === "downloading" || dlStatus === "paused"
+        ? Math.max(cachedPct, 0)
+        : Math.max(cachedPct, bufferedPct);
+  const isBufferedComplete = displayDlPct >= 99;
+  const dlLabel =
+    dlStatus === "downloading"
+      ? `جارٍ ${displayDlPct}%`
+      : dlStatus === "paused"
+        ? `استئناف ${displayDlPct}%`
+        : dlStatus === "ready"
+          ? "محمّل · حفظ"
+          : dlStatus === "error"
+            ? "إعادة التحميل"
+            : isBufferedComplete
+              ? "حفظ فوري"
+              : displayDlPct > 5
+                ? `تحميل ${displayDlPct}%`
+                : "تحميل";
+  const dlTitle =
+    dlStatus === "downloading"
+      ? "انقر لإيقاف التحميل مؤقتاً (يمكنك الاستئناف لاحقاً بدون إعادة)"
+      : dlStatus === "paused"
+        ? `تم حفظ ${displayDlPct}%، انقر للاستئناف من حيث توقفت`
+        : dlStatus === "ready" || isBufferedComplete
+          ? "الفيديو جاهز بالكامل، انقر للحفظ الفوري على جهازك بدون استهلاك إنترنت إضافي"
+          : `تحميل الفيديو بحجم ${video.size_mb.toFixed(1)} MB (يدعم الاستئناف)`;
 
   return (
     <div
@@ -340,12 +493,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
         <div className="vexp-stage-wrap">
           <div className="vexp-stage">
             <video
-              key={`${videoSrc}-${retryCount}`}
+              key={`${cacheChecked ? activeVideoSrc : "init"}-${retryCount}`}
               ref={videoRef}
               className="vexp-video"
-              src={videoSrc}
+              src={cacheChecked ? activeVideoSrc : undefined}
               playsInline
-              preload="metadata"
+              preload="auto"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
               onLoadedMetadata={(e) => {
@@ -354,12 +507,22 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                   setDuration(el.duration);
                 }
                 el.playbackRate = SPEEDS[speedIdx];
+                syncBufferedFromVideo(el);
                 setIsBuffering(false);
                 el.play().catch(() => {
                   // Browser blocked autoplay with sound — keep clear play overlay ready
                 });
               }}
-              onCanPlay={() => setIsBuffering(false)}
+              onProgress={(e) => syncBufferedFromVideo(e.currentTarget)}
+              onLoadedData={(e) => syncBufferedFromVideo(e.currentTarget)}
+              onCanPlay={(e) => {
+                setIsBuffering(false);
+                syncBufferedFromVideo(e.currentTarget);
+              }}
+              onCanPlayThrough={(e) => {
+                setIsBuffering(false);
+                syncBufferedFromVideo(e.currentTarget);
+              }}
               onWaiting={() => setIsBuffering(true)}
               onPlaying={() => {
                 setIsBuffering(false);
@@ -367,11 +530,15 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               }}
               onPause={() => {
                 setIsPlaying(false);
-                if (videoRef.current) setCurrentTime(videoRef.current.currentTime);
+                if (videoRef.current) {
+                  setCurrentTime(videoRef.current.currentTime);
+                  syncBufferedFromVideo(videoRef.current);
+                }
               }}
-              onEnded={() => {
+              onEnded={(e) => {
                 setIsPlaying(false);
-                if (videoRef.current) setCurrentTime(videoRef.current.duration || effectiveDuration);
+                setBufferedPct(100);
+                setCurrentTime(e.currentTarget.duration || effectiveDuration);
               }}
               onTimeUpdate={(e) => {
                 if (!isPlaying) setCurrentTime(e.currentTarget.currentTime);
@@ -535,15 +702,37 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                 {isFullscreen ? <Icons.Minimize size={15} /> : <Icons.Maximize size={15} />}
               </button>
 
-              <a
-                className="vexp-ctrl-btn vexp-download-link"
-                href={videoSrc}
-                download={downloadFileName}
-                title={`تحميل الفيديو خفيف الحجم (${video.size_mb.toFixed(1)} MB)`}
+              <button
+                type="button"
+                className={`vexp-ctrl-btn vexp-dl-btn ${
+                  dlStatus === "ready" || isBufferedComplete
+                    ? "is-ready"
+                    : dlStatus === "downloading"
+                      ? "is-downloading"
+                      : dlStatus === "paused"
+                        ? "is-paused"
+                        : ""
+                }`}
+                onClick={handleDownloadAction}
+                aria-label={dlTitle}
+                title={dlTitle}
               >
-                <Icons.Download size={14} />
-                <span>تحميل</span>
-              </a>
+                <span
+                  className="vexp-dl-fill"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, displayDlPct / 100))})` }}
+                  aria-hidden="true"
+                />
+                <span className="vexp-dl-content">
+                  {dlStatus === "ready" || isBufferedComplete ? (
+                    <Icons.Check size={14} />
+                  ) : dlStatus === "downloading" ? (
+                    <Icons.Pause size={13} />
+                  ) : (
+                    <Icons.Download size={14} />
+                  )}
+                  <span>{dlLabel}</span>
+                </span>
+              </button>
             </div>
           </div>
         </div>
