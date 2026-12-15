@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 15;
+const BUNDLE_VERSION = 16;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
