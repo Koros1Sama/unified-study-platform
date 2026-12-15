@@ -11,6 +11,33 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l1-triple-constraint.mp4",
         "captions_url": "/videos/pm/pm-l1-triple-constraint.captions.json"
+      },
+      "L6-S019": {
+        "slug": "pm-l6-cpm",
+        "title_ar": "طريقة المسار الحرج (CPM): التمرير الأمامي والخلفي والفائض",
+        "subtitle_ar": "شرح تطبيقي لحساب ES وEF وLS وLF والفائض الكلي وتحديد المسار الحرج (14 يوماً)",
+        "duration_sec": 161,
+        "size_mb": 3.4,
+        "video_url": "/videos/pm/pm-l6-cpm.mp4",
+        "captions_url": "/videos/pm/pm-l6-cpm.captions.json"
+      },
+      "L6-S020": {
+        "slug": "pm-l6-cpm",
+        "title_ar": "طريقة المسار الحرج (CPM): التمرير الأمامي والخلفي والفائض",
+        "subtitle_ar": "شرح تطبيقي لحساب ES وEF وLS وLF والفائض الكلي وتحديد المسار الحرج (14 يوماً)",
+        "duration_sec": 161,
+        "size_mb": 3.4,
+        "video_url": "/videos/pm/pm-l6-cpm.mp4",
+        "captions_url": "/videos/pm/pm-l6-cpm.captions.json"
+      },
+      "L6-S021": {
+        "slug": "pm-l6-cpm",
+        "title_ar": "طريقة المسار الحرج (CPM): التمرير الأمامي والخلفي والفائض",
+        "subtitle_ar": "شرح تطبيقي لحساب ES وEF وLS وLF والفائض الكلي وتحديد المسار الحرج (14 يوماً)",
+        "duration_sec": 161,
+        "size_mb": 3.4,
+        "video_url": "/videos/pm/pm-l6-cpm.mp4",
+        "captions_url": "/videos/pm/pm-l6-cpm.captions.json"
       }
     }
   }
