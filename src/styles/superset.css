@@ -8457,7 +8457,6 @@ html[data-mode="light"] .pip-inline-cta {
 }
 
 .vexp-range-track {
-  position: relative;
   position: absolute;
   inset-inline: 7px;
   height: 5px;

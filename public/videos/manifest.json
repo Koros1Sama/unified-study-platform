@@ -30,6 +30,114 @@
         "video_url": "/videos/pm/pm-l1-lifecycle.mp4",
         "captions_url": "/videos/pm/pm-l1-lifecycle.captions.json"
       },
+      "L1-S029": {
+        "slug": "pm-l4-governance-org",
+        "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
+        "subtitle_ar": "الفرق بين سلطة القرار والتنفيذ، تحول التكامل في PMBOK 8 إلى 9 عمليات حوكمة، وميزان المصفوفة المتوازنة",
+        "duration_sec": 85,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l4-governance-org.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L4-S005": {
+        "slug": "pm-l4-governance-org",
+        "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
+        "subtitle_ar": "الفرق بين سلطة القرار والتنفيذ، تحول التكامل في PMBOK 8 إلى 9 عمليات حوكمة، وميزان المصفوفة المتوازنة",
+        "duration_sec": 85,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l4-governance-org.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L4-S006": {
+        "slug": "pm-l4-governance-org",
+        "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
+        "subtitle_ar": "الفرق بين سلطة القرار والتنفيذ، تحول التكامل في PMBOK 8 إلى 9 عمليات حوكمة، وميزان المصفوفة المتوازنة",
+        "duration_sec": 85,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l4-governance-org.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L4-S015": {
+        "slug": "pm-l4-governance-org",
+        "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
+        "subtitle_ar": "الفرق بين سلطة القرار والتنفيذ، تحول التكامل في PMBOK 8 إلى 9 عمليات حوكمة، وميزان المصفوفة المتوازنة",
+        "duration_sec": 85,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l4-governance-org.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L5-S005": {
+        "slug": "pm-l5-scope-system",
+        "title_ar": "منظومة النطاق: خط الأساس، زحف النطاق والتزيين، وضبط الجودة مقابل التحقق",
+        "subtitle_ar": "ثلاثية خط الأساس (وفخ قائمة الأنشطة)، صد الزحف والتزيين الزائد، ومظلة المراقبة والتحكم",
+        "duration_sec": 91,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l5-scope-system.mp4",
+        "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L5-S006": {
+        "slug": "pm-l5-scope-system",
+        "title_ar": "منظومة النطاق: خط الأساس، زحف النطاق والتزيين، وضبط الجودة مقابل التحقق",
+        "subtitle_ar": "ثلاثية خط الأساس (وفخ قائمة الأنشطة)، صد الزحف والتزيين الزائد، ومظلة المراقبة والتحكم",
+        "duration_sec": 91,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l5-scope-system.mp4",
+        "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L5-S012": {
+        "slug": "pm-l5-scope-system",
+        "title_ar": "منظومة النطاق: خط الأساس، زحف النطاق والتزيين، وضبط الجودة مقابل التحقق",
+        "subtitle_ar": "ثلاثية خط الأساس (وفخ قائمة الأنشطة)، صد الزحف والتزيين الزائد، ومظلة المراقبة والتحكم",
+        "duration_sec": 91,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l5-scope-system.mp4",
+        "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L5-S013": {
+        "slug": "pm-l5-scope-system",
+        "title_ar": "منظومة النطاق: خط الأساس، زحف النطاق والتزيين، وضبط الجودة مقابل التحقق",
+        "subtitle_ar": "ثلاثية خط الأساس (وفخ قائمة الأنشطة)، صد الزحف والتزيين الزائد، ومظلة المراقبة والتحكم",
+        "duration_sec": 91,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l5-scope-system.mp4",
+        "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L5-S014": {
+        "slug": "pm-l5-scope-system",
+        "title_ar": "منظومة النطاق: خط الأساس، زحف النطاق والتزيين، وضبط الجودة مقابل التحقق",
+        "subtitle_ar": "ثلاثية خط الأساس (وفخ قائمة الأنشطة)، صد الزحف والتزيين الزائد، ومظلة المراقبة والتحكم",
+        "duration_sec": 91,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l5-scope-system.mp4",
+        "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L6-S014": {
+        "slug": "pm-l6-schedule-traps",
+        "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
+        "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
+        "duration_sec": 94,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
+        "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
+      },
+      "L6-S016": {
+        "slug": "pm-l6-schedule-traps",
+        "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
+        "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
+        "duration_sec": 94,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
+        "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
+      },
+      "L6-S023": {
+        "slug": "pm-l6-schedule-traps",
+        "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
+        "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
+        "duration_sec": 94,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
+        "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
+      },
       "L6-S019": {
         "slug": "pm-l6-cpm",
         "title_ar": "طريقة المسار الحرج (CPM): التمرير الأمامي والخلفي والفائض",
