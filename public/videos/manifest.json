@@ -21,6 +21,15 @@
         "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
         "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
       },
+      "L1-S008": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
       "L1-S010": {
         "slug": "pm-l1-triple-constraint",
         "title_ar": "مثلث القيود الثلاثة: النطاق والوقت والتكلفة",
@@ -47,6 +56,15 @@
         "size_mb": 2.4,
         "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
         "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S016": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
       },
       "L1-S017": {
         "slug": "pm-l1-value-foundations",
@@ -102,6 +120,15 @@
         "video_url": "/videos/pm/pm-l1-lifecycle.mp4",
         "captions_url": "/videos/pm/pm-l1-lifecycle.captions.json"
       },
+      "L1-S026": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
       "L1-S028": {
         "slug": "pm-l1-value-foundations",
         "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
@@ -119,6 +146,15 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l4-governance-org.mp4",
         "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L1-S033": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
       },
       "L2-S008": {
         "slug": "pm-l2-principles-quality",
@@ -192,6 +228,15 @@
         "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
         "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
       },
+      "L3-S005": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
       "L3-S006": {
         "slug": "pm-l6-deps-leveling",
         "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
@@ -201,6 +246,15 @@
         "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
         "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
       },
+      "L3-S007": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
       "L3-S013": {
         "slug": "pm-l6-deps-leveling",
         "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
@@ -209,6 +263,33 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
         "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
+      },
+      "L3-S017": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
+      "L3-S018": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
+      },
+      "L3-S023": {
+        "slug": "pm-l3-focus-foundations",
+        "title_ar": "المشروع مقابل التشغيل، خريطة مجالات التركيز والـ40 عملية، وPMO والتكييف والمهارات",
+        "subtitle_ar": "كسر فخ المراحل المتتابعة، توزيع 2-19-8-10-1، بوصلة التكييف الثلاثية، ومثلث أبعاد مهارات مدير المشروع",
+        "duration_sec": 93,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l3-focus-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l3-focus-foundations.captions.json"
       },
       "L4-S005": {
         "slug": "pm-l4-governance-org",
@@ -228,6 +309,24 @@
         "video_url": "/videos/pm/pm-l4-governance-org.mp4",
         "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
       },
+      "L4-S012": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S013": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
       "L4-S015": {
         "slug": "pm-l4-governance-org",
         "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
@@ -236,6 +335,60 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l4-governance-org.mp4",
         "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L4-S016": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S019": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S022": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S023": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S025": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
+      },
+      "L4-S026": {
+        "slug": "pm-l4-governance-duals",
+        "title_ar": "ثنائيات الحوكمة القاتلة: QA مقابل QC، المعرفة الصريحة والضمنية، المؤشرات وCCB",
+        "subtitle_ar": "ماسح ضمان ومراقبة الجودة، جبل الجليد المعرفي، المؤشرات المتقدمة والمتأخرة وSMART، الميثاق والتصنيع أم الشراء وتدفق التغيير",
+        "duration_sec": 102,
+        "size_mb": 2.7,
+        "video_url": "/videos/pm/pm-l4-governance-duals.mp4",
+        "captions_url": "/videos/pm/pm-l4-governance-duals.captions.json"
       },
       "L5-S005": {
         "slug": "pm-l5-scope-system",
@@ -254,6 +407,15 @@
         "size_mb": 2.4,
         "video_url": "/videos/pm/pm-l5-scope-system.mp4",
         "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
+      },
+      "L5-S008": {
+        "slug": "pm-l6-estimates-reserves",
+        "title_ar": "أساليب التقدير الأربعة، فخ احتياطيات الوقت، ومفاتيح النطاق الرشيق (DoD & MVP)",
+        "subtitle_ar": "التناظري والمعياري (150÷20=7.5 ساعات) والتصاعدي، احتياطي الطوارئ داخل الخط المرجعي مقابل احتياطي الإدارة خارجه",
+        "duration_sec": 81,
+        "size_mb": 2.1,
+        "video_url": "/videos/pm/pm-l6-estimates-reserves.mp4",
+        "captions_url": "/videos/pm/pm-l6-estimates-reserves.captions.json"
       },
       "L5-S012": {
         "slug": "pm-l5-scope-system",
@@ -282,6 +444,15 @@
         "video_url": "/videos/pm/pm-l5-scope-system.mp4",
         "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
       },
+      "L5-S018": {
+        "slug": "pm-l6-estimates-reserves",
+        "title_ar": "أساليب التقدير الأربعة، فخ احتياطيات الوقت، ومفاتيح النطاق الرشيق (DoD & MVP)",
+        "subtitle_ar": "التناظري والمعياري (150÷20=7.5 ساعات) والتصاعدي، احتياطي الطوارئ داخل الخط المرجعي مقابل احتياطي الإدارة خارجه",
+        "duration_sec": 81,
+        "size_mb": 2.1,
+        "video_url": "/videos/pm/pm-l6-estimates-reserves.mp4",
+        "captions_url": "/videos/pm/pm-l6-estimates-reserves.captions.json"
+      },
       "L6-S004": {
         "slug": "pm-l6-deps-leveling",
         "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
@@ -309,6 +480,15 @@
         "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
         "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
       },
+      "L6-S015": {
+        "slug": "pm-l6-estimates-reserves",
+        "title_ar": "أساليب التقدير الأربعة، فخ احتياطيات الوقت، ومفاتيح النطاق الرشيق (DoD & MVP)",
+        "subtitle_ar": "التناظري والمعياري (150÷20=7.5 ساعات) والتصاعدي، احتياطي الطوارئ داخل الخط المرجعي مقابل احتياطي الإدارة خارجه",
+        "duration_sec": 81,
+        "size_mb": 2.1,
+        "video_url": "/videos/pm/pm-l6-estimates-reserves.mp4",
+        "captions_url": "/videos/pm/pm-l6-estimates-reserves.captions.json"
+      },
       "L6-S016": {
         "slug": "pm-l6-schedule-traps",
         "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
@@ -317,6 +497,15 @@
         "size_mb": 2.3,
         "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
         "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
+      },
+      "L6-S017": {
+        "slug": "pm-l6-estimates-reserves",
+        "title_ar": "أساليب التقدير الأربعة، فخ احتياطيات الوقت، ومفاتيح النطاق الرشيق (DoD & MVP)",
+        "subtitle_ar": "التناظري والمعياري (150÷20=7.5 ساعات) والتصاعدي، احتياطي الطوارئ داخل الخط المرجعي مقابل احتياطي الإدارة خارجه",
+        "duration_sec": 81,
+        "size_mb": 2.1,
+        "video_url": "/videos/pm/pm-l6-estimates-reserves.mp4",
+        "captions_url": "/videos/pm/pm-l6-estimates-reserves.captions.json"
       },
       "L6-S019": {
         "slug": "pm-l6-cpm",
