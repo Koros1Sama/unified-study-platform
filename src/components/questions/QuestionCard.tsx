@@ -543,7 +543,9 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
               {question.essay_answer_ar && (
                 <div className="essay-ans-ar">{cleanArabicOnly(question.essay_answer_ar)}</div>
               )}
-              {question.essay_answer_en && (
+              {question.essay_answer_en &&
+                (languageMode !== "ar" || !question.essay_answer_ar) &&
+                question.essay_answer_en.trim() !== (question.essay_answer_ar || "").trim() && (
                 <div className="essay-ans-en" dir="ltr">
                   {languageMode === "smart" && questionSmartMode === "word" ? (
                     <TranslatableQuestionText
