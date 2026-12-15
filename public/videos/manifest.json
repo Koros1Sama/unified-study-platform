@@ -12,6 +12,24 @@
         "video_url": "/videos/pm/pm-l1-triple-constraint.mp4",
         "captions_url": "/videos/pm/pm-l1-triple-constraint.captions.json"
       },
+      "L1-S024": {
+        "slug": "pm-l1-lifecycle",
+        "title_ar": "منحنيات دورة حياة المشروع الثلاثة وعلاقتها بدورة حياة المنتج",
+        "subtitle_ar": "المراحل الأربع ومخرجاتها، ذروة التكلفة والمخاطر وتكلفة التغيير، واحتواء المنتج للمشاريع",
+        "duration_sec": 105,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l1-lifecycle.mp4",
+        "captions_url": "/videos/pm/pm-l1-lifecycle.captions.json"
+      },
+      "L1-S025": {
+        "slug": "pm-l1-lifecycle",
+        "title_ar": "منحنيات دورة حياة المشروع الثلاثة وعلاقتها بدورة حياة المنتج",
+        "subtitle_ar": "المراحل الأربع ومخرجاتها، ذروة التكلفة والمخاطر وتكلفة التغيير، واحتواء المنتج للمشاريع",
+        "duration_sec": 105,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l1-lifecycle.mp4",
+        "captions_url": "/videos/pm/pm-l1-lifecycle.captions.json"
+      },
       "L6-S019": {
         "slug": "pm-l6-cpm",
         "title_ar": "طريقة المسار الحرج (CPM): التمرير الأمامي والخلفي والفائض",
