@@ -56,14 +56,15 @@ LITEPARSE_BRIDGE = ROOT / "scripts" / "liteparse_bridge.mjs"
 IMAGE_EXTS = {".webp", ".png", ".jpg", ".jpeg"}
 
 _HAS_ALPHA_RE = re.compile(r"[A-Za-z]")
+_ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFC]")
 _EDGE_PUNCT_RE = re.compile(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$")
 _MATH_SYMBOL_RE = re.compile(r"[=+\-*/^∑∫∏√∞≈≠≤≥∈∉⊂⊃∪∩∀∃⇒⇔→←↔⊗⊕⟨⟩]")
 
 
 def clean_display_token(raw: str) -> str:
-    """Clean OCR token while preserving valid contractions/hyphens and skipping math noise."""
+    """Clean OCR token while preserving valid contractions/hyphens and skipping math/Arabic noise."""
     token = (raw or "").strip()
-    if not token or not _HAS_ALPHA_RE.search(token):
+    if not token or _ARABIC_CHAR_RE.search(token) or not _HAS_ALPHA_RE.search(token):
         return ""
     token = (
         token.replace("\u2019", "'")
@@ -378,7 +379,11 @@ def _extract_ocria_item_words(
         return raw_tokens, line_words
 
     # Single-word lines (mod.rs omits words[] when len < 2) or proportional fallback split
-    parts = str(item.get("text") or "").strip().split()
+    raw_line = str(item.get("text") or "").strip()
+    # Skip mixed RTL Arabic lines without native word sub-boxes to avoid wrong BiDi x-offsets
+    if _ARABIC_CHAR_RE.search(raw_line):
+        return raw_tokens, line_words
+    parts = raw_line.split()
     if len(parts) == 1:
         raw_tokens.append(parts[0])
         _append_clamped_word(line_words, parts[0], (ix, iy, ix + iw, iy + ih))

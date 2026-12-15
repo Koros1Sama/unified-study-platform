@@ -4,7 +4,7 @@
 // ==============================================================================
 
 export const LEGACY_HOST_STUDIO_SUBJECTS = new Set<string>(["toc", "rm"]);
-export const CONCEPT_STUDIO_SUBJECTS = new Set<string>(["sec", "se", "pm", "phy"]);
+export const CONCEPT_STUDIO_SUBJECTS = new Set<string>(["sec", "se", "pm", "phy", "mad", "comp", "cg"]);
 
 export function hasInteractiveStudios(subjectCode: string): boolean {
   return (

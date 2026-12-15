@@ -8,6 +8,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { useFitTables } from "../../lib/useFitTables";
+import {
+  CgLineRasterStudio,
+  CompParsersStudio,
+  CompPhasesStudio,
+  MadLayoutStudio,
+  MadLifecycleStudio
+} from "./Term2Studios";
 
 interface ConceptStudiosProps {
   subjectCode: string;
@@ -108,6 +115,36 @@ const PHY_STUDIOS: StudioMeta[] = [
   }
 ];
 
+const MAD_STUDIOS: StudioMeta[] = [
+  {
+    id: "mad_flutter",
+    title: "مختبر تخطيط Flutter ودورة حياة StatefulWidget",
+    desc: "جرّب Row و Column و MainAxisAlignment و CrossAxisAlignment حياً، وتتبع دورة حياة الحالة وإعادة البناء.",
+    ref: "L5-S005",
+    tabs: ["flutter_layout", "flutter_lifecycle"]
+  }
+];
+
+const COMP_STUDIOS: StudioMeta[] = [
+  {
+    id: "comp_pipeline",
+    title: "مختبر مراحل المترجم والمحللات النحوية",
+    desc: "تتبّع تحويل العبارة عبر المراحل الست (Tokens -> AST -> TAC -> Assembly) وقارن بين LL(1) و LR/LALR.",
+    ref: "L1-S012",
+    tabs: ["comp_phases", "comp_parsers"]
+  }
+];
+
+const CG_STUDIOS: StudioMeta[] = [
+  {
+    id: "cg_raster",
+    title: "مختبر رسم الخطوط: DDA مقابل Bresenham",
+    desc: "حرّك نقطتي البداية والنهاية وشاهد الفرق البكسلي وجدول معامل القرار pk خطوة بخطوة على الشبكة.",
+    ref: "L2-S015",
+    tabs: ["cg_line"]
+  }
+];
+
 function caesar(text: string, shift: number): string {
   return text.replace(/[a-z]/gi, (char) => {
     const base = char <= "Z" ? 65 : 97;
@@ -171,6 +208,9 @@ function normalizeStudioForSubject(subjectCode: string, id?: string): string | u
     if (/entangl|bell|schmidt|density|l5|l7|l10/.test(lower)) return "qc_entanglement";
     return "qc_gates";
   }
+  if (subjectCode === "mad") return "mad_flutter";
+  if (subjectCode === "comp") return "comp_pipeline";
+  if (subjectCode === "cg") return "cg_raster";
   return undefined;
 }
 
@@ -206,6 +246,12 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
       ? PM_STUDIOS
       : subjectCode === "phy"
       ? PHY_STUDIOS
+      : subjectCode === "mad"
+      ? MAD_STUDIOS
+      : subjectCode === "comp"
+      ? COMP_STUDIOS
+      : subjectCode === "cg"
+      ? CG_STUDIOS
       : [];
   const normalizedId = normalizeStudioForSubject(subjectCode, initialStudioId);
   const initial = studios.find((studio) => studio.id === normalizedId) || studios[0];
@@ -328,6 +374,11 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
         {current.id === "pm_principles" && currentTab === "value_chain" && <PmValueChainStudio />}
         {current.id === "qc_gates" && <QcGatesStudio />}
         {current.id === "qc_entanglement" && <QcEntanglementStudio />}
+        {current.id === "mad_flutter" && currentTab === "flutter_layout" && <MadLayoutStudio />}
+        {current.id === "mad_flutter" && currentTab === "flutter_lifecycle" && <MadLifecycleStudio />}
+        {current.id === "comp_pipeline" && currentTab === "comp_phases" && <CompPhasesStudio />}
+        {current.id === "comp_pipeline" && currentTab === "comp_parsers" && <CompParsersStudio />}
+        {current.id === "cg_raster" && <CgLineRasterStudio />}
       </div>
     </div>
   );
@@ -351,7 +402,12 @@ function studioTabLabel(tab: string): string {
     principles: "المبادئ وسيناريوهات الفحص",
     value_chain: "سلسلة خلق القيمة",
     gates: "محاكي البوابات الكمية",
-    entanglement: "مختبر التشابك وحالات بيل"
+    entanglement: "مختبر التشابك وحالات بيل",
+    flutter_layout: "تخطيط Row / Column",
+    flutter_lifecycle: "دورة حياة StatefulWidget",
+    comp_phases: "مراحل المترجم الست",
+    comp_parsers: "مقارنة LL(1) و LR",
+    cg_line: "DDA مقابل Bresenham"
   };
   return map[tab] || tab;
 }
