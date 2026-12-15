@@ -121,6 +121,15 @@ export function isSlideTranslationAvailable(
   return entry?.status === "translated";
 }
 
+export function isSlideSkippedArabic(
+  manifest: SlideTranslationManifest | null,
+  imageUrl?: string
+): boolean {
+  if (!manifest || !imageUrl) return false;
+  const key = normalizeSlideKey(imageUrl);
+  return manifest.slides[key]?.status === "skipped_arabic";
+}
+
 export function countTranslatedSlidesForList(
   manifest: SlideTranslationManifest | null,
   imageUrls: string[],

@@ -21,6 +21,7 @@ interface LightboxModalProps {
   paperFilter?: BookPaperFilter;
   onChangePaperFilter?: (filter: BookPaperFilter) => void;
   arabicOnly?: boolean;
+  isArabicSlide?: (slide: SlideItem) => boolean;
   slideImageMode?: SlideImageMode;
   onChangeSlideImageMode?: (mode: SlideImageMode) => void;
   smartTrigger?: SmartBandTrigger;
@@ -41,6 +42,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   paperFilter = "original",
   onChangePaperFilter,
   arabicOnly = false,
+  isArabicSlide,
   slideImageMode = "en",
   onChangeSlideImageMode,
   smartTrigger = "scroll",
@@ -69,11 +71,12 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const stageRef = useRef<HTMLDivElement>(null);
 
   const currentSlide = slides[currentIndex];
+  const slideIsArabic = Boolean(arabicOnly || (currentSlide && isArabicSlide?.(currentSlide)));
   const unitLabel = isBookMode ? "صفحة" : "شريحة";
   const unitDefinite = isBookMode ? "الصفحة" : "الشريحة";
 
   useEffect(() => {
-    if (!isOpen || arabicOnly || !currentSlide?.image_url) {
+    if (!isOpen || slideIsArabic || !currentSlide?.image_url) {
       setHasSlideWordMap(false);
       return;
     }
@@ -84,7 +87,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, arabicOnly, currentSlide?.image_url]);
+  }, [isOpen, slideIsArabic, currentSlide?.image_url]);
 
   const clampPan = useCallback((x: number, y: number, s: number) => {
     if (s <= 1) return { x: 0, y: 0 };
@@ -357,8 +360,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const paperLabel =
     paperFilter === "warm" ? "ورق دافئ" : paperFilter === "night" ? "ليلي ذكي" : "أصلي";
 
-  const usesLensTranslation = Boolean(!arabicOnly && canTranslateSlide?.(currentSlide));
-  const hasTextNotes = Boolean((!arabicOnly && !usesLensTranslation && currentSlide.content_ar) || currentSlide.notes_ar);
+  const usesLensTranslation = Boolean(!slideIsArabic && canTranslateSlide?.(currentSlide));
+  const hasTextNotes = Boolean((!slideIsArabic && !usesLensTranslation && currentSlide.content_ar) || currentSlide.notes_ar);
 
   return (
     <div
@@ -383,7 +386,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
         {/* أزرار التحكم بالزوم والورق وملاءمة العرض ولغة الصورة */}
         <div className="lb-top-controls">
-          {!arabicOnly && (canTranslateSlide?.(currentSlide) || hasSlideWordMap) && onChangeSlideImageMode && (
+          {!slideIsArabic && (canTranslateSlide?.(currentSlide) || hasSlideWordMap) && onChangeSlideImageMode && (
             <SlideTranslationModeBar
               variant="lightbox"
               mode={slideImageMode}
@@ -506,7 +509,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               mode={slideImageMode}
               smartTrigger={smartTrigger}
               isFlipped={Boolean(isSlideFlipped?.(currentSlide.ref))}
-              canTranslate={Boolean(!arabicOnly && canTranslateSlide?.(currentSlide))}
+              canTranslate={Boolean(!slideIsArabic && canTranslateSlide?.(currentSlide))}
+              disableTranslation={slideIsArabic}
               subjectGlossary={subjectGlossary}
               imgClassName={`lb-img ${paperFilterClass} ${fitMode === "width" ? "is-fit-width" : ""}`}
               stageStyle={
@@ -600,7 +604,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       {showDrawer && hasTextNotes && (
         <div className="lb-drawer">
           <div className="lb-drawer-bar">
-            <span className="lb-drawer-title">{usesLensTranslation ? "الشرح" : "الترجمة والشرح"}</span>
+            <span className="lb-drawer-title">{slideIsArabic || usesLensTranslation ? "الشرح" : "الترجمة والشرح"}</span>
             <button
               type="button"
               className="lb-drawer-close"
@@ -612,7 +616,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
               <span>طي</span>
             </button>
           </div>
-          {!arabicOnly && !usesLensTranslation && currentSlide.content_ar && (
+          {!slideIsArabic && !usesLensTranslation && currentSlide.content_ar && (
             <div className="lb-drawer-sec">
               <strong style={{ color: "var(--acc)" }}>الترجمة: </strong>
               <span>{currentSlide.content_ar}</span>

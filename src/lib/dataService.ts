@@ -226,6 +226,8 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     accent_color: "#eab308",
     icon_name: "award",
     is_active: true,
+    arabic_only: true,
+    source_language: "ar",
     page_layout: "slides"
   },
   {

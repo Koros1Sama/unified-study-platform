@@ -989,13 +989,14 @@ def is_predominantly_arabic(ocr_text: str, detected_lang: str) -> bool:
     lang_base = (detected_lang or "").split("-")[0].lower()
     ar_chars = len(re.findall(r"[\u0600-\u06FF]", ocr_text))
     latin_chars = len(re.findall(r"[A-Za-z]", ocr_text))
-    latin_words = re.findall(r"[A-Za-z]{3,}", ocr_text)
     total_alpha = ar_chars + latin_chars
     if total_alpha == 0:
         return True
-    if lang_base == "ar" and len(latin_words) < 4:
+    ar_ratio = ar_chars / total_alpha
+    # Skip any majority-Arabic slide (even if it contains English technical terms or diagram labels)
+    if ar_ratio >= 0.60 and not (latin_chars >= 220 and ar_ratio < 0.72):
         return True
-    if ar_chars / total_alpha >= 0.65 and len(latin_words) < 5:
+    if lang_base == "ar" and ar_ratio >= 0.45 and latin_chars < 150:
         return True
     return False
 
@@ -1066,6 +1067,12 @@ async def translate_all_slides(
 
         if subj in arabic_subjects:
             prev_entry = slides_map.get(key) if isinstance(slides_map.get(key), dict) else {}
+            stale_ar_key = prev_entry.get("ar_key")
+            if stale_ar_key:
+                try:
+                    client.delete_object(Bucket=bucket, Key=stale_ar_key)
+                except Exception:
+                    pass
             prev_sha = prev_entry.get("sha256")
             prev_orig_rv = int(prev_entry.get("orig_rv") or 1)
             next_orig_rv = prev_orig_rv + 1 if (prev_sha and prev_sha != sha_hex) else prev_orig_rv

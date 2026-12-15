@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 14;
+const BUNDLE_VERSION = 15;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -82,7 +82,9 @@ const SUBJECTS = {
     professor_name: "د. منصور نعمان",
     accent_color: "#eab308",
     icon_name: "award",
-    term: 2
+    term: 2,
+    arabic_only: true,
+    source_language: "ar"
   },
   phy: {
     code: "phy",

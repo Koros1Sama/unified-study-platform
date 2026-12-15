@@ -28,6 +28,7 @@ export interface TranslatableSlideImageProps {
   smartTrigger?: SmartBandTrigger;
   isFlipped: boolean;
   canTranslate: boolean;
+  disableTranslation?: boolean;
   subjectGlossary?: GlossaryData | null;
   smartPaused?: boolean;
   onResumeSmart?: () => void;
@@ -146,6 +147,7 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   smartTrigger = "scroll",
   isFlipped,
   canTranslate,
+  disableTranslation = false,
   subjectGlossary = null,
   smartPaused = false,
   onResumeSmart,
@@ -252,14 +254,14 @@ export const TranslatableSlideImage: React.FC<TranslatableSlideImageProps> = ({
   const localEnSrc = resolveLocalAssetUrl(imageUrl);
   const enSrc = useLocalEnFallback ? localEnSrc : cdnEnSrc;
   const arSrc = resolveTranslatedSlideUrl(imageUrl);
-  const translationReady = canTranslate && Boolean(arSrc) && !arBroken;
+  const translationReady = !disableTranslation && canTranslate && Boolean(arSrc) && !arBroken;
 
   const showingFullAr =
     translationReady &&
     ((mode === "ar" && !isFlipped) || (mode === "en" && isFlipped));
 
-  const isWordMode = mode === "hover" && smartTrigger === "word";
-  const isSmartMode = (translationReady && mode === "hover") || isWordMode;
+  const isWordMode = !disableTranslation && mode === "hover" && smartTrigger === "word";
+  const isSmartMode = !disableTranslation && ((translationReady && mode === "hover") || isWordMode);
 
   // تحميل خريطة الكلمات والقاموس العام عند تفعيل وضع «كلمات» فقط (Lazy + Cached)
   useEffect(() => {

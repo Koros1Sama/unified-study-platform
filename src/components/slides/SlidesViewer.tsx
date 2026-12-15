@@ -12,6 +12,7 @@ import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { Icons } from "../icons/SvgIcons";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
 import {
+  isSlideSkippedArabic,
   isSlideTranslationAvailable,
   loadTranslationManifest,
   type SlideTranslationManifest
@@ -221,6 +222,11 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     setFlippedSlides((prev) => ({ ...prev, [ref]: !prev[ref] }));
   }, []);
 
+  const isArabicSlideItem = useCallback(
+    (slide: SlideItem) => Boolean(arabicOnly || isSlideSkippedArabic(translationManifest, slide.image_url)),
+    [translationManifest, arabicOnly]
+  );
+
   const canTranslateSlideItem = useCallback(
     (slide: SlideItem) => isSlideTranslationAvailable(translationManifest, slide.image_url, arabicOnly),
     [translationManifest, arabicOnly]
@@ -231,11 +237,22 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     return slides.some((s) => isSlideTranslationAvailable(translationManifest, s.image_url, arabicOnly));
   }, [slides, translationManifest, arabicOnly]);
 
+  const hasAnyNonArabicSlide = useMemo(() => {
+    if (arabicOnly) return false;
+    return slides.some((s) => !isSlideSkippedArabic(translationManifest, s.image_url));
+  }, [slides, translationManifest, arabicOnly]);
+
   const activeLectureSampleUrl = useMemo(() => {
     if (arabicOnly) return "";
-    const firstInLecture = slides.find((s) => s.lecture_id === activeLectureId && s.image_url);
-    return firstInLecture?.image_url || slides.find((s) => s.image_url)?.image_url || "";
-  }, [slides, activeLectureId, arabicOnly]);
+    const firstInLecture = slides.find(
+      (s) => s.lecture_id === activeLectureId && s.image_url && !isSlideSkippedArabic(translationManifest, s.image_url)
+    );
+    return (
+      firstInLecture?.image_url ||
+      slides.find((s) => s.image_url && !isSlideSkippedArabic(translationManifest, s.image_url))?.image_url ||
+      ""
+    );
+  }, [slides, activeLectureId, arabicOnly, translationManifest]);
 
   useEffect(() => {
     if (arabicOnly || !activeLectureSampleUrl) {
@@ -551,9 +568,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   }, [isBookMode, effectiveBookLayout, renderedSlides]);
 
   const renderPanelSegment = (slide: SlideItem) => {
+    const isArabicSlide = isArabicSlideItem(slide);
     const usesLensTranslation = canTranslateSlideItem(slide);
-    // عندما تكون ترجمة جوجل لينس متوفرة على الصورة نلغي لوحة الترجمة النصية المكررة ونبقي زر الشرح متوازناً وهادئاً
-    if (arabicOnly || usesLensTranslation) {
+    // على الشرائح العربية أو عند توفر ترجمة لينس على الصورة، نلغي لوحة الترجمة النصية المكررة ونبقي زر الشرح فقط
+    if (isArabicSlide || usesLensTranslation) {
       const showEx = isExShown(slide.ref);
       return (
         <button
@@ -603,8 +621,9 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   };
 
   const renderPagePanels = (slide: SlideItem) => {
+    const isArabicSlide = isArabicSlideItem(slide);
     const usesLensTranslation = canTranslateSlideItem(slide);
-    const visibleAr = !arabicOnly && !usesLensTranslation && isArShown(slide.ref);
+    const visibleAr = !isArabicSlide && !usesLensTranslation && isArShown(slide.ref);
     const visibleEx = isExShown(slide.ref);
 
     if (!visibleAr && !visibleEx) {
@@ -856,6 +875,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
             />
           ) : (
             !arabicOnly &&
+            hasAnyNonArabicSlide &&
             onToggleAutoTranslate && (
               <button
                 type="button"
@@ -1110,6 +1130,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                             smartTrigger={effectiveSmartTrigger}
                             isFlipped={Boolean(flippedSlides[sl.ref])}
                             canTranslate={canTranslateSlideItem(sl)}
+                            disableTranslation={isArabicSlideItem(sl)}
                             subjectGlossary={glossary}
                             smartPaused={smartBandPaused}
                             onResumeSmart={() => setSmartBandPaused(false)}
@@ -1146,8 +1167,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                     <Icons.Translate size={13} />
                     <span>
                       {isDrawerOpen
-                        ? "إخفاء ترجمة وشرح الصفحتين"
-                        : `عرض ترجمة وشرح (${leftSlide.ref}${rightSlide ? ` و ${rightSlide.ref}` : ""})`}
+                        ? arabicOnly
+                          ? "إخفاء شرح الصفحتين"
+                          : "إخفاء ترجمة وشرح الصفحتين"
+                        : `${arabicOnly ? "عرض شرح" : "عرض ترجمة وشرح"} (${leftSlide.ref}${rightSlide ? ` و ${rightSlide.ref}` : ""})`}
                     </span>
                   </button>
                 </div>
@@ -1186,9 +1209,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
             const isSeen = seenSlides.has(slide.ref);
             const showAr = isArShown(slide.ref);
             const showEx = isExShown(slide.ref);
+            const isArabicSlide = isArabicSlideItem(slide);
             const usesLens = canTranslateSlideItem(slide);
             const isSplitBook = isBookMode && effectiveBookLayout === "split";
-            const hasAnyPanel = (!arabicOnly && !usesLens && showAr) || showEx;
+            const hasAnyPanel = (!isArabicSlide && !usesLens && showAr) || showEx;
 
             return (
               <article
@@ -1214,6 +1238,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                         smartTrigger={effectiveSmartTrigger}
                         isFlipped={Boolean(flippedSlides[slide.ref])}
                         canTranslate={canTranslateSlideItem(slide)}
+                        disableTranslation={isArabicSlide}
                         subjectGlossary={glossary}
                         smartPaused={smartBandPaused}
                         onResumeSmart={() => setSmartBandPaused(false)}
@@ -1324,6 +1349,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         paperFilter={paperFilter}
         onChangePaperFilter={handlePaperFilterChange}
         arabicOnly={arabicOnly}
+        isArabicSlide={isArabicSlideItem}
         slideImageMode={slideImageMode}
         onChangeSlideImageMode={handleSlideImageModeChange}
         smartTrigger={effectiveSmartTrigger}

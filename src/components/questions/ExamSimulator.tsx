@@ -12,6 +12,7 @@ import { LightboxModal } from "../slides/LightboxModal";
 import { fisherYatesShuffle } from "../../lib/textUtils";
 import { resolveSlideReference } from "../../lib/scrollRestoration";
 import {
+  isSlideSkippedArabic,
   isSlideTranslationAvailable,
   loadTranslationManifest,
   type SlideTranslationManifest
@@ -178,6 +179,11 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   const canTranslateSlide = useCallback(
     (slide: SlideItem) =>
       !arabicOnly && isSlideTranslationAvailable(translationManifest, slide.image_url, arabicOnly),
+    [arabicOnly, translationManifest]
+  );
+
+  const isArabicSlide = useCallback(
+    (slide: SlideItem) => Boolean(arabicOnly || isSlideSkippedArabic(translationManifest, slide.image_url)),
     [arabicOnly, translationManifest]
   );
 
@@ -850,6 +856,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         paperFilter={paperFilter}
         onChangePaperFilter={handleChangePaperFilter}
         arabicOnly={arabicOnly}
+        isArabicSlide={isArabicSlide}
         slideImageMode={arabicOnly ? "en" : slideImageMode}
         onChangeSlideImageMode={handleChangeSlideImageMode}
         smartTrigger={smartTrigger}
