@@ -27,6 +27,7 @@ import {
 } from "../../lib/slideTranslation";
 import { loadLectureWordMapForSlide } from "../../lib/wordTranslation";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
+import "../../styles/slide-jump.css";
 import type {
   BookLayoutMode,
   BookPaperFilter,
@@ -362,8 +363,9 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   };
 
   const handleImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    if (pageLayout !== undefined || detectedPortrait) return;
     const img = e.currentTarget;
+    img.closest(".sc-imgwrap")?.classList.add("is-img-loaded");
+    if (pageLayout !== undefined || detectedPortrait) return;
     if (img.naturalWidth > 0 && img.naturalHeight > img.naturalWidth * 1.08) {
       setDetectedPortrait(true);
     }
@@ -467,7 +469,9 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
     if (activeJumpRef) {
       const resolved = resolveSlideReference(activeJumpRef, activeLectureId, slides);
       const targetRef = resolved ? resolved.ref : activeJumpRef;
-      const idx = currentSlides.findIndex((s) => s.ref === targetRef);
+      const targetLec = resolved?.lecture_id || activeLectureId;
+      const targetList = targetLec === "all" ? slides : slides.filter((s) => s.lecture_id === targetLec);
+      const idx = targetList.findIndex((s) => s.ref === targetRef);
       if (idx >= INITIAL_VISIBLE_COUNT) {
         setVisibleLimit(idx + 15);
         return;
@@ -1189,6 +1193,8 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                             onResumeSmart={() => setSmartBandPaused(false)}
                             onToggleFlip={() => toggleSlideImageFlip(sl.ref)}
                             imgClassName={paperFilterClass}
+                            loading={isTargeted ? "eager" : "lazy"}
+                            onLoad={handleImgLoad}
                             onOpenLightbox={() => handleOpenSlide(sl)}
                           />
                           <button
@@ -1301,6 +1307,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                         onResumeSmart={() => setSmartBandPaused(false)}
                         onToggleFlip={() => toggleSlideImageFlip(slide.ref)}
                         imgClassName={paperFilterClass || undefined}
+                        loading={isTargeted ? "eager" : "lazy"}
                         onLoad={handleImgLoad}
                         onErrorFallback={(e) => {
                           (e.currentTarget as HTMLImageElement).style.display = "none";

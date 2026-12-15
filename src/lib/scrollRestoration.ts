@@ -11,7 +11,21 @@ const DELAYS = [0, 25, 75, 180, 400, 750, 1200];
 
 let activeScrollTimers: ReturnType<typeof setTimeout>[] = [];
 let detachUserInterruptListeners: (() => void) | null = null;
+let activeLayoutObserver: ResizeObserver | null = null;
 let programmaticScrollUntil = 0;
+
+/**
+ * يميّز بين التطبيق المثبّت (Installed PWA Standalone) وبين المتصفح العادي.
+ */
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  const standaloneDisplay =
+    typeof window.matchMedia === "function" &&
+    (window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches);
+  const iosStandalone = Boolean((window.navigator as { standalone?: boolean }).standalone);
+  return standaloneDisplay || iosStandalone;
+}
 
 function markProgrammaticScroll(): void {
   const now = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -63,6 +77,10 @@ export function cancelPendingScrollRestoration(): void {
       clearTimeout(timer);
     }
     activeScrollTimers = [];
+  }
+  if (activeLayoutObserver) {
+    activeLayoutObserver.disconnect();
+    activeLayoutObserver = null;
   }
   if (detachUserInterruptListeners) {
     detachUserInterruptListeners();
@@ -293,17 +311,40 @@ export function jumpDirectlyToSlide(ref: string, onComplete?: () => void): void 
   cancelPendingScrollRestoration();
   attachUserInterruptListeners();
 
-  const attempts = [0, 35, 100, 220, 450, 800];
+  const attempts = [0, 40, 120, 260, 500, 900, 1400];
   let hasFlashed = false;
+
+  const recenter = () => {
+    const centered = instantCenterOnSlide(ref, undefined, !hasFlashed);
+    if (centered) {
+      hasFlashed = true;
+    }
+    return centered;
+  };
+
+  if (typeof ResizeObserver !== "undefined" && typeof document !== "undefined") {
+    const cardsRoot = document.getElementById("cards");
+    if (cardsRoot) {
+      const obs = new ResizeObserver(() => {
+        recenter();
+      });
+      obs.observe(cardsRoot);
+      activeLayoutObserver = obs;
+      const stopObsTimer = setTimeout(() => {
+        if (activeLayoutObserver === obs) {
+          obs.disconnect();
+          activeLayoutObserver = null;
+        }
+      }, 2400);
+      activeScrollTimers.push(stopObsTimer);
+    }
+  }
+
   attempts.forEach((delay, idx) => {
     const timer = setTimeout(() => {
       const isLast = idx === attempts.length - 1;
-      const centered = instantCenterOnSlide(ref, undefined, !hasFlashed);
-      if (centered) {
-        hasFlashed = true;
-      }
+      recenter();
       if (isLast) {
-        cancelPendingScrollRestoration();
         if (onComplete) onComplete();
       }
     }, delay);

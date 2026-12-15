@@ -41,7 +41,7 @@ interface UnifiedQuestionBankViewProps {
   lectures?: Array<{ id: string; title_ar: string }>;
   userProgress: UserStudyProgress;
   onAnswerQuestion: (questionId: string, answerIdx: number, isCorrect: boolean, twinGroupId?: string) => void;
-  onJumpToSlide?: (ref: string) => void;
+  onJumpToSlide?: (ref: string, sourceQuestionId?: string) => void;
   onJumpToQuestion?: (questionId: string) => void;
   languageMode?: "smart" | "en" | "ar" | "both";
   onLanguageChange?: (mode: "smart" | "en" | "ar" | "both") => void;

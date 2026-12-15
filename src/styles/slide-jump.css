@@ -1,0 +1,21 @@
+/* ==============================================================================
+ * المنصة التعليمية الموحدة — تثبيت ارتفاع حاويات السلايدات قبل التحميل
+ * Prevents unloaded lazy slide images from collapsing to 0px and pushing the
+ * target slide off-screen during slide-ref jumps.
+ * ============================================================================== */
+
+.sc-imgwrap:not(.is-img-loaded) {
+  aspect-ratio: 16 / 9;
+  min-height: 170px;
+  background: var(--sf2);
+}
+
+.sc-imgwrap.book-page-wrap:not(.is-img-loaded) {
+  aspect-ratio: 3 / 4;
+  min-height: 260px;
+}
+
+.sc-imgwrap.is-img-loaded {
+  aspect-ratio: auto;
+  min-height: 0;
+}

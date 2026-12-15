@@ -20,7 +20,8 @@ import {
   parseLocationHash,
   buildLocationHash,
   resolveSlideReference,
-  jumpDirectlyToSlide
+  jumpDirectlyToSlide,
+  isStandalonePwa
 } from "./lib/scrollRestoration";
 import { Icons } from "./components/icons/SvgIcons";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
@@ -417,7 +418,14 @@ export const App: React.FC = () => {
   const [targetTabId, setTargetTabId] = useState<string>("sim");
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(() => initialHash.qId || null);
   const [targetPatternRuleId, setTargetPatternRuleId] = useState<string | null>(null);
-  const [jumpReturn, setJumpReturn] = useState<{ fromView: ActiveView; scrollY: number; label: string; lectureId?: string } | null>(null);
+  const [jumpReturn, setJumpReturn] = useState<{
+    fromView: ActiveView;
+    scrollY: number;
+    label: string;
+    lectureId?: string;
+    modelId?: string;
+    questionId?: string;
+  } | null>(null);
   const prevSubjectCodeRef = useRef<string>(currentSubjectCode);
   const lastHandledHashRef = useRef<{ hash: string; at: number }>({ hash: "", at: 0 });
 
@@ -1192,25 +1200,44 @@ export const App: React.FC = () => {
   }, [lastViewBeforeJump, jumpReturn]);
 
   // القفز إلى شريحة معينة
-  const handleJumpToSlide = useCallback((ref: string) => {
+  const handleJumpToSlide = useCallback((ref: string, sourceQuestionId?: string) => {
     if ((bundle?.slides?.length || 0) === 0) return;
+
+    // 1. حل وتطبيع مرجع السلايد والمحاضرة التابعة له (يدعم صيغ s15, S15, L1-S015, L1-S15)
+    const resolved = resolveSlideReference(ref, activeLectureId, bundle?.slides || []);
+    const canonicalRef = resolved ? resolved.ref : ref;
+    const targetLecture = resolved ? resolved.lecture_id : undefined;
+
+    // في المتصفح العادي (غير PWA المثبّت): افتح السلايد في تبويب جديد حتى لا يفقد الطالب موضعه الأصلي أبداً
+    if (activeView !== "slides" && !isStandalonePwa()) {
+      try {
+        const deepUrl = `${window.location.origin}${window.location.pathname}?subject=${encodeURIComponent(currentSubjectCode)}#${canonicalRef}`;
+        const opened = window.open(deepUrl, "_blank", "noopener,noreferrer");
+        if (opened) return;
+      } catch {
+        // عند حظر النوافذ المنبثقة نعود بسلاسة للانتقال الداخلي مع زر العودة
+      }
+    }
+
     const from = activeView;
     const scroll = window.scrollY;
     let label = "العودة إلى القسم السابق";
     if (from === "summary") label = "العودة إلى الملخص";
     else if (from === "emergency") label = "العودة إلى ملخص الطوارئ";
     else if (from === "tables") label = "العودة إلى الجداول";
-    else if (from === "questions") label = "العودة إلى بنك الأسئلة";
+    else if (from === "questions") label = "العودة إلى السؤال";
     else if (from === "definitions") label = "العودة إلى بنك التعاريف";
     else if (from === "patterns") label = "العودة إلى مختبر الأنماط";
     else if (from === "lab") label = "العودة إلى الملحق العملي";
 
-    setJumpReturn({ fromView: from, scrollY: scroll, label, lectureId: activeLectureId });
-
-    // 1. حل وتطبيع مرجع السلايد والمحاضرة التابعة له (يدعم صيغ s15, S15, L1-S015, L1-S15)
-    const resolved = resolveSlideReference(ref, activeLectureId, bundle?.slides || []);
-    const canonicalRef = resolved ? resolved.ref : ref;
-    const targetLecture = resolved ? resolved.lecture_id : undefined;
+    setJumpReturn({
+      fromView: from,
+      scrollY: scroll,
+      label,
+      lectureId: activeLectureId,
+      modelId: from === "questions" ? selectedModelId : undefined,
+      questionId: from === "questions" ? sourceQuestionId : undefined
+    });
 
     // 2. مزامنة المحاضرة فوراً قبل التبديل إذا كانت الشريحة تتبع محاضرة أخرى
     if (targetLecture && targetLecture !== activeLectureId) {
@@ -1233,9 +1260,9 @@ export const App: React.FC = () => {
       );
     } catch (_) {}
 
-    // 4. قنص فوري مباشر متمركز على صورة الشريحة بدون أي ترانزيشن تدريجي من أعلى الصفحة
+    // 4. قنص فوري مباشر متمركز على صورة الشريحة مع مراقبة أي تمدد لاحق للصور
     jumpDirectlyToSlide(canonicalRef);
-  }, [currentSubjectCode, activeView, bundle?.slides, activeLectureId]);
+  }, [currentSubjectCode, activeView, bundle?.slides, activeLectureId, selectedModelId]);
 
   // القفز إلى سؤال في بنك الأسئلة من المستكشف
   const handleJumpToQuestion = useCallback((questionId: string) => {
@@ -1942,14 +1969,19 @@ export const App: React.FC = () => {
           type="button"
           id="jumpReturnBar"
           onClick={() => {
-            const { fromView, scrollY, lectureId } = jumpReturn;
+            const { fromView, scrollY, lectureId, modelId, questionId } = jumpReturn;
             setJumpReturn(null);
             setTargetSlideRef(null);
-            setFocusQuestionId(null);
             setTargetPatternRuleId(null);
             if (lectureId !== undefined) setActiveLectureId(lectureId);
+            if (modelId !== undefined) setSelectedModelId(modelId);
             setActiveView(fromView);
-            restoreScrollPosition(scrollY);
+            if (fromView === "questions" && questionId) {
+              setFocusQuestionId(questionId);
+            } else {
+              setFocusQuestionId(null);
+              restoreScrollPosition(scrollY);
+            }
           }}
           title="الرجوع إلى الموضع السابق قبل الانتقال"
         >

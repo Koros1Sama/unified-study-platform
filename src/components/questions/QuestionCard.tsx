@@ -36,7 +36,7 @@ interface QuestionCardProps {
   displayNumber?: number;
   userAnswer?: { selected_answer: number; is_correct: boolean };
   onAnswer: (questionId: string, answerIdx: number, isCorrect: boolean, twinGroupId?: string) => void;
-  onJumpToSlide?: (ref: string) => void;
+  onJumpToSlide?: (ref: string, sourceQuestionId?: string) => void;
   onShowTranslate?: (text: string, pos: { x: number; y: number }) => void;
   onScheduleHideTranslate?: () => void;
   languageMode?: "smart" | "en" | "ar" | "both";
@@ -344,7 +344,7 @@ const QuestionCardComponent: React.FC<QuestionCardProps> = ({
               <button
                 type="button"
                 className="ref-chip q-ref"
-                onClick={() => onJumpToSlide(question.slide_ref!)}
+                onClick={() => onJumpToSlide(question.slide_ref!, question.id)}
                 title={`الانتقال إلى شريحة ${question.slide_ref}`}
               >
                 <Icons.Slides size={12} />
