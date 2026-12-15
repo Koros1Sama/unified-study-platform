@@ -8136,6 +8136,28 @@ html[data-mode="light"] .pip-inline-cta {
   font-family: var(--fa);
 }
 
+.vexp-dialog:fullscreen,
+.vexp-dialog.is-fullscreen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+}
+
+.vexp-dialog:fullscreen .vexp-stage-wrap,
+.vexp-dialog.is-fullscreen .vexp-stage-wrap {
+  padding: 6px;
+}
+
+.vexp-dialog:fullscreen .vexp-stage,
+.vexp-dialog.is-fullscreen .vexp-stage {
+  height: 100%;
+  max-height: 100%;
+  border-radius: var(--r-s);
+}
+
 .vexp-header {
   display: flex;
   align-items: center;

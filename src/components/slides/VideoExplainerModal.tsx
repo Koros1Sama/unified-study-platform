@@ -57,6 +57,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   onClose,
 }) => {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -65,6 +66,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const [hasError, setHasError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -187,6 +189,39 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setIsMuted(el.muted);
   }, []);
 
+  const toggleFullscreen = useCallback(() => {
+    const dlg = dialogRef.current;
+    const vid = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (dlg && typeof dlg.requestFullscreen === "function") {
+      dlg.requestFullscreen().catch(() => {
+        vid?.webkitEnterFullscreen?.();
+      });
+    } else if (vid && typeof vid.webkitEnterFullscreen === "function") {
+      vid.webkitEnterFullscreen();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsFullscreen(false);
+      return;
+    }
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      if (document.fullscreenElement && document.fullscreenElement === dialogRef.current) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [isOpen]);
+
   const handleSeek = useCallback((nextTime: number) => {
     const el = videoRef.current;
     if (!el) return;
@@ -204,6 +239,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
       if (tag === "INPUT" && (e.target as HTMLInputElement).type !== "range") return;
 
       if (e.key === "Escape") {
+        if (document.fullscreenElement) return;
         e.preventDefault();
         onClose();
       } else if (e.key === " " || e.key.toLowerCase() === "k") {
@@ -211,6 +247,9 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
           e.preventDefault();
           togglePlay();
         }
+      } else if (e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        toggleFullscreen();
       } else if (e.key.toLowerCase() === "c" && video?.captions_url) {
         e.preventDefault();
         toggleCaptions();
@@ -227,7 +266,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose, togglePlay, toggleCaptions, toggleMute, handleSeek, currentTime, video?.captions_url]);
+  }, [isOpen, onClose, togglePlay, toggleFullscreen, toggleCaptions, toggleMute, handleSeek, currentTime, video?.captions_url]);
 
   const activeCue = useMemo(() => {
     if (!captionsOn || !captionTrack) return null;
@@ -254,7 +293,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
         tabIndex={-1}
         aria-label="إغلاق مشغل الفيديو"
       />
-      <div className="vexp-dialog" dir="rtl" lang="ar">
+      <div
+        ref={dialogRef}
+        className={`vexp-dialog ${isFullscreen ? "is-fullscreen" : ""}`}
+        dir="rtl"
+        lang="ar"
+      >
         {/* Compact Studio Header */}
         <header className="vexp-header">
           <div className="vexp-header-meta">
@@ -303,6 +347,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               playsInline
               preload="metadata"
               onClick={togglePlay}
+              onDoubleClick={toggleFullscreen}
               onLoadedMetadata={(e) => {
                 const el = e.currentTarget;
                 if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -478,6 +523,17 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                   </span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className={`vexp-ctrl-btn vexp-icon-only ${isFullscreen ? "is-on" : ""}`}
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? "الخروج من ملء الشاشة" : "تكبير الفيديو لملء الشاشة"}
+                aria-pressed={isFullscreen}
+                title={isFullscreen ? "الخروج من ملء الشاشة (F)" : "ملء الشاشة (F)"}
+              >
+                {isFullscreen ? <Icons.Minimize size={15} /> : <Icons.Maximize size={15} />}
+              </button>
 
               <a
                 className="vexp-ctrl-btn vexp-download-link"
