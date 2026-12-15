@@ -80,8 +80,11 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(true);
+  const [isStalled, setIsStalled] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const hasAutoPlayedRef = useRef(false);
+  const stallResumeTimeRef = useRef(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(0);
@@ -131,7 +134,9 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
 
     setIsPlaying(false);
     setIsBuffering(true);
+    setIsStalled(false);
     setHasError(false);
+    hasAutoPlayedRef.current = false;
     setCurrentTime(0);
     setDuration(video.duration_sec || 0);
     setSpeedIdx(0);
@@ -302,6 +307,26 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     const pct = computeBufferedPercent(el);
     setBufferedPct((prev) => (pct > prev ? pct : prev));
   }, []);
+
+  const recoverStalledStream = useCallback(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    stallResumeTimeRef.current = el.currentTime || currentTime;
+    setIsStalled(false);
+    setIsBuffering(true);
+    el.load();
+    el.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (stallResumeTimeRef.current > 0.2) {
+          el.currentTime = stallResumeTimeRef.current;
+        }
+        el.playbackRate = SPEEDS[speedIdx];
+        el.play().catch(() => {});
+      },
+      { once: true }
+    );
+  }, [currentTime, speedIdx]);
 
   // Unified Resumable Download / Pause / Instant Save Handler
   const handleDownloadAction = useCallback(async () => {
@@ -508,24 +533,37 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                 }
                 el.playbackRate = SPEEDS[speedIdx];
                 syncBufferedFromVideo(el);
-                setIsBuffering(false);
-                el.play().catch(() => {
-                  // Browser blocked autoplay with sound — keep clear play overlay ready
-                });
               }}
-              onProgress={(e) => syncBufferedFromVideo(e.currentTarget)}
+              onProgress={(e) => {
+                setIsStalled(false);
+                syncBufferedFromVideo(e.currentTarget);
+              }}
               onLoadedData={(e) => syncBufferedFromVideo(e.currentTarget)}
               onCanPlay={(e) => {
+                const el = e.currentTarget;
                 setIsBuffering(false);
-                syncBufferedFromVideo(e.currentTarget);
+                setIsStalled(false);
+                syncBufferedFromVideo(el);
+                if (!hasAutoPlayedRef.current) {
+                  hasAutoPlayedRef.current = true;
+                  el.play().catch(() => {
+                    // Browser blocked autoplay with sound — keep clear play overlay ready
+                  });
+                }
               }}
               onCanPlayThrough={(e) => {
                 setIsBuffering(false);
+                setIsStalled(false);
                 syncBufferedFromVideo(e.currentTarget);
               }}
               onWaiting={() => setIsBuffering(true)}
+              onStalled={() => {
+                setIsBuffering(true);
+                setIsStalled(true);
+              }}
               onPlaying={() => {
                 setIsBuffering(false);
+                setIsStalled(false);
                 setIsPlaying(true);
               }}
               onPause={() => {
@@ -582,11 +620,27 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </button>
             )}
 
-            {/* Buffering State */}
+            {/* Buffering / Slow-Network Stall Recovery State */}
             {isBuffering && !hasError && (
               <div className="vexp-status-overlay" role="status" aria-live="polite">
                 <span className="vexp-spinner" aria-hidden="true" />
-                <span>جارٍ تحميل الشرح...</span>
+                <span>
+                  {isStalled
+                    ? "الاتصال بطيء حالياً، جارٍ انتظار استكمال البث..."
+                    : bufferedPct > 0 && bufferedPct < 100
+                      ? `جارٍ تجهيز الشرح (${bufferedPct}%)...`
+                      : "جارٍ تجهيز الشرح..."}
+                </span>
+                {isStalled && (
+                  <button
+                    type="button"
+                    className="vexp-retry-btn"
+                    onClick={recoverStalledStream}
+                  >
+                    <Icons.Rotate size={14} />
+                    <span>تنشيط البث</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -617,6 +671,10 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
             <span className="vexp-time">{formatDurationCompact(currentTime)}</span>
             <div className="vexp-range-wrap">
               <div className="vexp-range-track" aria-hidden="true">
+                <div
+                  className="vexp-range-buffered"
+                  style={{ width: `${Math.max(bufferedPct, cachedPct)}%` }}
+                />
                 <div className="vexp-range-fill" style={{ width: `${progressPct}%` }} />
               </div>
               <input

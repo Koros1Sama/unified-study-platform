@@ -8457,6 +8457,7 @@ html[data-mode="light"] .pip-inline-cta {
 }
 
 .vexp-range-track {
+  position: relative;
   position: absolute;
   inset-inline: 7px;
   height: 5px;
@@ -8466,7 +8467,17 @@ html[data-mode="light"] .pip-inline-cta {
   pointer-events: none;
 }
 
+.vexp-range-buffered {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: color-mix(in srgb, var(--ink-m) 34%, transparent);
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+
 .vexp-range-fill {
+  position: relative;
   height: 100%;
   background: var(--acc);
   border-radius: inherit;
