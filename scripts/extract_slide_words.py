@@ -6,18 +6,21 @@ Extracts compact, line-grouped, normalized (0..1000) word bounding boxes for
 slide/book images and optionally uploads per-lecture `words.json` files
 directly to Cloudflare R2 (`slides/{subj}/{lec}/words.json`).
 
-Supports two high-precision word-level engines:
+Supports three high-precision word-level engines:
   1. `onnxtr` (DocTR quantized ONNX — true native word-polygon detection, zero
      CTC proportional-font drift, zero API rate limits; ideal for bulk backfill
      across 3,083+ slides on GitHub Actions CPU).
   2. `lens` (`chrome-lens-py` `output_format="detailed"` — Google Lens native
      word boxes + FORMULA tags; used automatically during new-slide translation
      in `scripts/translate_slides.py`).
+  3. `ocria-nano` (LlamaIndex LiteParse + OCRia-nano-1.5 local CPU ONNX via
+     `scripts/liteparse_bridge.mjs` — CTC-aligned word boxes, 100% offline on
+     Windows with worker-pool parallelism).
 
 Output schema (per-lecture `words.json`):
 {
   "v": 1,
-  "engine": "onnxtr" | "google-lens",
+  "engine": "onnxtr" | "google-lens" | "ocria-nano",
   "d": ["the", "information", "state", ...],
   "s": {
     "slide_1.webp": [
@@ -37,7 +40,10 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from pathlib import Path
@@ -46,6 +52,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 SLIDES_DIR = ROOT / "public" / "slides"
 SUBJECTS_JSON = ROOT / "public" / "data" / "subjects.json"
+LITEPARSE_BRIDGE = ROOT / "scripts" / "liteparse_bridge.mjs"
 IMAGE_EXTS = {".webp", ".png", ".jpg", ".jpeg"}
 
 _HAS_ALPHA_RE = re.compile(r"[A-Za-z]")
@@ -292,6 +299,147 @@ def extract_words_onnxtr_batch(image_paths: List[Path], batch_size: int = 8) -> 
 
 
 # ------------------------------------------------------------------------------
+# Engine 3: LiteParse + OCRia-nano-1.5 (Local Offline CPU ONNX with Worker Pool)
+# ------------------------------------------------------------------------------
+def _invoke_ocria_words_bridge(image_paths: List[Path], dpi: int) -> Dict[str, Any]:
+    if not LITEPARSE_BRIDGE.exists():
+        raise RuntimeError(f"LiteParse bridge not found: {LITEPARSE_BRIDGE}")
+    node_bin = shutil.which("node")
+    if not node_bin:
+        raise RuntimeError("Node.js not found on PATH; cannot run --engine ocria-nano")
+
+    with tempfile.TemporaryDirectory(prefix="usp_ocria_words_") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        job_file = tmp_path / "job.json"
+        out_file = tmp_path / "out.json"
+        job_payload = {
+            "mode": "words",
+            "dpi": dpi,
+            "items": [{"key": p.name, "path": str(p)} for p in image_paths],
+        }
+        job_file.write_text(json.dumps(job_payload, ensure_ascii=False), encoding="utf-8")
+
+        proc = subprocess.run(
+            [node_bin, str(LITEPARSE_BRIDGE), "--job", str(job_file), "--out", str(out_file)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=max(180, len(image_paths) * 20),
+        )
+        if not out_file.exists():
+            raise RuntimeError(proc.stderr.strip() or f"OCRia-nano bridge failed (exit {proc.returncode})")
+        bridge_out = json.loads(out_file.read_text(encoding="utf-8"))
+        if proc.returncode != 0 or not bridge_out.get("ok"):
+            raise RuntimeError(str(bridge_out.get("error") or proc.stderr.strip() or "OCRia-nano bridge error"))
+        if not bridge_out.get("ocriaReady"):
+            raise RuntimeError("OCRia-nano-1.5 models are not installed. Run: lit models pull ocria-nano")
+        return bridge_out.get("slides") or {}
+
+
+def _append_clamped_word(
+    line_words: List[Dict[str, Any]],
+    raw_token: str,
+    box: Tuple[float, float, float, float],
+) -> None:
+    token = clean_display_token(raw_token)
+    if not token:
+        return
+    x1 = max(0.0, min(1.0, box[0]))
+    y1 = max(0.0, min(1.0, box[1]))
+    x2 = max(0.0, min(1.0, box[2]))
+    y2 = max(0.0, min(1.0, box[3]))
+    if (x2 - x1) > 0.001 and (y2 - y1) > 0.001:
+        line_words.append({"text": token, "x1": x1, "y1": y1, "x2": x2, "y2": y2})
+
+
+def _extract_ocria_item_words(
+    item: Dict[str, Any],
+    page_w: float,
+    page_h: float,
+    norm_box: Tuple[float, float, float, float],
+) -> Tuple[List[str], List[Dict[str, Any]]]:
+    ix, iy, iw, ih = norm_box
+    raw_tokens: List[str] = []
+    line_words: List[Dict[str, Any]] = []
+    word_boxes = item.get("words") or []
+
+    if word_boxes:
+        for wb in word_boxes:
+            raw_txt = str(wb.get("text") or "").strip()
+            if not raw_txt:
+                continue
+            raw_tokens.append(raw_txt)
+            wx = float(wb.get("x") or 0.0)
+            wy = float(wb.get("y") or 0.0)
+            ww = float(wb.get("width") or 0.0)
+            wh = float(wb.get("height") or 0.0)
+            _append_clamped_word(line_words, raw_txt, (wx / page_w, wy / page_h, (wx + ww) / page_w, (wy + wh) / page_h))
+        return raw_tokens, line_words
+
+    # Single-word lines (mod.rs omits words[] when len < 2) or proportional fallback split
+    parts = str(item.get("text") or "").strip().split()
+    if len(parts) == 1:
+        raw_tokens.append(parts[0])
+        _append_clamped_word(line_words, parts[0], (ix, iy, ix + iw, iy + ih))
+    elif len(parts) > 1:
+        total_chars = sum(len(pt) for pt in parts) + (len(parts) - 1)
+        cursor = 0
+        for pt in parts:
+            raw_tokens.append(pt)
+            f0 = cursor / float(max(1, total_chars))
+            f1 = (cursor + len(pt)) / float(max(1, total_chars))
+            cursor += len(pt) + 1
+            _append_clamped_word(line_words, pt, (ix + iw * f0, iy, ix + iw * f1, iy + ih))
+    return raw_tokens, line_words
+
+
+def _parse_ocria_slide_lines(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    page_w = float(entry.get("width") or 0.0)
+    page_h = float(entry.get("height") or 0.0)
+    if page_w <= 1.0 or page_h <= 1.0:
+        return []
+
+    raw_lines: List[Dict[str, Any]] = []
+    for item in entry.get("textItems") or []:
+        if float(item.get("confidence", 1.0)) < 0.32 or abs(float(item.get("rotation", 0.0))) > 15.0:
+            continue
+        ix = float(item.get("x") or 0.0) / page_w
+        iy = float(item.get("y") or 0.0) / page_h
+        iw = float(item.get("width") or 0.0) / page_w
+        ih = float(item.get("height") or 0.0) / page_h
+        # Guard against vertical axis labels / giant rotated spans corrupting row merges
+        if iw <= 0.001 or ih <= 0.001 or ih > 0.18:
+            continue
+
+        raw_tokens, line_words = _extract_ocria_item_words(item, page_w, page_h, (ix, iy, iw, ih))
+        if not line_words or _is_math_only_line(raw_tokens, line_words):
+            continue
+
+        line_words.sort(key=lambda w: w["x1"])
+        ly1 = min(w["y1"] for w in line_words)
+        ly2 = max(w["y2"] for w in line_words)
+        raw_lines.append({"y1": ly1, "y2": ly2, "cy": (ly1 + ly2) * 0.5, "h": ly2 - ly1, "words": line_words})
+
+    return _merge_visual_rows(raw_lines)
+
+
+def extract_words_ocria_batch(image_paths: List[Path], dpi: int = 250) -> Dict[str, List[Dict[str, Any]]]:
+    """Runs LiteParse + OCRia-nano-1.5 via liteparse_bridge.mjs, returning normalized word rows."""
+    if not image_paths:
+        return {}
+    slides_map = _invoke_ocria_words_bridge(image_paths, dpi)
+    results: Dict[str, List[Dict[str, Any]]] = {}
+    for p in image_paths:
+        entry = slides_map.get(p.name) or {}
+        if not entry.get("ok"):
+            print(f"[OCRia-nano] Skip {p.name}: {entry.get('error', 'unreadable')}")
+            continue
+        results[p.name] = _parse_ocria_slide_lines(entry)
+    return results
+
+
+# ------------------------------------------------------------------------------
 # Serialization & Cloudflare R2 Sync Helpers
 # ------------------------------------------------------------------------------
 def serialize_lecture_wordmap(
@@ -490,6 +638,8 @@ async def run_extraction(
 
         if engine == "onnxtr":
             new_raw = extract_words_onnxtr_batch(lec_images, batch_size=8)
+        elif engine == "ocria-nano":
+            new_raw = extract_words_ocria_batch(lec_images, dpi=250)
         else:
             for img_path in lec_images:
                 try:
@@ -498,10 +648,11 @@ async def run_extraction(
                     print(f"[WordMap]   Lens error on {img_path.name}: {exc}")
                 await asyncio.sleep(0.35)
 
+        engine_tag = "google-lens" if engine == "lens" else engine
         payload = serialize_lecture_wordmap(
             existing if merge_existing else None,
             new_raw,
-            engine="google-lens" if engine == "lens" else "onnxtr",
+            engine=engine_tag,
         )
         payload["sig"] = sig
 
@@ -545,7 +696,12 @@ def main() -> int:
     parser.add_argument("--image", default="", help="Single slide image path")
     parser.add_argument("--subject", default="", help="Subject code (e.g. phy, comp, toc) or empty for ALL")
     parser.add_argument("--lecture", default="", help="Optional lecture folder (e.g. L1)")
-    parser.add_argument("--engine", choices=["onnxtr", "lens"], default="onnxtr", help="OCR engine (default: onnxtr)")
+    parser.add_argument(
+        "--engine",
+        choices=["onnxtr", "lens", "ocria-nano"],
+        default="onnxtr",
+        help="OCR engine (default: onnxtr; use ocria-nano for local Windows offline extraction)",
+    )
     parser.add_argument("--upload-r2", action="store_true", help="Upload per-lecture words.json to Cloudflare R2")
     parser.add_argument("--no-local", action="store_true", help="Do not write words.json files to local disk")
     parser.add_argument("--replace", action="store_true", help="Replace existing lecture words.json instead of merging")

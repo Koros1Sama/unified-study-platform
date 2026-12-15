@@ -16,11 +16,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import unicodedata
 import zipfile
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -1271,6 +1274,110 @@ def _render_md_table(rows: list[list[Any]]) -> str:
     return "\n".join([head, sep, *body])
 
 
+LITEPARSE_BRIDGE = REPO_ROOT / "scripts" / "liteparse_bridge.mjs"
+_LITEPARSE_PROBE_CACHE: dict[str, Any] | None = None
+_ARABIC_PF_RE = re.compile(r"[\uFB50-\uFDFF\uFE70-\uFEFC]")
+_ARABIC_WORD_RE = re.compile(r"[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFC]{3,}")
+
+
+def _normalize_arabic_pf_char(match: re.Match[str]) -> str:
+    ch = match.group(0)
+    cp = ord(ch)
+    norm = unicodedata.normalize("NFKC", ch)
+    # 25 spacing-diacritic presentation forms (0xFC5E..0xFC63, 0xFE70..0xFE7F) decompose to
+    # leading ASCII space or tatweel + combining mark; strip that prefix so vocalized words never split.
+    if (0xFC5E <= cp <= 0xFC63) or (0xFE70 <= cp <= 0xFE7F):
+        norm = norm.lstrip(" \u0640")
+    return norm
+
+
+def _normalize_arabic_presentation_forms(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = text.replace("\ufeff", "")
+    if not _ARABIC_PF_RE.search(cleaned):
+        return cleaned
+    return _ARABIC_PF_RE.sub(_normalize_arabic_pf_char, cleaned)
+
+
+def _detect_corrupted_arabic_cmap(text: str) -> bool:
+    """Detects Arabic PDFs whose broken CMap maps Kashida to Alef ('رساالة', 'فاي') or emits U+FFFD."""
+    words = _ARABIC_WORD_RE.findall(text or "")
+    if len(words) < 15:
+        return False
+    bad = sum(1 for w in words if "اا" in w or "\ufffd" in w)
+    return bad >= 3 and (bad / float(len(words))) >= 0.02
+
+
+def _is_mixed_ar_en(text: str) -> bool:
+    ar_cnt = len(re.findall(r"[\u0600-\u06FF]", text or ""))
+    en_cnt = len(re.findall(r"[A-Za-z]", text or ""))
+    return ar_cnt >= 4 and en_cnt >= 6
+
+
+def _safe_render_zoom(page_w: float, page_h: float) -> float:
+    w = max(1.0, float(page_w))
+    h = max(1.0, float(page_h))
+    zoom = min(2.5, 1600.0 / w, 3200.0 / h, math.sqrt(20_000_000.0 / (w * h)))
+    return max(0.05, zoom)
+
+
+def _render_page_temp_png(page: Any, out_path: Path, fitz_mod: Any) -> Path:
+    zoom = _safe_render_zoom(page.rect.width, page.rect.height)
+    pix = page.get_pixmap(matrix=fitz_mod.Matrix(zoom, zoom), alpha=False)
+    pix.save(str(out_path))
+    return out_path
+
+
+def _run_liteparse_bridge(job: dict[str, Any], timeout_sec: int = 900) -> dict[str, Any]:
+    if not LITEPARSE_BRIDGE.exists():
+        raise RuntimeError(f"LiteParse bridge script missing: {LITEPARSE_BRIDGE}")
+    node_bin = shutil.which("node")
+    if not node_bin:
+        raise RuntimeError("Node.js not found on PATH; cannot invoke liteparse_bridge.mjs")
+
+    with tempfile.TemporaryDirectory(prefix="usp_lp_") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        job_file = tmp_path / "job.json"
+        out_file = tmp_path / "out.json"
+        job_file.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+        proc = subprocess.run(
+            [node_bin, str(LITEPARSE_BRIDGE), "--job", str(job_file), "--out", str(out_file)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec,
+        )
+        if out_file.exists():
+            data = json.loads(out_file.read_text(encoding="utf-8"))
+            if proc.returncode != 0 or not data.get("ok"):
+                raise RuntimeError(str(data.get("error") or proc.stderr.strip() or f"Bridge exit {proc.returncode}"))
+            return data
+        raise RuntimeError(proc.stderr.strip() or f"LiteParse bridge failed with exit code {proc.returncode}")
+
+
+def _probe_liteparse() -> dict[str, Any]:
+    global _LITEPARSE_PROBE_CACHE
+    if _LITEPARSE_PROBE_CACHE is not None:
+        return _LITEPARSE_PROBE_CACHE
+    try:
+        _LITEPARSE_PROBE_CACHE = _run_liteparse_bridge({"mode": "probe"}, timeout_sec=20)
+    except Exception as exc:
+        _LITEPARSE_PROBE_CACHE = {"ok": False, "available": False, "ocriaReady": False, "error": str(exc)}
+    return _LITEPARSE_PROBE_CACHE
+
+
+def _format_ocr_banner(backend_label: str, conf: float | None = None, reason: str = "") -> str:
+    details = [f"OCR draft via {backend_label}"]
+    if conf is not None:
+        details.append(f"conf={conf:.2f}")
+    if reason:
+        details.append(reason)
+    return f"[NEEDS_VISUAL_OCR | {' · '.join(details)} — verify equations, symbols, names, and diagrams on slide image]"
+
+
 def _run_rapidocr_on_image(img_path: Path, engine_box: list[Any]) -> str:
     try:
         if not engine_box:
@@ -1323,11 +1430,43 @@ def cmd_extract_md(args: argparse.Namespace) -> int:
         slides_out.mkdir(parents=True, exist_ok=True)
 
     url_prefix = str(args.image_url_prefix or "").rstrip("/")
+    engine_choice = str(getattr(args, "engine", "auto") or "auto")
+    ocr_backend_choice = str(getattr(args, "ocr_backend", "auto") or "auto")
+    use_layout_tables = bool(getattr(args, "layout_tables", False))
+
+    lp_info = _probe_liteparse() if (engine_choice != "pymupdf" or ocr_backend_choice != "rapidocr" or use_layout_tables) else {
+        "available": False,
+        "ocriaReady": False,
+    }
+    lp_available = bool(lp_info.get("available"))
+    ocria_ready = bool(lp_info.get("ocriaReady"))
+
+    if engine_choice == "liteparse" and not lp_available:
+        print(
+            "ERROR: --engine liteparse requested, but @llamaindex/liteparse is not installed globally. "
+            "Install via: npm install -g @llamaindex/liteparse",
+            file=sys.stderr,
+        )
+        return 1
+    if (ocr_backend_choice == "ocria-nano" or use_layout_tables) and not (lp_available and ocria_ready):
+        print(
+            "ERROR: OCRia-nano-1.5 requested (--ocr-backend ocria-nano / --layout-tables), "
+            "but models or @llamaindex/liteparse are not ready. Run: lit models pull ocria-nano",
+            file=sys.stderr,
+        )
+        return 1
+
+    use_liteparse_pdf = (engine_choice == "liteparse") or (engine_choice == "auto" and lp_available)
+    use_ocria_ocr = (
+        ocr_backend_choice == "ocria-nano"
+        or (ocr_backend_choice == "auto" and lp_available and ocria_ready)
+    )
+
     ocr_box: list[Any] = []
     pages: list[dict[str, Any]] = []
 
     if src.is_dir() or src.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-        from PIL import Image  # type: ignore
+        from PIL import Image, ImageOps  # type: ignore
 
         img_files = (
             sorted(
@@ -1341,108 +1480,295 @@ def cmd_extract_md(args: argparse.Namespace) -> int:
             print(f"ERROR: No image files found in {src}", file=sys.stderr)
             return 1
 
-        for idx, img_file in enumerate(img_files, start=1):
-            ref = f"{lec_id}-S{idx:03d}"
-            img_url = ""
-            ocr_target = img_file
-            if slides_out:
-                webp_path = slides_out / f"slide_{idx}.webp"
-                with Image.open(img_file) as im:
-                    _save_pil_webp(im, webp_path)
-                ocr_target = webp_path
-                img_url = f"{url_prefix}/slide_{idx}.webp" if url_prefix else str(webp_path)
+        with tempfile.TemporaryDirectory(prefix="usp_img_ocr_") as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            prepared: list[tuple[int, str, Path, Path, str]] = []
+            for idx, img_file in enumerate(img_files, start=1):
+                ref = f"{lec_id}-S{idx:03d}"
+                img_url = ""
+                ocr_target = img_file
+                if slides_out:
+                    webp_path = slides_out / f"slide_{idx}.webp"
+                    with Image.open(img_file) as im:
+                        _save_pil_webp(im, webp_path)
+                    ocr_target = webp_path
+                    img_url = f"{url_prefix}/slide_{idx}.webp" if url_prefix else str(webp_path)
+                elif args.ocr:
+                    # Apply EXIF orientation before OCR even when --slides-out is omitted
+                    tmp_png = tmp_root / f"img_{idx}.png"
+                    with Image.open(img_file) as im:
+                        im_t = ImageOps.exif_transpose(im)
+                        if im_t.mode not in ("RGB", "RGBA"):
+                            im_t = im_t.convert("RGB")
+                        im_t.save(tmp_png, format="PNG")
+                    ocr_target = tmp_png
+                prepared.append((idx, ref, img_file, ocr_target, img_url))
 
-            ocr_text = _run_rapidocr_on_image(ocr_target, ocr_box) if args.ocr else ""
-            md_body = (
-                f"[NEEDS_VISUAL_OCR]\n\n{ocr_text}"
-                if ocr_text
-                else "[NEEDS_VISUAL_OCR — Inspect slide image visually with read_file to transcribe exact text, equations, and diagrams.]"
-            )
-            pages.append(
-                {
-                    "slide_num": idx,
-                    "ref": ref,
-                    "title": f"{lec_id} — {img_file.stem}",
-                    "content_md": md_body,
-                    "needs_visual_ocr": True,
-                    "has_visuals": True,
-                    "image_url": img_url,
-                }
-            )
+            ocria_img_map: dict[str, dict[str, Any]] = {}
+            if args.ocr and use_ocria_ocr:
+                batch_res = _run_liteparse_bridge(
+                    {
+                        "mode": "images_ocr",
+                        "ocrBackend": "ocria-nano",
+                        "dpi": 250,
+                        "items": [{"key": str(idx), "path": str(ocr_target)} for idx, _, _, ocr_target, _ in prepared],
+                    }
+                )
+                ocria_img_map = batch_res.get("results") or {}
+
+            for idx, ref, img_file, ocr_target, img_url in prepared:
+                ocr_text = ""
+                banner = "[NEEDS_VISUAL_OCR — Inspect slide image visually with read_file to transcribe exact text, equations, and diagrams.]"
+                if args.ocr:
+                    if use_ocria_ocr:
+                        entry = ocria_img_map.get(str(idx)) or {}
+                        if entry.get("ok") and entry.get("markdown"):
+                            ocr_text = str(entry["markdown"]).strip()
+                            banner = _format_ocr_banner("ocria-nano", entry.get("meanConfidence"))
+                    else:
+                        ocr_text = _run_rapidocr_on_image(ocr_target, ocr_box)
+                        if ocr_text:
+                            banner = _format_ocr_banner("rapidocr")
+
+                md_body = f"{banner}\n\n{ocr_text}".strip() if ocr_text else banner
+                pages.append(
+                    {
+                        "slide_num": idx,
+                        "ref": ref,
+                        "title": f"{lec_id} — {img_file.stem}",
+                        "content_md": md_body,
+                        "needs_visual_ocr": True,
+                        "has_visuals": True,
+                        "image_url": img_url,
+                    }
+                )
 
     elif src.suffix.lower() == ".pdf":
         import fitz  # type: ignore
         from PIL import Image  # type: ignore
 
         doc = fitz.open(str(src))
-        slide_num = 0
-        for pno in range(len(doc)):
-            page = doc[pno]
-            raw_txt = (page.get_text("text") or "").strip()
-            images_on_page = page.get_images(full=True)
-            drawings_count = len(page.get_drawings() or [])
+        total_pdf_pages = len(doc)
 
-            # Skip genuinely blank pages (no text and no images)
-            if not raw_txt and not images_on_page and drawings_count == 0:
-                continue
+        # Optional fast LiteParse complexity probe (6-600ms) for 2-col, table, & invisible-text detection
+        complexity_by_pnum: dict[int, dict[str, Any]] = {}
+        if use_liteparse_pdf and total_pdf_pages > 0:
+            try:
+                probe_res = _run_liteparse_bridge(
+                    {"mode": "pdf", "pdfPath": str(src), "totalPages": total_pdf_pages, "runComplexity": True},
+                    timeout_sec=120,
+                )
+                for c_item in probe_res.get("complexity") or []:
+                    pnum = int(c_item.get("pageNumber") or 0)
+                    if pnum > 0:
+                        complexity_by_pnum[pnum] = c_item
+            except Exception as exc:
+                if engine_choice == "liteparse":
+                    doc.close()
+                    raise RuntimeError(f"LiteParse complexity inspection failed: {exc}") from exc
+                use_liteparse_pdf = False
 
-            slide_num += 1
-            ref = f"{lec_id}-S{slide_num:03d}"
-            img_url = ""
-            rendered_webp: Path | None = None
-            if slides_out:
-                zoom = min(2.5, max(1.5, 1600.0 / max(1.0, float(page.rect.width))))
-                pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                rendered_webp = slides_out / f"slide_{slide_num}.webp"
-                _save_pil_webp(pil_img, rendered_webp)
-                img_url = f"{url_prefix}/slide_{slide_num}.webp" if url_prefix else str(rendered_webp)
+        with tempfile.TemporaryDirectory(prefix="usp_pdf_ocr_") as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            page_records: list[dict[str, Any]] = []
+            slide_num = 0
 
-            # Extract tables cleanly when PyMuPDF table finder is available
-            tables_md: list[str] = []
-            if hasattr(page, "find_tables"):
-                try:
-                    tf = page.find_tables()
-                    for tb in getattr(tf, "tables", []) or []:
-                        t_md = _render_md_table(tb.extract() or [])
-                        if t_md:
-                            tables_md.append(t_md)
-                except Exception:
-                    pass
+            for pno in range(total_pdf_pages):
+                page = doc[pno]
+                pdf_page = pno + 1
+                raw_txt = _normalize_arabic_presentation_forms((page.get_text("text") or "").strip())
+                images_on_page = page.get_images(full=True)
+                drawings_count = len(page.get_drawings() or [])
 
-            needs_ocr = len(re.sub(r"\s+", "", raw_txt)) < 30
-            has_visuals = bool(images_on_page) or drawings_count > 12
+                # Skip genuinely blank pages (no text and no images)
+                if not raw_txt and not images_on_page and drawings_count == 0:
+                    continue
 
-            parts: list[str] = []
-            if needs_ocr:
-                ocr_draft = ""
-                if args.ocr and rendered_webp and rendered_webp.exists():
-                    ocr_draft = _run_rapidocr_on_image(rendered_webp, ocr_box)
-                parts.append("[NEEDS_VISUAL_OCR]")
-                if raw_txt:
-                    parts.append(raw_txt)
-                if ocr_draft:
-                    parts.append(ocr_draft)
-            else:
-                parts.append(raw_txt)
-                if has_visuals:
-                    parts.append("[HAS_VISUAL_DIAGRAMS — Verify equations/figures visually on slide image if needed]")
+                slide_num += 1
+                ref = f"{lec_id}-S{slide_num:03d}"
+                img_url = ""
+                rendered_webp: Path | None = None
+                if slides_out:
+                    zoom = _safe_render_zoom(page.rect.width, page.rect.height)
+                    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+                    pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                    rendered_webp = slides_out / f"slide_{slide_num}.webp"
+                    _save_pil_webp(pil_img, rendered_webp)
+                    img_url = f"{url_prefix}/slide_{slide_num}.webp" if url_prefix else str(rendered_webp)
 
-            if tables_md:
-                parts.append("\n\n".join(tables_md))
+                comp = complexity_by_pnum.get(pdf_page) or {}
+                comp_layout = comp.get("layout") or {}
+                comp_reasons = set(comp.get("reasons") or [])
+                corrupt_cmap = _detect_corrupted_arabic_cmap(raw_txt)
+                sparse_text = len(re.sub(r"\s+", "", raw_txt)) < 30
+                scanned_by_lp = bool(
+                    comp.get("needsOcr")
+                    and bool(comp_reasons & {"scanned", "no-text", "sparse-text", "invisible-text-layer", "garbled"})
+                )
+                needs_ocr = sparse_text or scanned_by_lp or corrupt_cmap
+                has_tables_hint = (
+                    (int(comp_layout.get("ruledTableCount") or 0) > 0)
+                    or (int(comp_layout.get("textTableRunCount") or 0) > 0)
+                )
+                has_visuals = (
+                    bool(images_on_page)
+                    or drawings_count > 12
+                    or int(comp_layout.get("figureCount") or 0) > 0
+                )
 
-            first_line = next((ln.strip() for ln in raw_txt.splitlines() if ln.strip()), "")
-            pages.append(
-                {
-                    "slide_num": slide_num,
-                    "ref": ref,
-                    "title": first_line[:110] or f"Page {slide_num}",
-                    "content_md": "\n\n".join(p for p in parts if p).strip(),
-                    "needs_visual_ocr": needs_ocr,
-                    "has_visuals": has_visuals,
-                    "image_url": img_url,
-                }
-            )
+                page_records.append(
+                    {
+                        "pno": pno,
+                        "pdf_page": pdf_page,
+                        "slide_num": slide_num,
+                        "ref": ref,
+                        "raw_txt": raw_txt,
+                        "rendered_webp": rendered_webp,
+                        "img_url": img_url,
+                        "corrupt_cmap": corrupt_cmap,
+                        "needs_ocr": needs_ocr,
+                        "has_visuals": has_visuals,
+                        "has_tables_hint": has_tables_hint,
+                        "has_complexity": bool(comp),
+                        "column_count": int(comp_layout.get("columnCount") or 1),
+                        "mixed_ar_en": _is_mixed_ar_en(raw_txt),
+                    }
+                )
+
+            # Classify pages into selective LiteParse buckets (single Node invocation per PDF)
+            digital_2col_pages: list[int] = []
+            layout_table_pages: list[int] = []
+            direct_ocr_pages: list[int] = []
+            image_ocr_tasks: list[dict[str, str]] = []
+
+            for rec in page_records:
+                pdf_page = rec["pdf_page"]
+                if rec["needs_ocr"]:
+                    if args.ocr and use_ocria_ocr:
+                        if rec["corrupt_cmap"]:
+                            # Corrupted CMap has valid Unicode chars so direct PDF parse skips OCR:
+                            # render to image and force visual OCRia-nano-1.5 on pixels!
+                            img_for_ocr = rec["rendered_webp"]
+                            if not img_for_ocr or not img_for_ocr.exists():
+                                img_for_ocr = _render_page_temp_png(
+                                    doc[rec["pno"]], tmp_root / f"cmap_p{pdf_page}.png", fitz
+                                )
+                            image_ocr_tasks.append({"key": str(pdf_page), "path": str(img_for_ocr)})
+                        else:
+                            direct_ocr_pages.append(pdf_page)
+                elif use_liteparse_pdf:
+                    if use_layout_tables and ocria_ready and (not rec["mixed_ar_en"] or engine_choice == "liteparse"):
+                        layout_table_pages.append(pdf_page)
+                    elif engine_choice == "liteparse":
+                        digital_2col_pages.append(pdf_page)
+                    elif rec["column_count"] >= 2 and not rec["mixed_ar_en"]:
+                        # Pure single-script multi-column digital page (e.g. 2-col IEEE):
+                        # LiteParse fixes column reading order & strips headers without BiDi scrambling.
+                        digital_2col_pages.append(pdf_page)
+
+            lp_pages_by_num: dict[str, dict[str, Any]] = {}
+            lp_img_ocr_by_num: dict[str, dict[str, Any]] = {}
+            if digital_2col_pages or layout_table_pages or direct_ocr_pages or image_ocr_tasks:
+                lp_res = _run_liteparse_bridge(
+                    {
+                        "mode": "pdf",
+                        "pdfPath": str(src),
+                        "totalPages": total_pdf_pages,
+                        "ocrBackend": "ocria-nano",
+                        "dpi": 250,
+                        "digital2ColPages": digital_2col_pages,
+                        "layoutTablePages": layout_table_pages,
+                        "ocrPages": direct_ocr_pages,
+                        "imageOcrTasks": image_ocr_tasks,
+                    }
+                )
+                lp_pages_by_num = lp_res.get("pagesByNum") or {}
+                lp_img_ocr_by_num = lp_res.get("imageOcrResults") or {}
+
+            for rec in page_records:
+                pdf_page = rec["pdf_page"]
+                p_key = str(pdf_page)
+                raw_txt = rec["raw_txt"]
+                needs_ocr = rec["needs_ocr"]
+                has_visuals = rec["has_visuals"]
+
+                parts: list[str] = []
+                title_source = raw_txt
+
+                if needs_ocr:
+                    ocr_draft = ""
+                    banner = "[NEEDS_VISUAL_OCR]"
+                    reason = "corrupted-arabic-cmap" if rec["corrupt_cmap"] else ""
+                    if args.ocr:
+                        if use_ocria_ocr:
+                            entry = lp_img_ocr_by_num.get(p_key) or lp_pages_by_num.get(p_key) or {}
+                            if entry.get("markdown"):
+                                ocr_draft = str(entry["markdown"]).strip()
+                                banner = _format_ocr_banner("ocria-nano", entry.get("meanConfidence"), reason)
+                                if entry.get("hasFigureBlock"):
+                                    has_visuals = True
+                        else:
+                            # RapidOCR fallback — works even when --slides-out is omitted!
+                            ocr_target = rec["rendered_webp"]
+                            if not ocr_target or not ocr_target.exists():
+                                ocr_target = _render_page_temp_png(
+                                    doc[rec["pno"]], tmp_root / f"rapid_p{pdf_page}.png", fitz
+                                )
+                            ocr_draft = _run_rapidocr_on_image(ocr_target, ocr_box)
+                            if ocr_draft:
+                                banner = _format_ocr_banner("rapidocr", None, reason)
+                    elif reason:
+                        banner = f"[NEEDS_VISUAL_OCR | {reason}]"
+
+                    parts.append(banner)
+                    if ocr_draft:
+                        parts.append(ocr_draft)
+                        title_source = ocr_draft
+                    elif raw_txt and not rec["corrupt_cmap"]:
+                        parts.append(raw_txt)
+                else:
+                    lp_entry = lp_pages_by_num.get(p_key)
+                    if lp_entry and lp_entry.get("markdown"):
+                        lp_md = str(lp_entry["markdown"]).strip()
+                        parts.append(lp_md)
+                        title_source = lp_md
+                        if lp_entry.get("hasFigureBlock"):
+                            has_visuals = True
+                    else:
+                        parts.append(raw_txt)
+                        # Only run slow PyMuPDF find_tables() when complexity probe didn't rule out tables
+                        should_find_tables = (not rec["has_complexity"]) or rec["has_tables_hint"]
+                        if should_find_tables and hasattr(doc[rec["pno"]], "find_tables"):
+                            try:
+                                tf = doc[rec["pno"]].find_tables()
+                                tables_md = []
+                                for tb in getattr(tf, "tables", []) or []:
+                                    t_md = _render_md_table(tb.extract() or [])
+                                    if t_md:
+                                        tables_md.append(t_md)
+                                if tables_md:
+                                    parts.append("\n\n".join(tables_md))
+                            except Exception:
+                                pass
+
+                    if has_visuals:
+                        parts.append("[HAS_VISUAL_DIAGRAMS — Verify equations/figures visually on slide image if needed]")
+
+                first_line = next(
+                    (re.sub(r"^#+\s*", "", ln.strip()) for ln in title_source.splitlines() if ln.strip()),
+                    "",
+                )
+                pages.append(
+                    {
+                        "slide_num": rec["slide_num"],
+                        "ref": rec["ref"],
+                        "title": first_line[:110] or f"Page {rec['slide_num']}",
+                        "content_md": "\n\n".join(p for p in parts if p).strip(),
+                        "needs_visual_ocr": needs_ocr,
+                        "has_visuals": has_visuals,
+                        "image_url": rec["img_url"],
+                    }
+                )
         doc.close()
 
     elif src.suffix.lower() == ".pptx":
@@ -1578,6 +1904,9 @@ def cmd_extract_md(args: argparse.Namespace) -> int:
     )
     if slides_out:
         print(f"  WEBP: {slides_out}")
+    if ocr_count > 0 and not args.ocr:
+        ocr_name = "ocria-nano" if use_ocria_ocr else "rapidocr"
+        print(f"  TIP : {ocr_count} page(s) need visual OCR — re-run with --ocr to generate automatic drafts via {ocr_name}.")
     return 0
 
 
@@ -1637,7 +1966,28 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help="Optional public URL prefix for image_url in .pages.json (e.g. /slides/comp/L1)",
     )
-    p_md.add_argument("--ocr", action="store_true", help="Run rapidocr_onnxruntime draft on scanned/photo pages")
+    p_md.add_argument(
+        "--ocr",
+        action="store_true",
+        help="Run local OCR draft (OCRia-nano-1.5 when installed, else RapidOCR) on scanned, broken-CMap, or photo pages",
+    )
+    p_md.add_argument(
+        "--engine",
+        choices=["auto", "pymupdf", "liteparse"],
+        default="auto",
+        help="PDF extraction engine: auto (smart PyMuPDF + LiteParse 2-col/OCR), pymupdf, or liteparse",
+    )
+    p_md.add_argument(
+        "--ocr-backend",
+        choices=["auto", "ocria-nano", "rapidocr"],
+        default="auto",
+        help="OCR engine used when --ocr is enabled (default: auto -> ocria-nano if installed, else rapidocr)",
+    )
+    p_md.add_argument(
+        "--layout-tables",
+        action="store_true",
+        help="Run OCRia-nano-1.5 LayoutNet + TableNet table reconstruction on digital PDF pages",
+    )
     p_md.set_defaults(func=cmd_extract_md)
 
     return p

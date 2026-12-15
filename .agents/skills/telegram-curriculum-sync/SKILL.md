@@ -47,7 +47,11 @@ python scripts/tg-curriculum-sync.py download --manifest "D:\College\Coursework\
 python scripts/tg-curriculum-sync.py download --manifest "D:\College\Coursework\HW\Telegram_Curriculum\3.2\curriculum_manifest_all_topics.json" --topic 3662 --ids 3685,3792,3825,3841 --delay 2.0
 
 # 4. Text-First Conversion (.md + .pages.json + optional WebP) BEFORE generating notes/questions:
+#    Default (--engine auto): smart hybrid PyMuPDF (safe Arabic PF normalization) + LiteParse (2-col reading order)
+#    Add --ocr for local offline Arabic/English OCR drafts via OCRia-nano-1.5 (auto-recovers scanned & broken-CMap Arabic PDFs!)
+#    Add --layout-tables for OCRia-nano-1.5 LayoutNet table reconstruction on complex table-heavy digital PDFs
 python scripts/tg-curriculum-sync.py extract-md --input "<path_to_pdf_pptx_docx_or_album_dir>" --lecture L1 --slides-out "public/slides/<code>/L1" --image-url-prefix "/slides/<code>/L1"
+python scripts/tg-curriculum-sync.py extract-md --input "<scanned_or_arabic_pdf_or_album>" --lecture L1 --slides-out "public/slides/<code>/L1" --image-url-prefix "/slides/<code>/L1" --ocr --layout-tables
 ```
 
 ---
@@ -77,8 +81,8 @@ Wait for the user's decision on `NEEDS_CONFIRMATION` items unless the user expli
 ### Stage 3: Safe Acquisition, Text-First `.md` Extraction & Visual OCR (`التحميل والتحويل إلى .md أولاً`)
 1. Run `scripts/tg-curriculum-sync.py download` with ONLY approved `--ids` or `--tier confirmed-theory | confirmed-practical | confirmed`. Verify `download_receipt.json` reports `size > 0`, `track`, and valid `sha256` for every file inside `theory/` and `practical/`.
 2. **MANDATORY Text-First Rule (Convert to `.md` BEFORE extracting notes/questions):**
-   - Run `python scripts/tg-curriculum-sync.py extract-md --input <file_or_album> --lecture L{n} --slides-out public/slides/{code}/L{n} --image-url-prefix /slides/{code}/L{n}` to generate `extracted_md/L{n}.md` + `L{n}.pages.json` + `slide_{k}.webp`.
-   - **Visual OCR Completion:** Inspect every slide tagged `[NEEDS_VISUAL_OCR]` (or `[HAS_VISUAL_DIAGRAMS]` for equations/figures) with `read_file` on `slide_{k}.webp` and complete/verify its exact Markdown text inside `L{n}.md` & `L{n}.pages.json` BEFORE starting Stage 4. Reject blurry/unreadable photo captures and report exact `#msg_id` to the user — never fabricate unreadable text!
+   - Run `python scripts/tg-curriculum-sync.py extract-md --input <file_or_album> --lecture L{n} --slides-out public/slides/{code}/L{n} --image-url-prefix /slides/{code}/L{n}` (add `--ocr` when pages are scanned, photo albums, or flagged `corrupted-arabic-cmap`, and `--layout-tables` for table-heavy PDFs) to generate `extracted_md/L{n}.md` + `L{n}.pages.json` + `slide_{k}.webp`.
+   - **Visual OCR Completion (CRITICAL — Zero-Guessing Guard):** Even when `--ocr` generates a high-accuracy Arabic/English draft via `OCRia-nano-1.5`, **NEVER trust OCR blindly on scanned math equations, symbols (e.g. `∉`, Greek letters), charts/diagrams, or handwritten names** (`OCRia-nano-1.5` scores `0%` on scanned LaTeX math and `3.5%` on charts). Always inspect every slide tagged `[NEEDS_VISUAL_OCR]` or `[HAS_VISUAL_DIAGRAMS]` with `read_file` on `slide_{k}.webp` and verify/complete its exact Markdown text inside `L{n}.md` & `L{n}.pages.json` BEFORE starting Stage 4. Reject blurry/unreadable photo captures and report exact `#msg_id` to the user — never fabricate unreadable text!
    - **Site Search & Ask AI Attachment:** Copy each slide's finalized Markdown into `SlideItem.content_md` inside `bundle.json` so **Global Search (`Ctrl+K`)**, **Slide Search**, and the **«اسأل AI»** prompt modal work with 100% fidelity!
    - **`ZIP / RAR`:** Read `zip_contents` in `download_receipt.json` (or `7z l` for `.rar`) FIRST. Exclude pure binary/duplicate/wrong-track files. If internal lecture numbering is ambiguous, STOP and ask the user before extracting.
    - **`Text-Only Posts`:** Read `msg_<id>_text.md` files, verify Arabic-only mode (`"arabic_only": true`), and build full structured sections (`summary`, `tables`, `definitions`, `emergency`, `questions`) cleanly without fabricating fake slide images.
