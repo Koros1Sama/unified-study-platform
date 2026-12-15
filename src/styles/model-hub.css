@@ -1,0 +1,81 @@
+/* ==============================================================================
+ * المنصة التعليمية الموحدة — تنسيق مركز النماذج المصنّف (Categorized Model Hub)
+ * ============================================================================== */
+
+.model-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.model-hub-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-hub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  background: var(--sf);
+  border: 1px solid var(--ln-s);
+}
+
+.model-hub-group.is-official {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 5%, var(--sf));
+}
+
+.model-hub-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-m);
+}
+
+.model-hub-group.is-official .model-hub-group-head {
+  color: var(--acc);
+}
+
+.model-hub-group-count {
+  font-family: var(--fm);
+  font-size: 0.68rem;
+  opacity: 0.8;
+}
+
+.model-hub-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mid-sub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mid-sub-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-m);
+}
+
+.model-hub .model-pill {
+  padding: 7px 13px;
+  font-size: 0.78rem;
+}
+
+@media print {
+  .model-hub {
+    display: none !important;
+  }
+}

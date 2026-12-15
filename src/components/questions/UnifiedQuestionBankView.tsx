@@ -15,6 +15,8 @@ import {
   sortQuestionsBySlides,
   type QuestionSortMode
 } from "../../lib/questionOrder";
+import { groupRegularModels, sortMidtermModels } from "../../lib/modelGroups";
+import "../../styles/model-hub.css";
 import {
   applyOptionPermutation,
   buildShuffledOptionPermutation,
@@ -267,10 +269,12 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
   const bookmarksMap = userProgress.bookmarks || {};
 
   const regularModels = useMemo(() => models.filter((m) => !m.is_midterm), [models]);
+  const groupedRegularModels = useMemo(() => groupRegularModels(regularModels), [regularModels]);
   const activeMidtermModels = useMemo(
     () => models.filter((m) => Boolean(m.is_midterm) && !m.archived),
     [models]
   );
+  const splitActiveMidterms = useMemo(() => sortMidtermModels(activeMidtermModels), [activeMidtermModels]);
   const archivedMidtermModels = useMemo(
     () => models.filter((m) => Boolean(m.is_midterm) && Boolean(m.archived)),
     [models]
@@ -983,132 +987,132 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
         </p>
       </div>
 
-      {/* بوابة الاستعداد للاختبار النصفي (تظهر بوضوح ما دامت غير مؤرشفة، وتنتقل للأرشيف الجانبي بعد النصفي) */}
-      {activeMidtermModels.length > 0 && (
-        <section className="mid-exception-banner" aria-label="استثناء الاختبار النصفي المقالي">
-          <div className="mid-exc-head">
-            <span className="mid-exc-badge">استثناء الاختبار النصفي · مقالي (L1–L6)</span>
-            <h2>التدريب على النمط المقالي المتوقع للنصفي (د. منصور نعمان)</h2>
-            <p>
-              النهائي موضوعي (اختيارات وصح/خطأ)، أما النصفي فاستثناء بصيغة مقالية: تعاريف، صح وخطأ مع التصحيح، أكمل الفراغات، ومسائل شبكية ورسومات.
-            </p>
-          </div>
-          <div className="mid-exc-pills">
-            {activeMidtermModels.map((m) => {
-              const s = getModelScore(m.id);
-              const isAct = selectedModelId === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`model-pill is-midterm ${isAct ? "active" : ""}`}
-                  onClick={() => {
-                    setSelectedModelId(m.id);
-                    setLectureFilter("all");
-                  }}
-                >
-                  <span className="kind-badge">
-                    <Icons.Pen size={12} />
-                    {m.kind || "نصفي"}
-                  </span>
-                  <span>{m.short_label || m.title_ar}</span>
-                  <span className="model-score">{s.right} / {s.total}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Model Pills with proper icons & clean titles */}
-      <div className="model-pills" id="modelPills">
-        {(() => {
-          const allScore = getModelScore("all");
-          return (
-            <button
-              type="button"
-              className={`model-pill is-allbank ${selectedModelId === "all" ? "active" : ""}`}
-              onClick={() => {
-                setSelectedModelId("all");
-                setLectureFilter("all");
-              }}
-            >
-              <span className="kind-badge">
-                <Icons.Models size={12} />
-                شامل
-              </span>
-              <span>البنك الموحد الكامل</span>
-              <span className="model-score">{allScore.right} / {allScore.total}</span>
-            </button>
-          );
-        })()}
-        {[...regularModels, ...activeMidtermModels].map((m) => {
+      {/* بوابة الاستعداد للاختبار النصفي (تظهر بوضوح ما دامت غير مؤرشفة، دون تكرارها في القائمة أدناه) */}
+      {(() => {
+        const renderModelPill = (m: QuestionModelInfo, isMidtermBadge = false) => {
           const s = getModelScore(m.id);
-          const short = m.short_label || m.id.toUpperCase();
-          const cleanTitle = m.title_ar.includes(short)
-            ? m.title_ar
-            : `${short} · ${m.title_ar}`;
-
+          const isAct = selectedModelId === m.id;
           return (
             <button
               key={m.id}
               type="button"
-              className={`model-pill ${m.is_midterm ? "is-midterm" : ""} ${selectedModelId === m.id ? "active" : ""}`}
+              className={`model-pill ${m.is_midterm ? "is-midterm" : ""} ${isAct ? "active" : ""}`}
+              title={m.title_ar}
               onClick={() => {
                 setSelectedModelId(m.id);
                 setLectureFilter("all");
               }}
             >
               <span className="kind-badge">
-                <Icons.Models size={12} />
-                {m.kind || "نموذج"}
+                {isMidtermBadge ? <Icons.Pen size={12} /> : <Icons.Models size={12} />}
+                {m.kind || (isMidtermBadge ? "نصفي" : "نموذج")}
               </span>
-              <span>{cleanTitle}</span>
+              <span>{m.short_label || m.title_ar}</span>
               <span className="model-score">{s.right} / {s.total}</span>
             </button>
           );
-        })}
+        };
 
-        {archivedMidtermModels.length > 0 && (
+        const allScore = getModelScore("all");
+
+        return (
           <>
-            <button
-              type="button"
-              className={`model-pill mid-archive-toggle ${showArchivedMidterm ? "active" : ""}`}
-              onClick={() => setShowArchivedMidterm((v) => !v)}
-              title="نماذج الاستعداد للاختبار النصفي المقالي (مؤرشفة جانبياً بعد انتهاء النصفي)"
-            >
-              <span className="kind-badge">
-                <Icons.Layers size={12} />
-                أرشيف النصفي
-              </span>
-              <span>{showArchivedMidterm ? "إخفاء نماذج النصفي" : `نماذج النصفي المقالي (${archivedMidtermModels.length})`}</span>
-            </button>
-            {showArchivedMidterm &&
-              archivedMidtermModels.map((m) => {
-                const s = getModelScore(m.id);
-                const short = m.short_label || m.id.toUpperCase();
-                return (
+            {activeMidtermModels.length > 0 && (
+              <section className="mid-exception-banner" aria-label="استثناء الاختبار النصفي المقالي">
+                <div className="mid-exc-head">
+                  <span className="mid-exc-badge">استثناء الاختبار النصفي · مقالي (L1–L6)</span>
+                  <h2>التدريب على النمط المقالي المتوقع للنصفي (د. منصور نعمان)</h2>
+                  <p>
+                    النهائي موضوعي (اختيارات وصح/خطأ)، أما النصفي فاستثناء بصيغة مقالية: تعاريف، صح وخطأ مع التصحيح، أكمل الفراغات، ومسائل شبكية ورسومات.
+                  </p>
+                </div>
+                {splitActiveMidterms.past.length > 0 && (
+                  <div className="mid-sub-group">
+                    <div className="mid-sub-label">امتحانات نصفية سابقة محلولة ({splitActiveMidterms.past.length})</div>
+                    <div className="mid-exc-pills">
+                      {splitActiveMidterms.past.map((m) => renderModelPill(m, true))}
+                    </div>
+                  </div>
+                )}
+                {splitActiveMidterms.predictive.length > 0 && (
+                  <div className="mid-sub-group">
+                    <div className="mid-sub-label">نماذج نصفية تنبؤية وتدريبية ({splitActiveMidterms.predictive.length})</div>
+                    <div className="mid-exc-pills">
+                      {splitActiveMidterms.predictive.map((m) => renderModelPill(m, true))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* مركز النماذج المنظم والمصنّف (دون تكرار النماذج النصفية ودون نصوص طويلة متشابكة) */}
+            <div className="model-hub" id="modelPills">
+              <div className="model-hub-top">
+                <button
+                  type="button"
+                  className={`model-pill is-allbank ${selectedModelId === "all" ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedModelId("all");
+                    setLectureFilter("all");
+                  }}
+                >
+                  <span className="kind-badge">
+                    <Icons.Models size={12} />
+                    شامل
+                  </span>
+                  <span>البنك الموحد الكامل</span>
+                  <span className="model-score">{allScore.right} / {allScore.total}</span>
+                </button>
+
+                {regularModels.length <= 3 && regularModels.map((m) => renderModelPill(m, false))}
+
+                {archivedMidtermModels.length > 0 && (
                   <button
-                    key={m.id}
                     type="button"
-                    className={`model-pill is-midterm ${selectedModelId === m.id ? "active" : ""}`}
-                    onClick={() => {
-                      setSelectedModelId(m.id);
-                      setLectureFilter("all");
-                    }}
+                    className={`model-pill mid-archive-toggle ${showArchivedMidterm ? "active" : ""}`}
+                    onClick={() => setShowArchivedMidterm((v) => !v)}
+                    title="نماذج الاستعداد للاختبار النصفي المقالي (مؤرشفة جانبياً بعد انتهاء النصفي)"
                   >
                     <span className="kind-badge">
-                      <Icons.Pen size={12} />
-                      {m.kind || "نصفي"}
+                      <Icons.Layers size={12} />
+                      أرشيف النصفي
                     </span>
-                    <span>{short}</span>
-                    <span className="model-score">{s.right} / {s.total}</span>
+                    <span>{showArchivedMidterm ? "إخفاء نماذج النصفي" : `نماذج النصفي المقالي (${archivedMidtermModels.length})`}</span>
                   </button>
-                );
-              })}
+                )}
+              </div>
+
+              {regularModels.length > 3 &&
+                groupedRegularModels.map((group) => (
+                  <div
+                    key={group.key}
+                    className={`model-hub-group ${group.key === "official" ? "is-official" : ""}`}
+                  >
+                    <div className="model-hub-group-head">
+                      <span>{group.label}</span>
+                      <span className="model-hub-group-count">{group.models.length}</span>
+                    </div>
+                    <div className="model-hub-pills">
+                      {group.models.map((m) => renderModelPill(m, false))}
+                    </div>
+                  </div>
+                ))}
+
+              {archivedMidtermModels.length > 0 && showArchivedMidterm && (
+                <div className="model-hub-group">
+                  <div className="model-hub-group-head">
+                    <span>أرشيف النماذج النصفية المقالية</span>
+                    <span className="model-hub-group-count">{archivedMidtermModels.length}</span>
+                  </div>
+                  <div className="model-hub-pills">
+                    {archivedMidtermModels.map((m) => renderModelPill(m, true))}
+                  </div>
+                </div>
+              )}
+            </div>
           </>
-        )}
-      </div>
+        );
+      })()}
 
       <div className="model-progress">
         <div className="model-progress-text">
