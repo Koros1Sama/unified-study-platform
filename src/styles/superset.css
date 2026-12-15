@@ -7848,3 +7848,753 @@ html[data-mode="light"] .tsl-word-hl {
   color: var(--ink);
 }
 
+
+/* ==============================================================================
+   PIP EXPLAINER VIDEO BADGE (ZERO-CPU STATIC TILTED SVG) + STUDIO VIDEO MODAL
+   100% Logical RTL CSS · Theme-Native Tokens · Optional Kinetic Arabic Captions
+   ============================================================================== */
+
+/* Auto-match Pip Carbon (Dark) & Ceramic (Light) static SVGs with zero JS */
+.pip-static-emblem img.pip-svg-light,
+.vexp-header-pip img.pip-svg-light {
+  display: none;
+}
+.pip-static-emblem img.pip-svg-dark,
+.vexp-header-pip img.pip-svg-dark {
+  display: block;
+}
+html[data-mode="light"] .pip-static-emblem img.pip-svg-dark,
+html[data-mode="light"] .vexp-header-pip img.pip-svg-dark {
+  display: none;
+}
+html[data-mode="light"] .pip-static-emblem img.pip-svg-light,
+html[data-mode="light"] .vexp-header-pip img.pip-svg-light {
+  display: block;
+}
+
+.pip-static-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pip-static-emblem img {
+  object-fit: contain;
+}
+
+/* Header mini video button inside .sc-actions */
+.mini.pip-mini-video-btn {
+  border-color: color-mix(in srgb, var(--acc) 36%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 11%, var(--sf2));
+  color: var(--acc);
+  font-weight: 700;
+}
+.mini.pip-mini-video-btn:hover,
+.mini.pip-mini-video-btn:focus-visible {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 18%, var(--sf2));
+  color: var(--ink);
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* Lightbox video trigger */
+.lb-pip-video-btn {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--ln));
+  color: var(--acc);
+}
+.lb-pip-video-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* Desktop side-by-side slide + static tilted Pip standing cleanly beside the slide */
+.sc-media-with-pip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 12px;
+  align-items: center;
+}
+
+.pip-companion-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding-inline: 2px;
+}
+
+.pip-rail-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 6px;
+  border-radius: var(--r-m);
+  border: 1px solid color-mix(in srgb, var(--acc) 26%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 6%, var(--sf));
+  color: var(--ink);
+  font-family: var(--fa);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.pip-static-emblem-rail {
+  transform: rotate(-7deg);
+  transition: transform 0.22s var(--ease);
+}
+.pip-static-emblem-rail img {
+  width: 68px;
+  height: 68px;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.26));
+}
+html[data-mode="light"] .pip-static-emblem-rail img {
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.14));
+}
+
+.pip-rail-trigger:hover {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 12%, var(--sf));
+  transform: translateY(-2px);
+}
+.pip-rail-trigger:hover .pip-static-emblem-rail {
+  transform: rotate(-2deg) scale(1.04);
+}
+.pip-rail-trigger:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-color: var(--acc);
+}
+
+.pip-rail-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--sf2);
+  border: 1px solid var(--ln);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.pip-rail-pill .svg-ic {
+  color: var(--acc);
+  flex-shrink: 0;
+}
+.pip-rail-dur {
+  font-family: var(--fm);
+  font-size: 0.68rem;
+  color: var(--ink-m);
+}
+
+/* Mobile / narrow inline Pip dock (hidden on wide desktop where Pip stands beside slide) */
+.pip-inline-dock {
+  display: none;
+  margin-block-start: 10px;
+}
+
+.pip-inline-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  border: 1px solid color-mix(in srgb, var(--acc) 30%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 7%, var(--sf));
+  color: var(--ink);
+  font-family: var(--fa);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.pip-inline-trigger:hover {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 13%, var(--sf));
+}
+.pip-inline-trigger:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.pip-static-emblem-sm {
+  transform: rotate(-7deg);
+}
+.pip-static-emblem-sm img {
+  width: 46px;
+  height: 46px;
+}
+
+.pip-inline-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.pip-inline-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.pip-inline-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--ink-m);
+  line-height: 1.4;
+}
+.pip-inline-meta bdi {
+  font-family: var(--fm);
+}
+
+.pip-inline-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  background: var(--acc);
+  color: #0b0d14;
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  letter-spacing: 0;
+}
+html[data-mode="light"] .pip-inline-cta {
+  color: #ffffff;
+}
+
+@media (max-width: 860px) {
+  .sc-media-with-pip {
+    display: block;
+  }
+  .pip-companion-col {
+    display: none;
+  }
+  .pip-inline-dock {
+    display: block;
+  }
+}
+
+/* Split book layout: always use the clean inline dock inside the slide column */
+.book-split-grid .pip-inline-dock {
+  display: block;
+}
+
+/* ------------------------------------------------------------------------------
+   Studio Video Explainer Modal + Editorial Kinetic Arabic Captions Layer
+   ------------------------------------------------------------------------------ */
+
+.vexp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  background: rgba(6, 8, 14, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.vexp-backdrop-dismiss {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vexp-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 440px);
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-s);
+  border: 1px solid var(--ln);
+  border-radius: var(--r-l);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--fa);
+}
+
+.vexp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--ln-s);
+  background: var(--sf);
+  flex-shrink: 0;
+}
+
+.vexp-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vexp-header-pip {
+  flex-shrink: 0;
+  transform: rotate(-5deg);
+}
+.vexp-header-pip img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.vexp-header-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vexp-header-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--ink-m);
+}
+
+.vexp-ref-chip {
+  font-family: var(--fm);
+  font-weight: 700;
+  color: var(--acc);
+}
+
+.vexp-meta-spec {
+  font-family: var(--fm);
+  font-size: 0.72rem;
+  color: var(--ink-m);
+}
+
+.vexp-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vexp-close-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.vexp-close-btn:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.vexp-close-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* 9:16 Vertical Stage constrained so header + video + controls always fit cleanly on 1 screen */
+.vexp-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #060912;
+  padding: 8px;
+}
+
+.vexp-stage {
+  position: relative;
+  height: min(68dvh, 660px);
+  max-height: 100%;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: #05070e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.vexp-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+/* Optional Editorial Kinetic Arabic Caption Overlay (NOT movie subtitles!) */
+.vexp-caption-layer {
+  position: absolute;
+  inset-inline: 10px;
+  inset-block-end: 14px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.vexp-caption-pill {
+  max-width: 96%;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(8, 12, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 6px;
+  row-gap: 4px;
+  text-align: center;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+
+.vexp-cap-word {
+  display: inline-block;
+  font-family: var(--fa);
+  font-size: clamp(0.84rem, 2.3vw, 0.98rem);
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 7px;
+  letter-spacing: 0;
+  transition: color 0.12s ease, background-color 0.12s ease, transform 0.12s ease;
+}
+
+.vexp-cap-word.is-upcoming {
+  color: rgba(203, 213, 225, 0.62);
+}
+
+.vexp-cap-word.is-past {
+  color: rgba(241, 245, 249, 0.88);
+}
+
+.vexp-cap-word.is-active {
+  color: #ffffff;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--acc) 32%, rgba(45, 212, 191, 0.22));
+  box-shadow: inset 0 -2px 0 var(--acc);
+  transform: translateY(-1px);
+}
+
+/* Centered Play Overlay when paused (direction-agnostic dead-center via inset:0 + margin:auto) */
+.vexp-center-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 62px;
+  height: 62px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(9, 13, 24, 0.72);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: transform 0.16s var(--ease), background-color 0.16s ease, border-color 0.16s ease;
+}
+.vexp-center-play:hover {
+  transform: scale(1.06);
+  background: color-mix(in srgb, var(--acc) 26%, rgba(9, 13, 24, 0.85));
+  border-color: var(--acc);
+}
+.vexp-center-play:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+
+/* Buffering / Offline Error Overlays */
+.vexp-status-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(7, 10, 18, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  color: #f1f5f9;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.65;
+}
+
+.vexp-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  border-block-start-color: var(--acc);
+  animation: vexpSpin 0.8s linear infinite;
+}
+@keyframes vexpSpin {
+  to { transform: rotate(360deg); }
+}
+
+.vexp-error-msg {
+  margin: 0;
+  max-width: 260px;
+  color: #e2e8f0;
+}
+
+.vexp-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--acc);
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: #ffffff;
+  font-family: var(--fa);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vexp-retry-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* Studio Controls Dock cleanly underneath the 9:16 video */
+.vexp-controls {
+  padding: 10px 14px 12px;
+  background: var(--sf);
+  border-block-start: 1px solid var(--ln-s);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.vexp-scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vexp-time {
+  font-family: var(--fm);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-m);
+  min-width: 38px;
+  text-align: center;
+}
+
+.vexp-range-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.vexp-range-track {
+  position: absolute;
+  inset-inline: 7px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--sf2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vexp-range-fill {
+  height: 100%;
+  background: var(--acc);
+  border-radius: inherit;
+}
+
+.vexp-range {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.vexp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--acc);
+  border: 2px solid var(--sf);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.vexp-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--acc);
+  border: 2px solid var(--sf);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.vexp-range:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.vexp-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vexp-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vexp-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink);
+  font-family: var(--fa);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  letter-spacing: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.vexp-ctrl-btn.vexp-icon-only {
+  width: 36px;
+  padding: 0;
+}
+.vexp-ctrl-btn:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+.vexp-ctrl-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.vexp-ctrl-btn.vexp-ctrl-primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #0b0d14;
+}
+html[data-mode="light"] .vexp-ctrl-btn.vexp-ctrl-primary {
+  color: #ffffff;
+}
+.vexp-ctrl-btn.vexp-ctrl-primary:hover {
+  filter: brightness(1.06);
+  color: #0b0d14;
+}
+html[data-mode="light"] .vexp-ctrl-btn.vexp-ctrl-primary:hover {
+  color: #ffffff;
+}
+
+.vexp-ctrl-btn.is-on {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, var(--sf2));
+  color: var(--acc);
+}
+
+@media (max-width: 480px) {
+  .vexp-backdrop {
+    padding: 8px;
+  }
+  .vexp-dialog {
+    max-height: calc(100dvh - 16px);
+    border-radius: var(--r-m);
+  }
+  .vexp-stage {
+    height: min(62dvh, 540px);
+  }
+  .vexp-ctrl-btn {
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pip-rail-trigger,
+  .pip-static-emblem-rail,
+  .pip-inline-trigger,
+  .vexp-cap-word,
+  .vexp-center-play,
+  .vexp-ctrl-btn,
+  .vexp-close-btn {
+    transition: none !important;
+  }
+  .pip-rail-trigger:hover,
+  .pip-rail-trigger:hover .pip-static-emblem-rail,
+  .vexp-cap-word.is-active {
+    transform: none !important;
+  }
+  .vexp-spinner {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .pip-companion-col,
+  .pip-inline-dock,
+  .pip-mini-video-btn,
+  .vexp-backdrop {
+    display: none !important;
+  }
+}

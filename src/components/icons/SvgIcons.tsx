@@ -623,5 +623,38 @@ export const Icons = {
       <polyline points="15 3 21 3 21 9" />
       <line x1="10" y1="14" x2="21" y2="3" />
     </SvgIcon>
+  ),
+  Play: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </SvgIcon>
+  ),
+  Pause: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </SvgIcon>
+  ),
+  Video: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="2" y="5" width="15" height="14" rx="2" />
+      <polygon points="17 10 22 7 22 17 17 14 17 10" />
+    </SvgIcon>
+  ),
+  Subtitles: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="2" y="4" width="20" height="16" rx="2.5" />
+      <line x1="6" y1="13" x2="12" y2="13" />
+      <line x1="15" y1="13" x2="18" y2="13" />
+      <line x1="6" y1="16.5" x2="9" y2="16.5" />
+      <line x1="12" y1="16.5" x2="18" y2="16.5" />
+    </SvgIcon>
+  ),
+  VolumeMute: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="23" y1="9" x2="17" y2="15" />
+      <line x1="17" y1="9" x2="23" y2="15" />
+    </SvgIcon>
   )
 };

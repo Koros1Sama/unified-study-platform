@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Pip Official Logo (Carbon Indigo)">
+  <title>Pip — Carbon Indigo</title>
+  <defs>
+    <linearGradient id="pipCollar" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="pipShell" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="52%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#28236E"/>
+    </linearGradient>
+    <radialGradient id="pipVisor" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#111D3B"/>
+      <stop offset="100%" stop-color="#04060D"/>
+    </radialGradient>
+    <linearGradient id="pipLed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#CCFBF1"/>
+      <stop offset="45%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="pipBadge" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="pipCur" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ECFEFF"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-5 256 256)">
+    <rect x="64" y="166" width="384" height="202" rx="101" fill="#334155" stroke="#080A12" stroke-width="6"/>
+    <rect x="64" y="152" width="384" height="202" rx="101" fill="url(#pipCollar)" stroke="#080A12" stroke-width="6"/>
+    <rect x="78" y="164" width="356" height="178" rx="89" fill="url(#pipShell)"/>
+    <path d="M 152 167 L 360 167" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+    <rect x="88" y="226" width="46" height="54" rx="14" fill="url(#pipBadge)" stroke="#0F172A" stroke-width="2.5"/>
+    <polygon points="114,236 100,254 110,254 106,271 122,250 112,250" fill="#0B0D14"/>
+    <rect x="150" y="186" width="244" height="134" rx="67" fill="url(#pipVisor)" stroke="#0F766E" stroke-width="3.5"/>
+    <rect x="216" y="220" width="32" height="66" rx="16" fill="url(#pipLed)"/>
+    <rect x="296" y="220" width="32" height="66" rx="16" fill="url(#pipLed)"/>
+    <rect x="225" y="230" width="14" height="44" rx="7" fill="#CCFBF1" opacity="0.85"/>
+    <rect x="305" y="230" width="14" height="44" rx="7" fill="#CCFBF1" opacity="0.85"/>
+    <rect x="408" y="238" width="7" height="30" rx="3.5" fill="#1E293B"/>
+    <circle cx="411.5" cy="253" r="2.6" fill="#2DD4BF"/>
+  </g>
+  <g transform="translate(416 144) rotate(-14)">
+    <path d="M -14 -26 L -14 21 L -2 10 L 7 27 L 14 24 L 5 7 L 22 5 Z" fill="url(#pipCur)" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>

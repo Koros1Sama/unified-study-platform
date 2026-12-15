@@ -9,6 +9,7 @@ import { Icons } from "../icons/SvgIcons";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { loadLectureWordMapForSlide } from "../../lib/wordTranslation";
+import type { SlideVideoEntry } from "../../lib/videoExplainers";
 import type { BookPaperFilter, GlossaryData, SlideImageMode, SlideItem, SmartBandTrigger } from "../../types";
 
 interface LightboxModalProps {
@@ -30,6 +31,8 @@ interface LightboxModalProps {
   subjectGlossary?: GlossaryData | null;
   isSlideFlipped?: (ref: string) => boolean;
   onToggleSlideFlip?: (ref: string) => void;
+  getSlideVideo?: (slide: SlideItem) => SlideVideoEntry | null;
+  onOpenSlideVideo?: (slide: SlideItem, video: SlideVideoEntry) => void;
 }
 
 export const LightboxModal: React.FC<LightboxModalProps> = ({
@@ -50,7 +53,9 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   canTranslateSlide,
   subjectGlossary = null,
   isSlideFlipped,
-  onToggleSlideFlip
+  onToggleSlideFlip,
+  getSlideVideo,
+  onOpenSlideVideo
 }) => {
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -362,6 +367,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
   const usesLensTranslation = Boolean(!slideIsArabic && canTranslateSlide?.(currentSlide));
   const hasTextNotes = Boolean((!slideIsArabic && !usesLensTranslation && currentSlide.content_ar) || currentSlide.notes_ar);
+  const currentSlideVideo = getSlideVideo?.(currentSlide) ?? null;
 
   return (
     <div
@@ -424,6 +430,18 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
             >
               <Icons.Contrast size={14} />
               <span>{paperLabel}</span>
+            </button>
+          )}
+
+          {currentSlideVideo && onOpenSlideVideo && (
+            <button
+              type="button"
+              className="btn btn-sm lb-ctrl-btn lb-pip-video-btn"
+              onClick={() => onOpenSlideVideo(currentSlide, currentSlideVideo)}
+              title={`تشغيل شرح Pip بالفيديو: ${currentSlideVideo.title_ar}`}
+            >
+              <Icons.Video size={14} />
+              <span>شرح فيديو</span>
             </button>
           )}
 

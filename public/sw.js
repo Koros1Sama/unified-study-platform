@@ -5,8 +5,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v49";
-const RUNTIME = "usp-runtime-v49";
+const CORE = "usp-core-v50";
+const RUNTIME = "usp-runtime-v50";
 
 const CORE_ASSETS = [
   "./",
@@ -118,13 +118,15 @@ self.addEventListener("fetch", (e) => {
   // عدم اعتراض الطلبات الخارجية عدا سلايدات Cloudflare R2 المعتمدة
   if (url.origin !== self.location.origin && !isR2Slide) return;
 
-  // عدم تخزين طلبات واجهة الـ API أو وحدات التطوير (Vite HMR /src/components/slides/*.tsx) أبداً
+  // عدم اعتراض طلبات البث الجزئي (HTTP Range / MP4) أو واجهة الـ API أو وحدات التطوير
   if (
-    url.origin === self.location.origin &&
-    (url.pathname.startsWith("/api/") ||
-      url.pathname.startsWith("/src/") ||
-      url.pathname.startsWith("/@") ||
-      url.pathname.startsWith("/node_modules/"))
+    req.headers.has("range") ||
+    /\.mp4$/i.test(url.pathname) ||
+    (url.origin === self.location.origin &&
+      (url.pathname.startsWith("/api/") ||
+        url.pathname.startsWith("/src/") ||
+        url.pathname.startsWith("/@") ||
+        url.pathname.startsWith("/node_modules/")))
   ) {
     return;
   }

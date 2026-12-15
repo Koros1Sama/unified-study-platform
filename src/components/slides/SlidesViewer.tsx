@@ -7,10 +7,18 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { LightboxModal } from "./LightboxModal";
+import { PipVideoBadge } from "./PipVideoBadge";
+import { VideoExplainerModal } from "./VideoExplainerModal";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { Icons } from "../icons/SvgIcons";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
+import {
+  getSlideVideoEntry,
+  loadVideoExplainerManifest,
+  type SlideVideoEntry,
+  type VideoExplainerManifest
+} from "../../lib/videoExplainers";
 import {
   isSlideSkippedArabic,
   isSlideTranslationAvailable,
@@ -123,6 +131,13 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   const [flippedSlides, setFlippedSlides] = useState<Record<string, boolean>>({});
   const [smartBandPaused, setSmartBandPaused] = useState(false);
   const [translationManifest, setTranslationManifest] = useState<SlideTranslationManifest | null>(null);
+  const [videoManifest, setVideoManifest] = useState<VideoExplainerManifest | null>(null);
+  const [activeVideoModal, setActiveVideoModal] = useState<{
+    video: SlideVideoEntry;
+    slideRef: string;
+    slideTitle?: string;
+  } | null>(null);
+  const videoTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [hasLectureWordMap, setHasLectureWordMap] = useState(false);
   const [seenFilter, setSeenFilter] = useState<"all" | "unseen" | "seen">("all");
   const [slideSearchQuery, setSlideSearchQuery] = useState<string>("");
@@ -145,6 +160,35 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
       active = false;
     };
   }, [arabicOnly, subjectCode]);
+
+  useEffect(() => {
+    let active = true;
+    loadVideoExplainerManifest().then((m) => {
+      if (active && m) setVideoManifest(m);
+    });
+    return () => {
+      active = false;
+    };
+  }, [subjectCode]);
+
+  const handleOpenSlideVideo = useCallback(
+    (slide: SlideItem, video: SlideVideoEntry, triggerEl?: HTMLButtonElement | null) => {
+      videoTriggerRef.current = triggerEl ?? null;
+      setActiveVideoModal({
+        video,
+        slideRef: slide.ref,
+        slideTitle: slide.title,
+      });
+    },
+    []
+  );
+
+  const handleCloseSlideVideo = useCallback(() => {
+    setActiveVideoModal(null);
+    window.setTimeout(() => {
+      videoTriggerRef.current?.focus();
+    }, 20);
+  }, []);
 
   const handleSlideImageModeChange = useCallback((next: SlideImageMode) => {
     setSlideImageMode(next);
@@ -681,6 +725,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
 
   const renderCardHeader = (slide: SlideItem, pageNumInList: number) => {
     const isSeen = seenSlides.has(slide.ref);
+    const slideVideo = getSlideVideoEntry(videoManifest, subjectCode, slide.ref);
 
     return (
       <div className="sc-head">
@@ -696,6 +741,14 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
           {slide.title || slide.content_en || `${unitLabel} ${slide.slide_num}`}
         </span>
         <div className="sc-actions">
+          {slideVideo && (
+            <PipVideoBadge
+              video={slideVideo}
+              slideRef={slide.ref}
+              variant="mini"
+              onOpen={(btn) => handleOpenSlideVideo(slide, slideVideo, btn)}
+            />
+          )}
           {renderPanelSegment(slide)}
           {onToggleSeenSlide && (
             <button
@@ -1213,6 +1266,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
             const usesLens = canTranslateSlideItem(slide);
             const isSplitBook = isBookMode && effectiveBookLayout === "split";
             const hasAnyPanel = (!isArabicSlide && !usesLens && showAr) || showEx;
+            const slideVideo = getSlideVideoEntry(videoManifest, subjectCode, slide.ref);
 
             return (
               <article
@@ -1220,12 +1274,15 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                 id={`slide-${slide.ref}`}
                 data-ref={slide.ref}
                 className={`slide-card reveal in ${isSeen ? "seen" : ""} ${isTargeted ? "flash targeted" : ""} ${
+                  slideVideo ? "has-pip-video" : ""
+                } ${
                   isBookMode ? `book-card book-layout-${effectiveBookLayout}` : ""
                 } ${isSplitBook && !hasAnyPanel ? "book-notes-hidden" : ""}`}
               >
                 {renderCardHeader(slide, idx + 1)}
 
                 <div className={isSplitBook ? "book-split-grid" : undefined}>
+                  <div className={slideVideo && !isSplitBook ? "sc-media-with-pip" : undefined}>
                   <div
                     className={`sc-imgwrap ${isBookMode ? "book-page-wrap" : ""}`}
                     onClick={slide.image_url ? undefined : () => handleOpenSlide(slide)}
@@ -1299,6 +1356,28 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                     </button>
                   </div>
 
+                  {/* شارة Pip الثابتة المائلة بجانب الشريحة (على الحاسوب) أو شريط التشغيل المدمج (على الجوال) */}
+                  {slideVideo && !isSplitBook && (
+                    <aside className="pip-companion-col" aria-label={`شرح فيديو للشريحة ${slide.ref}`}>
+                      <PipVideoBadge
+                        video={slideVideo}
+                        slideRef={slide.ref}
+                        variant="rail"
+                        onOpen={(btn) => handleOpenSlideVideo(slide, slideVideo, btn)}
+                      />
+                    </aside>
+                  )}
+                  </div>
+
+                  {slideVideo && (
+                    <PipVideoBadge
+                      video={slideVideo}
+                      slideRef={slide.ref}
+                      variant="inline"
+                      onOpen={(btn) => handleOpenSlideVideo(slide, slideVideo, btn)}
+                    />
+                  )}
+
                   {/* متن الشريحة/الصفحة: الترجمة والشرح */}
                   {hasAnyPanel && (
                     <div className={`sc-body ${isSplitBook ? "book-notes-pane" : ""}`}>
@@ -1358,6 +1437,20 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         subjectGlossary={glossary}
         isSlideFlipped={(ref) => Boolean(flippedSlides[ref])}
         onToggleSlideFlip={toggleSlideImageFlip}
+        getSlideVideo={(slide) => getSlideVideoEntry(videoManifest, subjectCode, slide.ref)}
+        onOpenSlideVideo={(slide, video) => {
+          handleCloseLightbox();
+          handleOpenSlideVideo(slide, video);
+        }}
+      />
+
+      {/* مشغّل فيديو الشرح العمودي + الترجمة التفاعلية الاختيارية */}
+      <VideoExplainerModal
+        isOpen={Boolean(activeVideoModal)}
+        video={activeVideoModal?.video ?? null}
+        slideRef={activeVideoModal?.slideRef ?? ""}
+        slideTitle={activeVideoModal?.slideTitle}
+        onClose={handleCloseSlideVideo}
       />
     </div>
   );

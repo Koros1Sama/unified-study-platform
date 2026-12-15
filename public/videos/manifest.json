@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-15",
+  "subjects": {
+    "pm": {
+      "L1-S010": {
+        "slug": "pm-l1-triple-constraint",
+        "title_ar": "مثلث القيود الثلاثة: النطاق والوقت والتكلفة",
+        "subtitle_ar": "كيف يؤثر أي تعديل في ضلع واحد على الضلعين الآخرين وجودة المشروع",
+        "duration_sec": 98,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l1-triple-constraint.mp4",
+        "captions_url": "/videos/pm/pm-l1-triple-constraint.captions.json"
+      }
+    }
+  }
+}
