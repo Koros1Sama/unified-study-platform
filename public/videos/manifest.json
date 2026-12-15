@@ -3,6 +3,24 @@
   "updated_at": "2026-12-15",
   "subjects": {
     "pm": {
+      "L1-S006": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S007": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
       "L1-S010": {
         "slug": "pm-l1-triple-constraint",
         "title_ar": "مثلث القيود الثلاثة: النطاق والوقت والتكلفة",
@@ -11,6 +29,60 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l1-triple-constraint.mp4",
         "captions_url": "/videos/pm/pm-l1-triple-constraint.captions.json"
+      },
+      "L1-S014": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S015": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S017": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S020": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S022": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
+      "L1-S023": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
       },
       "L1-S024": {
         "slug": "pm-l1-lifecycle",
@@ -30,6 +102,15 @@
         "video_url": "/videos/pm/pm-l1-lifecycle.mp4",
         "captions_url": "/videos/pm/pm-l1-lifecycle.captions.json"
       },
+      "L1-S028": {
+        "slug": "pm-l1-value-foundations",
+        "title_ar": "سلسلة خلق القيمة وفخاخ التأسيس (مؤقت، المحفظة مقابل البرنامج، EEF وOPA، 6-7-5-40)",
+        "subtitle_ar": "كسر فخ كلمة مؤقت والإنهاء المبكر، الفرق بين البرنامج والمحفظة، المخرج والنتيجة والفائدة، والمنهج الهجين",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l1-value-foundations.mp4",
+        "captions_url": "/videos/pm/pm-l1-value-foundations.captions.json"
+      },
       "L1-S029": {
         "slug": "pm-l4-governance-org",
         "title_ar": "الحوكمة مقابل الإدارة وعملياتها التسع وطيف الهياكل التنظيمية",
@@ -38,6 +119,96 @@
         "size_mb": 2.2,
         "video_url": "/videos/pm/pm-l4-governance-org.mp4",
         "captions_url": "/videos/pm/pm-l4-governance-org.captions.json"
+      },
+      "L2-S008": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S012": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S016": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S017": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S019": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S020": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S023": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L2-S024": {
+        "slug": "pm-l2-principles-quality",
+        "title_ar": "المبادئ الستة وأدوات الجودة وحالة المستشفى (إيشيكاوا، باريتو 80/20، RACI، تاكمان)",
+        "subtitle_ar": "النظرة الشمولية، تضمين الجودة بالوقاية، القيادة بمساءلة والاستدامة، تمكين الفرق والعصف والتعاون، والتطبيق الحقيقي",
+        "duration_sec": 94,
+        "size_mb": 2.4,
+        "video_url": "/videos/pm/pm-l2-principles-quality.mp4",
+        "captions_url": "/videos/pm/pm-l2-principles-quality.captions.json"
+      },
+      "L3-S006": {
+        "slug": "pm-l6-deps-leveling",
+        "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
+        "subtitle_ar": "فخ المدة الصفرية للمعلم، العلاقات FS/SS/FF/SF وتصنيفها، الفرق الحاسم بين Leveling وSmoothing، ومجالات التركيز الخمسة",
+        "duration_sec": 95,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
+        "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
+      },
+      "L3-S013": {
+        "slug": "pm-l6-deps-leveling",
+        "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
+        "subtitle_ar": "فخ المدة الصفرية للمعلم، العلاقات FS/SS/FF/SF وتصنيفها، الفرق الحاسم بين Leveling وSmoothing، ومجالات التركيز الخمسة",
+        "duration_sec": 95,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
+        "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
       },
       "L4-S005": {
         "slug": "pm-l4-governance-org",
@@ -111,6 +282,24 @@
         "video_url": "/videos/pm/pm-l5-scope-system.mp4",
         "captions_url": "/videos/pm/pm-l5-scope-system.captions.json"
       },
+      "L6-S004": {
+        "slug": "pm-l6-deps-leveling",
+        "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
+        "subtitle_ar": "فخ المدة الصفرية للمعلم، العلاقات FS/SS/FF/SF وتصنيفها، الفرق الحاسم بين Leveling وSmoothing، ومجالات التركيز الخمسة",
+        "duration_sec": 95,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
+        "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
+      },
+      "L6-S012": {
+        "slug": "pm-l6-deps-leveling",
+        "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
+        "subtitle_ar": "فخ المدة الصفرية للمعلم، العلاقات FS/SS/FF/SF وتصنيفها، الفرق الحاسم بين Leveling وSmoothing، ومجالات التركيز الخمسة",
+        "duration_sec": 95,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
+        "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
+      },
       "L6-S014": {
         "slug": "pm-l6-schedule-traps",
         "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
@@ -121,15 +310,6 @@
         "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
       },
       "L6-S016": {
-        "slug": "pm-l6-schedule-traps",
-        "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
-        "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
-        "duration_sec": 94,
-        "size_mb": 2.3,
-        "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
-        "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
-      },
-      "L6-S023": {
         "slug": "pm-l6-schedule-traps",
         "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
         "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
@@ -164,6 +344,51 @@
         "size_mb": 3.4,
         "video_url": "/videos/pm/pm-l6-cpm.mp4",
         "captions_url": "/videos/pm/pm-l6-cpm.captions.json"
+      },
+      "L6-S022": {
+        "slug": "pm-l6-deps-leveling",
+        "title_ar": "المعالم الصفرية، الاعتماديات الأربع، وتسوية الموارد مقابل تنعيمها",
+        "subtitle_ar": "فخ المدة الصفرية للمعلم، العلاقات FS/SS/FF/SF وتصنيفها، الفرق الحاسم بين Leveling وSmoothing، ومجالات التركيز الخمسة",
+        "duration_sec": 95,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-deps-leveling.mp4",
+        "captions_url": "/videos/pm/pm-l6-deps-leveling.captions.json"
+      },
+      "L6-S023": {
+        "slug": "pm-l6-schedule-traps",
+        "title_ar": "فخاخ الجدول الزمني: معادلة PERT، التقدم والتأخر، وضغط الجدول",
+        "subtitle_ar": "فخ الترتيب المبعثر في PERT (25 يوماً)، قاعدة إشارات +3 و-2 في MS Project، والتهشيم مقابل التتبع السريع",
+        "duration_sec": 94,
+        "size_mb": 2.3,
+        "video_url": "/videos/pm/pm-l6-schedule-traps.mp4",
+        "captions_url": "/videos/pm/pm-l6-schedule-traps.captions.json"
+      },
+      "L6-S026": {
+        "slug": "pm-l6-evm-burndown",
+        "title_ar": "مؤشرات القيمة المكتسبة (EVM) ومخطط الحرق وسرعة الفريق (Burndown & Velocity)",
+        "subtitle_ar": "حساب SV وCV وSPI في مثال الاختبار (300 و150 و200) وفخ عكس الكسر، وقراءة خط الحرق المثالي مقابل الفعلي",
+        "duration_sec": 89,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-evm-burndown.mp4",
+        "captions_url": "/videos/pm/pm-l6-evm-burndown.captions.json"
+      },
+      "L6-S027": {
+        "slug": "pm-l6-evm-burndown",
+        "title_ar": "مؤشرات القيمة المكتسبة (EVM) ومخطط الحرق وسرعة الفريق (Burndown & Velocity)",
+        "subtitle_ar": "حساب SV وCV وSPI في مثال الاختبار (300 و150 و200) وفخ عكس الكسر، وقراءة خط الحرق المثالي مقابل الفعلي",
+        "duration_sec": 89,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-evm-burndown.mp4",
+        "captions_url": "/videos/pm/pm-l6-evm-burndown.captions.json"
+      },
+      "L6-S029": {
+        "slug": "pm-l6-evm-burndown",
+        "title_ar": "مؤشرات القيمة المكتسبة (EVM) ومخطط الحرق وسرعة الفريق (Burndown & Velocity)",
+        "subtitle_ar": "حساب SV وCV وSPI في مثال الاختبار (300 و150 و200) وفخ عكس الكسر، وقراءة خط الحرق المثالي مقابل الفعلي",
+        "duration_sec": 89,
+        "size_mb": 2.2,
+        "video_url": "/videos/pm/pm-l6-evm-burndown.mp4",
+        "captions_url": "/videos/pm/pm-l6-evm-burndown.captions.json"
       }
     }
   }
