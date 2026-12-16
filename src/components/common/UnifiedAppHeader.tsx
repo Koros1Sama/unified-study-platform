@@ -13,6 +13,8 @@ import {
   type CloudSyncStatus
 } from "../../lib/authSyncService";
 import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode, QuestionSmartMode } from "../../types";
+import { DEFAULT_DISPLAY_SIZING, type DisplaySizingPrefs } from "../../lib/displayPrefs";
+import { DisplaySizingSection } from "./DisplaySizingSection";
 
 export const THEME_LIST = [
   { id: "amber", name: "كهرماني دافئ" },
@@ -62,8 +64,9 @@ interface UnifiedAppHeaderProps {
   onOpenGlobalSearch?: () => void;
   onOpenShortcuts?: () => void;
   onOpenOfflineModal?: () => void;
-  fontScale?: number;
-  onChangeFontScale?: (scale: number) => void;
+  displaySizing?: DisplaySizingPrefs;
+  onChangeDisplaySizing?: (patch: Partial<DisplaySizingPrefs>) => void;
+  onResetDisplaySizing?: () => void;
   onExportProgress?: () => void;
   onImportProgress?: (file: File) => void;
   mode: "dark" | "light";
@@ -114,8 +117,9 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   onOpenGlobalSearch,
   onOpenShortcuts,
   onOpenOfflineModal,
-  fontScale = 100,
-  onChangeFontScale,
+  displaySizing = DEFAULT_DISPLAY_SIZING,
+  onChangeDisplaySizing,
+  onResetDisplaySizing,
   onExportProgress,
   onImportProgress,
   mode,
@@ -852,11 +856,11 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
               >
                 <div className="set-acc-head-title">
                   <Icons.Sun size={17} />
-                  <span>المظهر والثيمات والخطوط</span>
+                  <span>المظهر والثيمات والأحجام</span>
                 </div>
                 <div className="set-acc-head-meta">
                   <span className="set-acc-badge">
-                    {mode === "dark" ? "مسائي" : "نهاري"} · {currentThemeName} · {fontScale}%
+                    {mode === "dark" ? "مسائي" : "نهاري"} · {currentThemeName} · {displaySizing.fontScale}%
                   </span>
                   <span className="set-acc-chevron">
                     <Icons.ChevronDown size={15} />
@@ -927,31 +931,12 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                     </div>
                   </div>
 
-                  {/* مقياس وحجم الخط */}
-                  <div className="setgroup">
-                    <div className="setlabel">
-                      <Icons.Pen size={16} />
-                      <span>مقياس وحجم الخط</span>
-                    </div>
-                    <div className="setopts">
-                      {[
-                        { val: 85, label: "85% (أصغر)" },
-                        { val: 95, label: "95% (مدمج)" },
-                        { val: 100, label: "100% (افتراضي)" },
-                        { val: 110, label: "110% (مريح)" },
-                        { val: 120, label: "120% (كبير)" }
-                      ].map((opt) => (
-                        <button
-                          key={opt.val}
-                          type="button"
-                          className={`set-opt ${fontScale === opt.val ? "on" : ""}`}
-                          onClick={() => onChangeFontScale && onChangeFontScale(opt.val)}
-                        >
-                          <span>{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  {/* التحكم الحر بحجم الخط وعرض وحجم وكثافة الصفحة */}
+                  <DisplaySizingSection
+                    sizing={displaySizing}
+                    onChange={onChangeDisplaySizing}
+                    onReset={onResetDisplaySizing}
+                  />
                 </div>
               )}
             </div>

@@ -1,0 +1,198 @@
+/* ==============================================================================
+ * المنصة التعليمية الموحدة — التحكم الحر بأحجام الصفحة والخطوط والكثافة
+ * Controlled via CSS variables set on :root by src/lib/displayPrefs.ts
+ * ============================================================================== */
+
+/* 1. جعل النص الأساسي يرث مقياس الخط الحر بدلاً من 15px الثابتة */
+body {
+  font-size: 0.9375rem;
+}
+
+/* 2. عرض الصفحة والمحتوى (افتراضي 1120px، قابل للتوسيع حتى 1600px أو 100%) */
+.layout {
+  max-width: var(--usp-page-max-width, 1120px);
+}
+
+.book-cards-continuous .book-card {
+  max-width: var(--usp-book-max-width, 820px);
+}
+
+.exam-setup-card {
+  max-width: min(100%, var(--usp-page-max-width, 1040px));
+}
+
+/* احترام عرض الصفحة المخصص في وضع التركيز (مع إبقاء وضع التكبير الكامل Zen Full حراً) */
+@media (min-width: 981px) {
+  body.zen-focus .main,
+  body.zen-focus .footer {
+    max-width: min(100%, var(--usp-page-max-width, 980px)) !important;
+  }
+}
+
+/* 3. مقياس عرض بطاقات السلايدات والصفحات (60% - 100%) */
+html[data-slide-scaled="true"] #cards:not(.book-spread-list) .slide-card {
+  max-width: var(--usp-slide-width, 100%);
+  width: 100%;
+  margin-inline: auto;
+}
+
+/* 4. هوامش وكثافة الصفحة (مدمج / متوازن / مريح) — يعمل بوضوح على الجوال والحاسوب */
+html[data-density="compact"] .main {
+  padding: 14px 12px 90px;
+}
+
+html[data-density="compact"] #cards,
+html[data-density="compact"] .qlist {
+  gap: 12px;
+}
+
+html[data-density="compact"] .qcard,
+html[data-density="compact"] .slide-card,
+html[data-density="compact"] .sum-card,
+html[data-density="compact"] .tcard {
+  padding: 10px 12px;
+}
+
+html[data-density="compact"] .sc-head {
+  padding: 4px 6px 6px;
+}
+
+@media (max-width: 980px) {
+  html[data-density="compact"] .main {
+    padding: 10px 5px 108px;
+  }
+  html[data-density="compact"] .footer {
+    padding: 4px 6px 100px;
+  }
+  html[data-density="compact"] .qcard,
+  html[data-density="compact"] .slide-card {
+    padding: 8px 9px;
+  }
+}
+
+html[data-density="spacious"] body {
+  line-height: 1.9;
+}
+
+html[data-density="spacious"] .main {
+  padding: 30px 30px 116px;
+}
+
+html[data-density="spacious"] #cards,
+html[data-density="spacious"] .qlist {
+  gap: 24px;
+}
+
+html[data-density="spacious"] .qcard,
+html[data-density="spacious"] .slide-card,
+html[data-density="spacious"] .sum-card,
+html[data-density="spacious"] .tcard {
+  padding: 18px 20px;
+}
+
+@media (max-width: 980px) {
+  html[data-density="spacious"] .main {
+    padding: 20px 16px 124px;
+  }
+  html[data-density="spacious"] .qcard,
+  html[data-density="spacious"] .slide-card {
+    padding: 14px 14px;
+  }
+}
+
+/* 5. تنسيق منزلقات وأزرار التحكم بالأحجام داخل لوحة الإعدادات */
+.size-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.size-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.size-val-badge {
+  font-family: var(--fm);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 14%, var(--sf2));
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, var(--ln));
+  padding: 2px 9px;
+  border-radius: 999px;
+  direction: ltr;
+}
+
+.size-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+
+.size-step-btn {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink);
+  font-family: var(--fm);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+
+.size-step-btn:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.size-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.size-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--acc);
+  cursor: pointer;
+  height: 6px;
+}
+
+.size-reset-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px dashed var(--ln-s);
+}
+
+.size-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink-m);
+  font-family: var(--fa);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.size-reset-btn:hover {
+  border-color: var(--acc);
+  color: var(--ink);
+}

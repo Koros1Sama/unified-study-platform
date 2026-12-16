@@ -15,6 +15,15 @@ import {
 } from "./lib/authSyncService";
 import { safeJsonParse } from "./lib/textUtils";
 import {
+  DEFAULT_DISPLAY_SIZING,
+  applyDisplaySizingToDom,
+  loadDisplaySizing,
+  mergeRestoredDisplaySizing,
+  saveDisplaySizing,
+  type DisplaySizingPrefs
+} from "./lib/displayPrefs";
+import "./styles/display-sizing.css";
+import {
   restoreScrollPosition,
   restoreScrollToElement,
   parseLocationHash,
@@ -231,6 +240,7 @@ export const App: React.FC = () => {
         ) {
           setMode(res.restoredPreferences.unified_mode);
         }
+        setDisplaySizing((prev) => mergeRestoredDisplaySizing(res.restoredPreferences, prev));
         setCloudSyncSummary(res.summary);
         setCloudSyncStatus("synced");
       } catch {
@@ -344,20 +354,26 @@ export const App: React.FC = () => {
   });
   const adminTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
-  // مقياس وحجم الخط العام
-  const [fontScale, setFontScale] = useState<number>(() => {
-    return parseInt(localStorage.getItem("unified_font_scale") || "100", 10) || 100;
-  });
+  // مقياس وحجم الخط وأحجام وكثافة الصفحة
+  const [displaySizing, setDisplaySizing] = useState<DisplaySizingPrefs>(() => loadDisplaySizing());
 
-  const handleChangeFontScale = (scale: number) => {
-    setFontScale(scale);
-    localStorage.setItem("unified_font_scale", String(scale));
-    document.documentElement.style.fontSize = `${scale}%`;
-  };
+  const handleChangeDisplaySizing = useCallback((patch: Partial<DisplaySizingPrefs>) => {
+    setDisplaySizing((prev) => {
+      const next = { ...prev, ...patch };
+      saveDisplaySizing(next);
+      return next;
+    });
+  }, []);
+
+  const handleResetDisplaySizing = useCallback(() => {
+    const next = { ...DEFAULT_DISPLAY_SIZING };
+    setDisplaySizing(next);
+    saveDisplaySizing(next);
+  }, []);
 
   useEffect(() => {
-    document.documentElement.style.fontSize = `${fontScale}%`;
-  }, [fontScale]);
+    applyDisplaySizingToDom(displaySizing);
+  }, [displaySizing]);
 
   // إعدادات اللغة وعرض السلايدات
   const [languageMode, setLanguageMode] = useState<"smart" | "en" | "ar" | "both">(() => {
@@ -1014,10 +1030,7 @@ export const App: React.FC = () => {
         if (restoredPreferences.unified_mode === "light" || restoredPreferences.unified_mode === "dark") {
           setMode(restoredPreferences.unified_mode);
         }
-        if (restoredPreferences.unified_font_scale) {
-          const fs = parseInt(restoredPreferences.unified_font_scale, 10);
-          if (Number.isFinite(fs) && fs >= 75 && fs <= 150) setFontScale(fs);
-        }
+        setDisplaySizing((prev) => mergeRestoredDisplaySizing(restoredPreferences, prev));
         if (
           restoredPreferences.unified_lang === "smart" ||
           restoredPreferences.unified_lang === "en" ||
@@ -1567,8 +1580,9 @@ export const App: React.FC = () => {
         onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
         onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
-        fontScale={fontScale}
-        onChangeFontScale={handleChangeFontScale}
+        displaySizing={displaySizing}
+        onChangeDisplaySizing={handleChangeDisplaySizing}
+        onResetDisplaySizing={handleResetDisplaySizing}
         onExportProgress={handleExportProgress}
         onImportProgress={handleImportProgress}
         openSettingsRequest={openSettingsRequest}
