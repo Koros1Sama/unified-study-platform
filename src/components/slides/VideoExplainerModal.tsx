@@ -9,11 +9,15 @@ import { Icons } from "../icons/SvgIcons";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
 import {
   formatDurationCompact,
+  getVideoBySlug,
   loadKineticCaptions,
+  markVideoWatched,
   resolveVideoUrl,
   type KineticCaptionCue,
   type KineticCaptionTrack,
   type SlideVideoEntry,
+  type VideoExplainerManifest,
+  type VideoReference,
 } from "../../lib/videoExplainers";
 import {
   assembleCachedVideoBlob,
@@ -27,7 +31,16 @@ interface VideoExplainerModalProps {
   video: SlideVideoEntry | null;
   slideRef: string;
   slideTitle?: string;
+  manifest?: VideoExplainerManifest | null;
+  subjectCode?: string;
+  onWatched?: (slug: string) => void;
   onClose: () => void;
+}
+
+interface ReturnStackEntry {
+  video: SlideVideoEntry;
+  slideRef: string;
+  resumeSec: number;
 }
 
 const CAPTIONS_PREF_KEY = "unified_video_captions_v1";
@@ -68,15 +81,42 @@ function findActiveCue(cues: KineticCaptionCue[], timeSec: number): KineticCapti
 
 export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   isOpen,
-  video,
-  slideRef,
+  video: initialVideo,
+  slideRef: initialSlideRef,
   slideTitle,
+  manifest = null,
+  subjectCode = "",
+  onWatched,
   onClose,
 }) => {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // Connected Cross-Reference Navigation + LIFO Return Stack (0px height stolen on 375px!)
+  const [navState, setNavState] = useState<{
+    video: SlideVideoEntry | null;
+    slideRef: string;
+    seekToSec: number;
+  }>({ video: initialVideo, slideRef: initialSlideRef, seekToSec: 0 });
+  const [returnStack, setReturnStack] = useState<ReturnStackEntry[]>([]);
+  const [refsSheetOpen, setRefsSheetOpen] = useState(false);
+  const [hasEnded, setHasEnded] = useState(false);
+  const pendingSeekRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isOpen) {
+      setNavState({ video: initialVideo, slideRef: initialSlideRef, seekToSec: 0 });
+      setReturnStack([]);
+      setRefsSheetOpen(false);
+      setHasEnded(false);
+      pendingSeekRef.current = 0;
+    }
+  }, [isOpen, initialVideo, initialSlideRef]);
+
+  const video = navState.video;
+  const slideRef = navState.slideRef;
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(true);
@@ -136,8 +176,11 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setIsBuffering(true);
     setIsStalled(false);
     setHasError(false);
+    setHasEnded(false);
+    setRefsSheetOpen(false);
     hasAutoPlayedRef.current = false;
-    setCurrentTime(0);
+    pendingSeekRef.current = navState.seekToSec || 0;
+    setCurrentTime(navState.seekToSec || 0);
     setDuration(video.duration_sec || 0);
     setSpeedIdx(0);
     setCaptionTrack(null);
@@ -414,6 +457,63 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, onClose, togglePlay, toggleFullscreen, toggleCaptions, toggleMute, handleSeek, currentTime, video?.captions_url]);
 
+  const liveRefs = useMemo(() => {
+    if (!video?.references?.length || !manifest || !subjectCode) return [];
+    const list: Array<{ ref: VideoReference; target: { video: SlideVideoEntry; primaryRef: string } }> = [];
+    for (const r of video.references) {
+      const target = getVideoBySlug(manifest, subjectCode, r.slug);
+      if (target) list.push({ ref: r, target });
+    }
+    return list;
+  }, [video, manifest, subjectCode]);
+
+  const activeLiveRef = useMemo(() => {
+    for (const item of liveRefs) {
+      const dur = item.ref.duration_sec ?? 7;
+      if (currentTime >= item.ref.at_sec - 0.2 && currentTime <= item.ref.at_sec + dur) {
+        return item;
+      }
+    }
+    return null;
+  }, [liveRefs, currentTime]);
+
+  const nextEpisodeTarget = useMemo(() => {
+    if (!video?.next_slug || !manifest || !subjectCode) return null;
+    return getVideoBySlug(manifest, subjectCode, video.next_slug);
+  }, [video, manifest, subjectCode]);
+
+  const jumpToReference = useCallback(
+    (target: { video: SlideVideoEntry; primaryRef: string }, targetSec = 0) => {
+      if (!video) return;
+      const resumeSec = videoRef.current?.currentTime ?? currentTime;
+      setReturnStack((prev) => [...prev.slice(-1), { video, slideRef, resumeSec }]);
+      setRefsSheetOpen(false);
+      setNavState({ video: target.video, slideRef: target.primaryRef, seekToSec: targetSec });
+    },
+    [video, slideRef, currentTime]
+  );
+
+  const jumpToNextEpisode = useCallback(() => {
+    if (!nextEpisodeTarget) return;
+    setReturnStack([]);
+    setRefsSheetOpen(false);
+    setNavState({ video: nextEpisodeTarget.video, slideRef: nextEpisodeTarget.primaryRef, seekToSec: 0 });
+  }, [nextEpisodeTarget]);
+
+  const returnToPrevious = useCallback(() => {
+    setReturnStack((prev) => {
+      if (prev.length === 0) return prev;
+      const top = prev[prev.length - 1];
+      setRefsSheetOpen(false);
+      setNavState({
+        video: top.video,
+        slideRef: top.slideRef,
+        seekToSec: Math.max(0, top.resumeSec - 1.5),
+      });
+      return prev.slice(0, -1);
+    });
+  }, []);
+
   const activeCue = useMemo(() => {
     if (!captionsOn || !captionTrack) return null;
     return findActiveCue(captionTrack.cues, currentTime);
@@ -486,6 +586,9 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
             </span>
             <div className="vexp-header-copy">
               <div className="vexp-header-top">
+                {video.episode_code && (
+                  <span className="vexp-ep-chip">{video.episode_code}</span>
+                )}
                 <span className="vexp-ref-chip">
                   <bdi dir="ltr">{slideRef}</bdi>
                 </span>
@@ -502,16 +605,28 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
             </div>
           </div>
 
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="vexp-close-btn"
-            onClick={onClose}
-            aria-label="إغلاق مشغل الفيديو"
-            title="إغلاق (Esc)"
-          >
-            <Icons.Cross size={18} />
-          </button>
+          <div className="vexp-header-actions">
+            {returnStack.length > 0 && (
+              <button
+                type="button"
+                className="vexp-return-btn"
+                onClick={returnToPrevious}
+                title={`العودة إلى ${returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}`}
+              >
+                <span>↩ العودة لـ {returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}</span>
+              </button>
+            )}
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="vexp-close-btn"
+              onClick={onClose}
+              aria-label="إغلاق مشغل الفيديو"
+              title="إغلاق (Esc)"
+            >
+              <Icons.Cross size={18} />
+            </button>
+          </div>
         </header>
 
         {/* Unobstructed 9:16 Vertical Stage */}
@@ -530,6 +645,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                 const el = e.currentTarget;
                 if (Number.isFinite(el.duration) && el.duration > 0) {
                   setDuration(el.duration);
+                }
+                if (pendingSeekRef.current > 0.1) {
+                  const target = Math.min(el.duration || pendingSeekRef.current, pendingSeekRef.current);
+                  el.currentTime = target;
+                  setCurrentTime(target);
+                  pendingSeekRef.current = 0;
                 }
                 el.playbackRate = SPEEDS[speedIdx];
                 syncBufferedFromVideo(el);
@@ -575,8 +696,13 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               }}
               onEnded={(e) => {
                 setIsPlaying(false);
+                setHasEnded(true);
                 setBufferedPct(100);
                 setCurrentTime(e.currentTarget.duration || effectiveDuration);
+                if (video?.slug) {
+                  markVideoWatched(video.slug);
+                  onWatched?.(video.slug);
+                }
               }}
               onTimeUpdate={(e) => {
                 if (!isPlaying) setCurrentTime(e.currentTarget.currentTime);
@@ -608,8 +734,61 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </div>
             )}
 
+            {/* Interactive Cross-References Sheet (0px height stolen when closed!) */}
+            {refsSheetOpen && liveRefs.length > 0 && (
+              <div className="vexp-refs-sheet" role="region" aria-label="المراجع المذكورة في الحلقة">
+                <div className="vexp-refs-head">
+                  <span>المراجع المذكورة في هذه الحلقة</span>
+                  <button
+                    type="button"
+                    className="vexp-refs-close"
+                    onClick={() => setRefsSheetOpen(false)}
+                    aria-label="إغلاق قائمة المراجع"
+                  >
+                    <Icons.Cross size={14} />
+                  </button>
+                </div>
+                <div className="vexp-refs-list">
+                  {liveRefs.map(({ ref, target }, i) => {
+                    const isNow = activeLiveRef?.ref === ref;
+                    return (
+                      <button
+                        key={`${ref.slug}-${i}`}
+                        type="button"
+                        className={`vexp-ref-row ${isNow ? "is-now" : ""}`}
+                        onClick={() => jumpToReference(target, ref.target_sec ?? 0)}
+                      >
+                        <span className="vexp-ref-row-main">
+                          <span className="vexp-ref-badge-ep">
+                            {target.video.episode_code || target.primaryRef}
+                          </span>
+                          <span className="vexp-ref-row-title">{ref.label_ar}</span>
+                        </span>
+                        <span className="vexp-ref-row-go">
+                          <bdi dir="ltr">{formatDurationCompact(ref.at_sec)}</bdi>
+                          <span>انتقل ←</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* End-of-Episode Next CTA (0px stolen during playback!) */}
+            {hasEnded && nextEpisodeTarget && !refsSheetOpen && (
+              <div className="vexp-next-overlay">
+                <button type="button" className="vexp-next-btn" onClick={jumpToNextEpisode}>
+                  <span>
+                    الحلقة التالية ({nextEpisodeTarget.video.episode_code || nextEpisodeTarget.primaryRef}):{" "}
+                    {nextEpisodeTarget.video.title_ar} ←
+                  </span>
+                </button>
+              </div>
+            )}
+
             {/* Subtle Center Play Button when paused (never obscures video while playing) */}
-            {!isPlaying && !isBuffering && !hasError && (
+            {!isPlaying && !isBuffering && !hasError && !refsSheetOpen && (
               <button
                 type="button"
                 className="vexp-center-play"
@@ -728,6 +907,24 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
             </div>
 
             <div className="vexp-actions-group">
+              {liveRefs.length > 0 && (
+                <button
+                  type="button"
+                  className={`vexp-ctrl-btn vexp-refs-btn ${refsSheetOpen ? "is-on" : ""} ${activeLiveRef ? "has-active-ref" : ""}`}
+                  onClick={() => {
+                    if (!refsSheetOpen && videoRef.current && !videoRef.current.paused) {
+                      videoRef.current.pause();
+                    }
+                    setRefsSheetOpen((o) => !o);
+                  }}
+                  aria-expanded={refsSheetOpen}
+                  title="المراجع والدروس السابقة المذكورة في هذه الحلقة"
+                >
+                  {activeLiveRef && <span className="vexp-refs-dot" aria-hidden="true" />}
+                  <span>المراجع ({liveRefs.length})</span>
+                </button>
+              )}
+
               {video.captions_url && (
                 <button
                   type="button"

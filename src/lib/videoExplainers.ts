@@ -5,6 +5,15 @@
 
 import { resolveLocalAssetUrl } from "./dataService";
 
+export interface VideoReference {
+  slug: string;
+  at_sec: number;
+  duration_sec?: number;
+  target_sec?: number;
+  label_ar: string;
+  kind?: "cue" | "recap";
+}
+
 export interface SlideVideoEntry {
   slug: string;
   title_ar: string;
@@ -14,12 +23,56 @@ export interface SlideVideoEntry {
   video_url: string;
   captions_url?: string;
   poster_url?: string;
+  /** Studio v3.0 Connected Curriculum Series metadata (all optional, 100% backward-compatible) */
+  series_order?: number;
+  episode_code?: string;
+  prerequisites?: string[];
+  references?: VideoReference[];
+  next_slug?: string | null;
 }
 
 export interface VideoExplainerManifest {
   version: number;
   updated_at?: string;
-  subjects: Record<string, Record<string, SlideVideoEntry>>;
+  /** Optional normalized video registry keyed by slug (v2 manifests avoid 10x duplication per slide!) */
+  videos?: Record<string, SlideVideoEntry>;
+  /** Maps subjectCode -> slideRef -> either inline SlideVideoEntry (v1) or slug string (v2) */
+  subjects: Record<string, Record<string, SlideVideoEntry | string>>;
+}
+
+const WATCHED_KEY = "usp_watched_videos_v1";
+
+export function getWatchedVideos(): Set<string> {
+  try {
+    const raw = localStorage.getItem(WATCHED_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.filter((x): x is string => typeof x === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markVideoWatched(slug: string): void {
+  if (!slug) return;
+  try {
+    const set = getWatchedVideos();
+    set.add(slug);
+    localStorage.setItem(WATCHED_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+function resolveEntry(
+  manifest: VideoExplainerManifest,
+  raw: SlideVideoEntry | string | undefined
+): SlideVideoEntry | null {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    return manifest.videos?.[raw] ?? null;
+  }
+  return raw;
 }
 
 export interface KineticCaptionCue {
@@ -86,7 +139,22 @@ export function getSlideVideoEntry(
   if (!manifest || !subjectCode || !slideRef) return null;
   const bySubject = manifest.subjects[subjectCode];
   if (!bySubject) return null;
-  return bySubject[slideRef] ?? null;
+  return resolveEntry(manifest, bySubject[slideRef]);
+}
+
+/** Lookup any live video in a subject by slug (Live-Only Guard prevents dead cross-reference links!) */
+export function getVideoBySlug(
+  manifest: VideoExplainerManifest | null,
+  subjectCode: string,
+  slug: string
+): { video: SlideVideoEntry; primaryRef: string } | null {
+  if (!manifest || !subjectCode || !slug) return null;
+  const groups = getSubjectVideoGroups(manifest, subjectCode);
+  const found = groups.find((g) => g.video.slug === slug);
+  if (found) return { video: found.video, primaryRef: found.primaryRef };
+  const direct = manifest.videos?.[slug];
+  if (direct) return { video: direct, primaryRef: direct.episode_code || slug };
+  return null;
 }
 
 export interface SubjectVideoGroup {
@@ -104,7 +172,7 @@ function parseSlideSortKey(ref: string): [number, number] {
 
 /**
  * Returns deduplicated list of explainer videos for a subject, grouping multiple
- * slide refs that share the same video slug (e.g. L6-S019..S021 -> pm-l6-cpm).
+ * slide refs that share the same video slug (supports both v1 inline & v2 normalized manifests!).
  */
 export function getSubjectVideoGroups(
   manifest: VideoExplainerManifest | null,
@@ -115,7 +183,8 @@ export function getSubjectVideoGroups(
   if (!bySubject) return [];
 
   const bySlug = new Map<string, { video: SlideVideoEntry; refs: string[] }>();
-  for (const [ref, entry] of Object.entries(bySubject)) {
+  for (const [ref, raw] of Object.entries(bySubject)) {
+    const entry = resolveEntry(manifest, raw);
     if (!entry?.slug) continue;
     const existing = bySlug.get(entry.slug);
     if (existing) {
@@ -143,6 +212,11 @@ export function getSubjectVideoGroups(
   }
 
   groups.sort((a, b) => {
+    const ao = a.video.series_order;
+    const bo = b.video.series_order;
+    if (typeof ao === "number" && typeof bo === "number" && ao !== bo) {
+      return ao - bo;
+    }
     const [al, as] = parseSlideSortKey(a.primaryRef);
     const [bl, bs] = parseSlideSortKey(b.primaryRef);
     return al !== bl ? al - bl : as - bs;

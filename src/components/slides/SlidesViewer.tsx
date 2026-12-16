@@ -1457,6 +1457,8 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         video={activeVideoModal?.video ?? null}
         slideRef={activeVideoModal?.slideRef ?? ""}
         slideTitle={activeVideoModal?.slideTitle}
+        manifest={videoManifest}
+        subjectCode={subjectCode}
         onClose={handleCloseSlideVideo}
       />
     </div>

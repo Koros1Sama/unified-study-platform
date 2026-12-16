@@ -1,6 +1,47 @@
 {
-  "version": 1,
-  "updated_at": "2026-12-15",
+  "version": 2,
+  "updated_at": "2026-12-16",
+  "videos": {
+    "phy-01-qubit-born": {
+      "slug": "phy-01-qubit-born",
+      "title_ar": "الكيوبت، التراكب الكمي، قاعدة بورن والتطبيع المركب",
+      "subtitle_ar": "من البت الكلاسيكي إلى كرة بلوخ: سعات الاحتمال المركبة، انهيار القياس، وحل مثال الكتاب 2.1(b) وفخ تربيع العدد التخيلي",
+      "duration_sec": 126,
+      "size_mb": 2.47,
+      "video_url": "/videos/phy/phy-01-qubit-born.mp4",
+      "captions_url": "/videos/phy/phy-01-qubit-born.captions.json",
+      "series_order": 1,
+      "episode_code": "ح1",
+      "prerequisites": [],
+      "references": [],
+      "next_slug": "phy-02-pauli-gates"
+    },
+    "phy-02-pauli-gates": {
+      "slug": "phy-02-pauli-gates",
+      "title_ar": "مؤثرات باولي (X و Y و Z) وضرب المصفوفات 2×2 على الكيوبت",
+      "subtitle_ar": "تحويل حالة الكيوبت لمتجه عمودي، محاكاة قلب البت والطور على كرة بلوخ، فخ عدم تغير الاحتمال في Z، والخاصية الهرميتية والوحدوية",
+      "duration_sec": 123,
+      "size_mb": 2.22,
+      "video_url": "/videos/phy/phy-02-pauli-gates.mp4",
+      "captions_url": "/videos/phy/phy-02-pauli-gates.captions.json",
+      "series_order": 2,
+      "episode_code": "ح2",
+      "prerequisites": [
+        "phy-01-qubit-born"
+      ],
+      "references": [
+        {
+          "slug": "phy-01-qubit-born",
+          "at_sec": 17.77,
+          "duration_sec": 6.5,
+          "target_sec": 19,
+          "label_ar": "الكيوبت والتراكب وقاعدة بورن",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
+    }
+  },
   "subjects": {
     "pm": {
       "L1-S006": {
@@ -579,6 +620,18 @@
         "video_url": "/videos/pm/pm-l6-evm-burndown.mp4",
         "captions_url": "/videos/pm/pm-l6-evm-burndown.captions.json"
       }
+    },
+    "phy": {
+      "L2-S001": "phy-01-qubit-born",
+      "L2-S002": "phy-01-qubit-born",
+      "L2-S003": "phy-01-qubit-born",
+      "L2-S004": "phy-01-qubit-born",
+      "L2-S020": "phy-01-qubit-born",
+      "L3-S002": "phy-02-pauli-gates",
+      "L3-S003": "phy-02-pauli-gates",
+      "L3-S006": "phy-02-pauli-gates",
+      "L3-S007": "phy-02-pauli-gates",
+      "L3-S008": "phy-02-pauli-gates"
     }
   }
 }

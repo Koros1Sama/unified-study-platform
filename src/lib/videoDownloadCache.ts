@@ -8,7 +8,7 @@ const DB_NAME = "usp_video_cache_v1";
 const DB_VERSION = 1;
 const META_STORE = "meta";
 const CHUNK_STORE = "chunks";
-const CHUNK_SIZE = 256 * 1024; // 256 KB per resumable chunk
+const CHUNK_SIZE = 512 * 1024; // 512 KB per resumable chunk (cuts high-latency RTTs in half!)
 
 export interface VideoCacheMeta {
   url: string;
@@ -67,18 +67,6 @@ function idbGet<T>(store: IDBObjectStore, key: IDBValidKey): Promise<T | undefin
   });
 }
 
-function idbPut(store: IDBObjectStore, value: unknown): Promise<boolean> {
-  return new Promise((resolve) => {
-    try {
-      const req = store.put(value);
-      req.onsuccess = () => resolve(true);
-      req.onerror = () => resolve(false);
-    } catch {
-      resolve(false);
-    }
-  });
-}
-
 export async function getVideoCacheMeta(url: string): Promise<VideoCacheMeta | null> {
   const db = await openVideoDb();
   if (!db) return null;
@@ -99,19 +87,23 @@ async function saveChunkAndMeta(
 ): Promise<boolean> {
   const db = await openVideoDb();
   if (!db) return false;
-  try {
-    const tx = db.transaction([CHUNK_STORE, META_STORE], "readwrite");
-    const ok1 = await idbPut(tx.objectStore(CHUNK_STORE), {
-      key: `${url}::${chunkIndex}`,
-      url,
-      index: chunkIndex,
-      data,
-    });
-    const ok2 = await idbPut(tx.objectStore(META_STORE), meta);
-    return ok1 && ok2;
-  } catch {
-    return false;
-  }
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction([CHUNK_STORE, META_STORE], "readwrite");
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+      tx.objectStore(CHUNK_STORE).put({
+        key: `${url}::${chunkIndex}`,
+        url,
+        index: chunkIndex,
+        data,
+      });
+      tx.objectStore(META_STORE).put(meta);
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 export async function assembleCachedVideoBlob(url: string): Promise<Blob | null> {

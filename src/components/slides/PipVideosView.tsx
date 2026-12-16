@@ -10,6 +10,8 @@ import { resolveLocalAssetUrl } from "../../lib/dataService";
 import {
   formatDurationCompact,
   getSubjectVideoGroups,
+  getVideoBySlug,
+  getWatchedVideos,
   resolveVideoUrl,
   type SlideVideoEntry,
   type VideoExplainerManifest,
@@ -38,6 +40,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
 }) => {
   const [selectedLec, setSelectedLec] = useState<string>("all");
   const [cachedSlugs, setCachedSlugs] = useState<Record<string, number>>({});
+  const [watchedSlugs, setWatchedSlugs] = useState<Set<string>>(() => getWatchedVideos());
   const [activeModal, setActiveModal] = useState<{
     video: SlideVideoEntry;
     slideRef: string;
@@ -47,6 +50,11 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   const groups = useMemo(
     () => getSubjectVideoGroups(manifest, subjectCode),
     [manifest, subjectCode]
+  );
+
+  const isConnectedSeries = useMemo(
+    () => groups.some((g) => typeof g.video.series_order === "number"),
+    [groups]
   );
 
   const lectureMap = useMemo(() => {
@@ -202,19 +210,26 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
           <div className="pb-t">لا توجد فيديوهات شرح مضافة لهذه المادة بعد</div>
         </div>
       ) : (
-        <div className="pv-grid">
+        <div className={`pv-grid ${isConnectedSeries ? "is-series-spine" : ""}`}>
           {filteredGroups.map((group) => {
             const { video, slideRefs, primaryRef, lectureId } = group;
             const cachePct = cachedSlugs[video.slug] ?? 0;
+            const isWatched = watchedSlugs.has(video.slug);
             const durLabel = formatDurationCompact(video.duration_sec);
             const sizeLabel = `${video.size_mb.toFixed(1)} MB`;
             const refSummary =
               slideRefs.length > 1
                 ? `${slideRefs[0]} .. ${slideRefs[slideRefs.length - 1]}`
                 : primaryRef;
+            const prereqItems = (video.prerequisites || [])
+              .map((pSlug) => ({ slug: pSlug, hit: getVideoBySlug(manifest, subjectCode, pSlug) }))
+              .filter((x) => Boolean(x.hit));
+            const refCount = (video.references || []).filter((r) =>
+              Boolean(getVideoBySlug(manifest, subjectCode, r.slug))
+            ).length;
 
             return (
-              <article key={video.slug} className="pv-card">
+              <article key={video.slug} className={`pv-card ${isWatched ? "is-watched" : ""}`}>
                 <div className="pv-card-top">
                   {/* Clickable Static Tilted Pip — for users who naturally tap Pip directly! */}
                   <button
@@ -252,12 +267,21 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
 
                   <div className="pv-card-body">
                     <div className="pv-card-meta">
+                      {video.episode_code && (
+                        <span className="pv-series-badge">{video.episode_code}</span>
+                      )}
                       <span className="pv-lec-badge">
                         <bdi dir="ltr">{lectureId}</bdi>
                       </span>
                       <span className="pv-ref-label">
                         <bdi dir="ltr">{refSummary}</bdi>
                       </span>
+                      {isWatched && (
+                        <span className="pv-cache-chip is-ready">
+                          <Icons.Check size={11} />
+                          <span>تمت المشاهدة</span>
+                        </span>
+                      )}
                       {cachePct >= 100 ? (
                         <span className="pv-cache-chip is-ready">
                           <Icons.Check size={11} />
@@ -269,6 +293,34 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                         </span>
                       ) : null}
                     </div>
+
+                    {(prereqItems.length > 0 || refCount > 0) && (
+                      <div className="pv-series-links">
+                        {prereqItems.map(({ slug: pSlug, hit }) => {
+                          const pWatched = watchedSlugs.has(pSlug);
+                          return (
+                            <button
+                              key={pSlug}
+                              type="button"
+                              className={`pv-prereq-chip ${pWatched ? "is-done" : ""}`}
+                              onClick={(e) =>
+                                hit && handleOpenVideo(hit.video, hit.primaryRef, e.currentTarget)
+                              }
+                            >
+                              <span>
+                                يبني على: {hit?.video.episode_code || hit?.primaryRef}
+                                {pWatched ? " ✓" : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {refCount > 0 && (
+                          <span className="pv-ref-count-chip">
+                            ↩ {refCount === 1 ? "مرجع واحد داخل الحلقة" : `${refCount} مراجع داخل الحلقة`}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <h2 className="pv-card-title">{video.title_ar}</h2>
                     {video.subtitle_ar && (
@@ -326,6 +378,9 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
         isOpen={Boolean(activeModal)}
         video={activeModal?.video ?? null}
         slideRef={activeModal?.slideRef ?? ""}
+        manifest={manifest}
+        subjectCode={subjectCode}
+        onWatched={() => setWatchedSlugs(getWatchedVideos())}
         onClose={handleCloseModal}
       />
     </section>
