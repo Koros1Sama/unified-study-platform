@@ -7,7 +7,7 @@
       "title_ar": "الكيوبت، التراكب الكمي، قاعدة بورن والتطبيع المركب",
       "subtitle_ar": "من البت الكلاسيكي إلى كرة بلوخ: سعات الاحتمال المركبة، انهيار القياس، وحل مثال الكتاب 2.1(b) وفخ تربيع العدد التخيلي",
       "duration_sec": 126,
-      "size_mb": 2.47,
+      "size_mb": 2.48,
       "video_url": "/videos/phy/phy-01-qubit-born.mp4",
       "captions_url": "/videos/phy/phy-01-qubit-born.captions.json",
       "series_order": 1,
@@ -20,8 +20,8 @@
       "slug": "phy-02-pauli-gates",
       "title_ar": "مؤثرات باولي (X و Y و Z) وضرب المصفوفات 2×2 على الكيوبت",
       "subtitle_ar": "تحويل حالة الكيوبت لمتجه عمودي، محاكاة قلب البت والطور على كرة بلوخ، فخ عدم تغير الاحتمال في Z، والخاصية الهرميتية والوحدوية",
-      "duration_sec": 123,
-      "size_mb": 2.22,
+      "duration_sec": 122,
+      "size_mb": 2.2,
       "video_url": "/videos/phy/phy-02-pauli-gates.mp4",
       "captions_url": "/videos/phy/phy-02-pauli-gates.captions.json",
       "series_order": 2,
@@ -32,7 +32,7 @@
       "references": [
         {
           "slug": "phy-01-qubit-born",
-          "at_sec": 17.77,
+          "at_sec": 17.68,
           "duration_sec": 6.5,
           "target_sec": 19,
           "label_ar": "الكيوبت والتراكب وقاعدة بورن",

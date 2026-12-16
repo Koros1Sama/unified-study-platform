@@ -127,6 +127,11 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const stallResumeTimeRef = useRef(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsHudVisible, setFsHudVisible] = useState(true);
+  const [seekBadge, setSeekBadge] = useState<string | null>(null);
+  const fsHideTimerRef = useRef<number | null>(null);
+  const seekBadgeTimerRef = useRef<number | null>(null);
+  const lastPointerWakeRef = useRef<number>(0);
   const [speedIdx, setSpeedIdx] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -303,38 +308,98 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setIsMuted(el.muted);
   }, []);
 
-  const toggleFullscreen = useCallback(() => {
-    const dlg = dialogRef.current;
-    const vid = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-      return;
-    }
-    if (dlg && typeof dlg.requestFullscreen === "function") {
-      dlg.requestFullscreen().catch(() => {
-        vid?.webkitEnterFullscreen?.();
-      });
-    } else if (vid && typeof vid.webkitEnterFullscreen === "function") {
-      vid.webkitEnterFullscreen();
+  const clearFsHideTimer = useCallback(() => {
+    if (fsHideTimerRef.current !== null) {
+      window.clearTimeout(fsHideTimerRef.current);
+      fsHideTimerRef.current = null;
     }
   }, []);
+
+  const wakeFsHud = useCallback(
+    (autoHide = true) => {
+      setFsHudVisible(true);
+      clearFsHideTimer();
+      if (autoHide && isFullscreen && isPlaying && !refsSheetOpen) {
+        fsHideTimerRef.current = window.setTimeout(() => {
+          setFsHudVisible(false);
+        }, 3000);
+      }
+    },
+    [clearFsHideTimer, isFullscreen, isPlaying, refsSheetOpen]
+  );
+
+  // Show HUD automatically when playback pauses, ends, errors, or opens refs (never fights manual tap!)
+  useEffect(() => {
+    if (!isFullscreen) {
+      setFsHudVisible(true);
+      return;
+    }
+    if (!isPlaying || refsSheetOpen || hasEnded || hasError) {
+      setFsHudVisible(true);
+    }
+  }, [isFullscreen, isPlaying, refsSheetOpen, hasEnded, hasError]);
+
+  // Auto-hide MX-style glass HUD cleanly after 3s while actively playing in fullscreen
+  useEffect(() => {
+    clearFsHideTimer();
+    if (isFullscreen && isPlaying && fsHudVisible && !refsSheetOpen && !hasEnded && !hasError) {
+      fsHideTimerRef.current = window.setTimeout(() => {
+        setFsHudVisible(false);
+      }, 3000);
+    }
+    return clearFsHideTimer;
+  }, [isFullscreen, isPlaying, fsHudVisible, refsSheetOpen, hasEnded, hasError, clearFsHideTimer]);
+
+  const toggleFullscreen = useCallback(() => {
+    const dlg = dialogRef.current;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+      setIsFullscreen(false);
+      return;
+    }
+    if (isFullscreen) {
+      // Exit CSS pseudo-fullscreen fallback (iOS Safari / browsers without Fullscreen API)
+      setIsFullscreen(false);
+      return;
+    }
+    setFsHudVisible(true);
+    if (dlg && typeof dlg.requestFullscreen === "function") {
+      dlg
+        .requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch(() => {
+          // Graceful dedicated viewport fullscreen fallback on iOS / restricted webviews
+          setIsFullscreen(true);
+        });
+    } else {
+      setIsFullscreen(true);
+    }
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!isOpen) {
       setIsFullscreen(false);
+      setFsHudVisible(true);
+      clearFsHideTimer();
       return;
     }
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const nativeFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(nativeFs);
+      setFsHudVisible(true);
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => {
       document.removeEventListener("fullscreenchange", onFsChange);
+      clearFsHideTimer();
+      if (seekBadgeTimerRef.current !== null) {
+        window.clearTimeout(seekBadgeTimerRef.current);
+      }
       if (document.fullscreenElement && document.fullscreenElement === dialogRef.current) {
         document.exitFullscreen().catch(() => {});
       }
     };
-  }, [isOpen]);
+  }, [isOpen, clearFsHideTimer]);
 
   const handleSeek = useCallback((nextTime: number) => {
     const el = videoRef.current;
@@ -344,6 +409,47 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     el.currentTime = clamped;
     setCurrentTime(clamped);
   }, [duration]);
+
+  const handleSkipBy = useCallback(
+    (deltaSec: number) => {
+      const cur = videoRef.current?.currentTime ?? currentTime;
+      handleSeek(cur + deltaSec);
+      setSeekBadge(deltaSec > 0 ? `+${deltaSec}s` : `${deltaSec}s`);
+      if (seekBadgeTimerRef.current !== null) {
+        window.clearTimeout(seekBadgeTimerRef.current);
+      }
+      seekBadgeTimerRef.current = window.setTimeout(() => setSeekBadge(null), 700);
+      wakeFsHud(true);
+    },
+    [currentTime, handleSeek, wakeFsHud]
+  );
+
+  const handleVideoStageClick = useCallback(() => {
+    if (isFullscreen) {
+      if (refsSheetOpen) {
+        setRefsSheetOpen(false);
+        wakeFsHud(true);
+        return;
+      }
+      // If mouse movement just woke the HUD < 250ms ago, keep HUD open instead of fighting the click!
+      if (Date.now() - lastPointerWakeRef.current < 250) {
+        wakeFsHud(true);
+        return;
+      }
+      setFsHudVisible((prev) => {
+        const next = !prev;
+        clearFsHideTimer();
+        if (next && isPlaying) {
+          fsHideTimerRef.current = window.setTimeout(() => {
+            setFsHudVisible(false);
+          }, 3000);
+        }
+        return next;
+      });
+      return;
+    }
+    togglePlay();
+  }, [isFullscreen, refsSheetOpen, isPlaying, clearFsHideTimer, wakeFsHud, togglePlay]);
 
   const syncBufferedFromVideo = useCallback((el: HTMLVideoElement | null) => {
     if (!el) return;
@@ -429,6 +535,11 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
 
       if (e.key === "Escape") {
         if (document.fullscreenElement) return;
+        if (isFullscreen) {
+          e.preventDefault();
+          setIsFullscreen(false);
+          return;
+        }
         e.preventDefault();
         onClose();
       } else if (e.key === " " || e.key.toLowerCase() === "k") {
@@ -455,7 +566,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose, togglePlay, toggleFullscreen, toggleCaptions, toggleMute, handleSeek, currentTime, video?.captions_url]);
+  }, [isOpen, isFullscreen, onClose, togglePlay, toggleFullscreen, toggleCaptions, toggleMute, handleSeek, currentTime, video?.captions_url]);
 
   const liveRefs = useMemo(() => {
     if (!video?.references?.length || !manifest || !subjectCode) return [];
@@ -573,63 +684,71 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
       />
       <div
         ref={dialogRef}
-        className={`vexp-dialog ${isFullscreen ? "is-fullscreen" : ""}`}
+        className={`vexp-dialog ${isFullscreen ? "is-fullscreen" : ""} ${isFullscreen && fsHudVisible ? "is-fs-hud-open" : ""}`}
         dir="rtl"
         lang="ar"
+        onPointerMove={(e) => {
+          if (isFullscreen && e.pointerType === "mouse" && !fsHudVisible && Math.hypot(e.movementX, e.movementY) > 4) {
+            lastPointerWakeRef.current = Date.now();
+            wakeFsHud(true);
+          }
+        }}
       >
-        {/* Compact Studio Header */}
-        <header className="vexp-header">
-          <div className="vexp-header-meta">
-            <span className="vexp-header-pip" aria-hidden="true">
-              <img src={PIP_DARK_SRC} alt="" className="pip-svg-dark" width={34} height={34} />
-              <img src={PIP_LIGHT_SRC} alt="" className="pip-svg-light" width={34} height={34} />
-            </span>
-            <div className="vexp-header-copy">
-              <div className="vexp-header-top">
-                {video.episode_code && (
-                  <span className="vexp-ep-chip">{video.episode_code}</span>
-                )}
-                <span className="vexp-ref-chip">
-                  <bdi dir="ltr">{slideRef}</bdi>
-                </span>
-                <span className="vexp-meta-dot" aria-hidden="true">·</span>
-                <span className="vexp-meta-spec">
-                  <bdi dir="ltr">{formatDurationCompact(effectiveDuration)}</bdi>
-                  {" · "}
-                  <bdi dir="ltr">{video.size_mb.toFixed(1)} MB</bdi>
-                </span>
+        {/* Compact Studio Header (Normal Modal Mode ONLY — Fullscreen uses auto-hiding MX-style Glass HUD!) */}
+        {!isFullscreen && (
+          <header className="vexp-header">
+            <div className="vexp-header-meta">
+              <span className="vexp-header-pip" aria-hidden="true">
+                <img src={PIP_DARK_SRC} alt="" className="pip-svg-dark" width={34} height={34} />
+                <img src={PIP_LIGHT_SRC} alt="" className="pip-svg-light" width={34} height={34} />
+              </span>
+              <div className="vexp-header-copy">
+                <div className="vexp-header-top">
+                  {video.episode_code && (
+                    <span className="vexp-ep-chip">{video.episode_code}</span>
+                  )}
+                  <span className="vexp-ref-chip">
+                    <bdi dir="ltr">{slideRef}</bdi>
+                  </span>
+                  <span className="vexp-meta-dot" aria-hidden="true">·</span>
+                  <span className="vexp-meta-spec">
+                    <bdi dir="ltr">{formatDurationCompact(effectiveDuration)}</bdi>
+                    {" · "}
+                    <bdi dir="ltr">{video.size_mb.toFixed(1)} MB</bdi>
+                  </span>
+                </div>
+                <h2 id={titleId} className="vexp-title">
+                  {video.title_ar || slideTitle || slideRef}
+                </h2>
               </div>
-              <h2 id={titleId} className="vexp-title">
-                {video.title_ar || slideTitle || slideRef}
-              </h2>
             </div>
-          </div>
 
-          <div className="vexp-header-actions">
-            {returnStack.length > 0 && (
+            <div className="vexp-header-actions">
+              {returnStack.length > 0 && (
+                <button
+                  type="button"
+                  className="vexp-return-btn"
+                  onClick={returnToPrevious}
+                  title={`العودة إلى ${returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}`}
+                >
+                  <span>↩ العودة لـ {returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}</span>
+                </button>
+              )}
               <button
+                ref={closeBtnRef}
                 type="button"
-                className="vexp-return-btn"
-                onClick={returnToPrevious}
-                title={`العودة إلى ${returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}`}
+                className="vexp-close-btn"
+                onClick={onClose}
+                aria-label="إغلاق مشغل الفيديو"
+                title="إغلاق (Esc)"
               >
-                <span>↩ العودة لـ {returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}</span>
+                <Icons.Cross size={18} />
               </button>
-            )}
-            <button
-              ref={closeBtnRef}
-              type="button"
-              className="vexp-close-btn"
-              onClick={onClose}
-              aria-label="إغلاق مشغل الفيديو"
-              title="إغلاق (Esc)"
-            >
-              <Icons.Cross size={18} />
-            </button>
-          </div>
-        </header>
+            </div>
+          </header>
+        )}
 
-        {/* Unobstructed 9:16 Vertical Stage */}
+        {/* Unobstructed 9:16 Vertical Stage (True Edge-to-Edge Cinema Stage in Fullscreen!) */}
         <div className="vexp-stage-wrap">
           <div className="vexp-stage">
             <video
@@ -639,7 +758,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               src={cacheChecked ? activeVideoSrc : undefined}
               playsInline
               preload="auto"
-              onClick={togglePlay}
+              onClick={handleVideoStageClick}
               onDoubleClick={toggleFullscreen}
               onLoadedMetadata={(e) => {
                 const el = e.currentTarget;
@@ -734,47 +853,6 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </div>
             )}
 
-            {/* Interactive Cross-References Sheet (0px height stolen when closed!) */}
-            {refsSheetOpen && liveRefs.length > 0 && (
-              <div className="vexp-refs-sheet" role="region" aria-label="المراجع المذكورة في الحلقة">
-                <div className="vexp-refs-head">
-                  <span>المراجع المذكورة في هذه الحلقة</span>
-                  <button
-                    type="button"
-                    className="vexp-refs-close"
-                    onClick={() => setRefsSheetOpen(false)}
-                    aria-label="إغلاق قائمة المراجع"
-                  >
-                    <Icons.Cross size={14} />
-                  </button>
-                </div>
-                <div className="vexp-refs-list">
-                  {liveRefs.map(({ ref, target }, i) => {
-                    const isNow = activeLiveRef?.ref === ref;
-                    return (
-                      <button
-                        key={`${ref.slug}-${i}`}
-                        type="button"
-                        className={`vexp-ref-row ${isNow ? "is-now" : ""}`}
-                        onClick={() => jumpToReference(target, ref.target_sec ?? 0)}
-                      >
-                        <span className="vexp-ref-row-main">
-                          <span className="vexp-ref-badge-ep">
-                            {target.video.episode_code || target.primaryRef}
-                          </span>
-                          <span className="vexp-ref-row-title">{ref.label_ar}</span>
-                        </span>
-                        <span className="vexp-ref-row-go">
-                          <bdi dir="ltr">{formatDurationCompact(ref.at_sec)}</bdi>
-                          <span>انتقل ←</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* End-of-Episode Next CTA (0px stolen during playback!) */}
             {hasEnded && nextEpisodeTarget && !refsSheetOpen && (
               <div className="vexp-next-overlay">
@@ -787,8 +865,8 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </div>
             )}
 
-            {/* Subtle Center Play Button when paused (never obscures video while playing) */}
-            {!isPlaying && !isBuffering && !hasError && !refsSheetOpen && (
+            {/* Subtle Center Play Button when paused in Normal Mode (Fullscreen uses MX Glass Center Transport!) */}
+            {!isFullscreen && !isPlaying && !isBuffering && !hasError && (
               <button
                 type="button"
                 className="vexp-center-play"
@@ -797,6 +875,268 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               >
                 <Icons.Play size={26} />
               </button>
+            )}
+
+            {/* Brief Seek Pill Feedback (-10s / +10s) */}
+            {seekBadge && (
+              <div className="vexp-seek-toast" aria-live="polite">
+                <bdi dir="ltr">{seekBadge}</bdi>
+              </div>
+            )}
+
+            {/* DEDICATED MX-PLAYER-STYLE AUTO-HIDING GLASS FULLSCREEN HUD */}
+            {isFullscreen && !hasError && (
+              <>
+                {/* Top Frosted Glass Floating Bar */}
+                <div
+                  className={`vexp-fs-top ${fsHudVisible ? "is-visible" : ""}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="vexp-fs-top-meta">
+                    <button
+                      type="button"
+                      className="vexp-glass-orb vexp-glass-orb-sm"
+                      onClick={toggleFullscreen}
+                      aria-label="الخروج من ملء الشاشة"
+                      title="رجوع من ملء الشاشة (Esc / F)"
+                    >
+                      <Icons.Minimize size={16} />
+                    </button>
+                    {video.episode_code && (
+                      <span className="vexp-glass-ep">{video.episode_code}</span>
+                    )}
+                    <h2 id={titleId} className="vexp-fs-title">
+                      {video.title_ar || slideTitle || slideRef}
+                    </h2>
+                  </div>
+
+                  <div className="vexp-fs-top-actions">
+                    {returnStack.length > 0 && (
+                      <button
+                        type="button"
+                        className="vexp-glass-pill is-accent"
+                        onClick={returnToPrevious}
+                      >
+                        <span>↩ العودة لـ {returnStack[returnStack.length - 1].video.episode_code || returnStack[returnStack.length - 1].slideRef}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="vexp-glass-orb vexp-glass-orb-sm"
+                      onClick={onClose}
+                      aria-label="إغلاق المشغل"
+                      title="إغلاق"
+                    >
+                      <Icons.Cross size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Center Frosted Glass Transport Orbs (-10s | Play/Pause | +10s) */}
+                {!isBuffering && (
+                  <div
+                    className={`vexp-fs-center ${fsHudVisible ? "is-visible" : ""}`}
+                    dir="ltr"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="vexp-glass-orb vexp-glass-skip"
+                      onClick={() => handleSkipBy(-10)}
+                      aria-label="رجوع 10 ثوانٍ"
+                      title="رجوع 10 ثوانٍ"
+                    >
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                        <path d="M3 3v5h5" />
+                      </svg>
+                      <span className="vexp-skip-num">10</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vexp-glass-orb vexp-glass-play"
+                      onClick={() => {
+                        togglePlay();
+                        wakeFsHud(true);
+                      }}
+                      aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                    >
+                      {isPlaying ? <Icons.Pause size={28} /> : <Icons.Play size={28} />}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vexp-glass-orb vexp-glass-skip"
+                      onClick={() => handleSkipBy(10)}
+                      aria-label="تقديم 10 ثوانٍ"
+                      title="تقديم 10 ثوانٍ"
+                    >
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                        <path d="M21 3v5h-5" />
+                      </svg>
+                      <span className="vexp-skip-num">10</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Bottom Frosted Glass Floating Dock */}
+                <div
+                  className={`vexp-fs-bottom ${fsHudVisible ? "is-visible" : ""}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Compact Glass References Drawer above timeline (only when user taps المراجع) */}
+                  {refsSheetOpen && liveRefs.length > 0 && (
+                    <div className="vexp-fs-refs-bar" role="region" aria-label="المراجع المذكورة في الحلقة">
+                      <div className="vexp-refs-head">
+                        <span>المراجع المذكورة في هذه الحلقة</span>
+                        <button
+                          type="button"
+                          className="vexp-refs-close"
+                          onClick={() => setRefsSheetOpen(false)}
+                          aria-label="إغلاق قائمة المراجع"
+                        >
+                          <Icons.Cross size={13} />
+                        </button>
+                      </div>
+                      <div className="vexp-refs-list">
+                        {liveRefs.map(({ ref, target }, i) => {
+                          const isNow = activeLiveRef?.ref === ref;
+                          return (
+                            <button
+                              key={`${ref.slug}-${i}`}
+                              type="button"
+                              className={`vexp-ref-row ${isNow ? "is-now" : ""}`}
+                              onClick={() => jumpToReference(target, ref.target_sec ?? 0)}
+                            >
+                              <span className="vexp-ref-row-main">
+                                <span className="vexp-ref-badge-ep">
+                                  {target.video.episode_code || target.primaryRef}
+                                </span>
+                                <span className="vexp-ref-row-title">{ref.label_ar}</span>
+                              </span>
+                              <span className="vexp-ref-row-go">
+                                <bdi dir="ltr">{formatDurationCompact(ref.at_sec)}</bdi>
+                                <span>انتقل ←</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Slim Cinema Progress Bar */}
+                  <div className="vexp-fs-scrub" dir="ltr">
+                    <span className="vexp-fs-time">{formatDurationCompact(currentTime)}</span>
+                    <div className="vexp-range-wrap vexp-fs-range-wrap">
+                      <div className="vexp-range-track vexp-fs-track" aria-hidden="true">
+                        <div
+                          className="vexp-range-buffered"
+                          style={{ width: `${Math.max(bufferedPct, cachedPct)}%` }}
+                        />
+                        <div className="vexp-range-fill vexp-fs-fill" style={{ width: `${progressPct}%` }} />
+                      </div>
+                      <input
+                        type="range"
+                        className="vexp-range vexp-fs-range"
+                        min={0}
+                        max={effectiveDuration}
+                        step={0.05}
+                        value={Math.min(currentTime, effectiveDuration)}
+                        onChange={(e) => {
+                          handleSeek(Number(e.target.value));
+                          wakeFsHud(true);
+                        }}
+                        aria-label="شريط تقدم الفيديو"
+                      />
+                    </div>
+                    <span className="vexp-fs-time">{formatDurationCompact(effectiveDuration)}</span>
+                  </div>
+
+                  {/* Single Sleek Glass Pill Control Row */}
+                  <div className="vexp-fs-pillbar">
+                    <button
+                      type="button"
+                      className={`vexp-glass-pill ${currentSpeed !== 1 ? "is-accent" : ""}`}
+                      onClick={() => {
+                        cycleSpeed();
+                        wakeFsHud(true);
+                      }}
+                      title="تغيير سرعة التشغيل"
+                    >
+                      <bdi dir="ltr">{currentSpeed}x</bdi>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vexp-glass-pill vexp-glass-icon"
+                      onClick={() => {
+                        toggleMute();
+                        wakeFsHud(true);
+                      }}
+                      aria-label={isMuted ? "إلغاء كتم الصوت" : "كتم الصوت"}
+                    >
+                      {isMuted ? <Icons.VolumeMute size={16} /> : <Icons.Volume size={16} />}
+                    </button>
+
+                    {liveRefs.length > 0 && (
+                      <button
+                        type="button"
+                        className={`vexp-glass-pill ${refsSheetOpen || activeLiveRef ? "is-accent" : ""}`}
+                        onClick={() => {
+                          if (!refsSheetOpen && videoRef.current && !videoRef.current.paused) {
+                            videoRef.current.pause();
+                          }
+                          setRefsSheetOpen((o) => !o);
+                          wakeFsHud(false);
+                        }}
+                      >
+                        {activeLiveRef && <span className="vexp-refs-dot" aria-hidden="true" />}
+                        <span>المراجع ({liveRefs.length})</span>
+                      </button>
+                    )}
+
+                    {video.captions_url && (
+                      <button
+                        type="button"
+                        className={`vexp-glass-pill ${captionsOn ? "is-accent" : ""}`}
+                        onClick={() => {
+                          toggleCaptions();
+                          wakeFsHud(true);
+                        }}
+                      >
+                        <Icons.Subtitles size={15} />
+                        <span>{captionsOn ? "الترجمة" : "ترجمة"}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className={`vexp-glass-pill ${dlStatus === "ready" || isBufferedComplete ? "is-ready" : ""}`}
+                      onClick={() => {
+                        handleDownloadAction();
+                        wakeFsHud(true);
+                      }}
+                      title={dlTitle}
+                    >
+                      {dlStatus === "ready" || isBufferedComplete ? (
+                        <Icons.Check size={14} />
+                      ) : (
+                        <Icons.Download size={14} />
+                      )}
+                      <span>
+                        {dlStatus === "downloading"
+                          ? `${displayDlPct}%`
+                          : dlStatus === "ready" || isBufferedComplete
+                            ? "حفظ"
+                            : "تحميل"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
 
             {/* Buffering / Slow-Network Stall Recovery State */}
@@ -843,7 +1183,8 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
           </div>
         </div>
 
-        {/* Dedicated Clean Control Dock (Sits cleanly below the 9:16 stage so Pip is never covered!) */}
+        {/* Dedicated Clean Control Dock (Normal Mode ONLY — Fullscreen uses auto-hiding MX Glass HUD!) */}
+        {!isFullscreen && (
         <div className="vexp-controls">
           {/* Timeline row — LTR strictly for time progression per rtl.md */}
           <div className="vexp-scrub-row" dir="ltr">
@@ -990,7 +1331,49 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Non-Blocking Inline References Drawer cleanly BELOW controls (NEVER covers the video!) */}
+          {refsSheetOpen && liveRefs.length > 0 && (
+            <div className="vexp-refs-drawer" role="region" aria-label="المراجع المذكورة في الحلقة">
+              <div className="vexp-refs-head">
+                <span>المراجع المذكورة في هذه الحلقة</span>
+                <button
+                  type="button"
+                  className="vexp-refs-close"
+                  onClick={() => setRefsSheetOpen(false)}
+                  aria-label="إغلاق قائمة المراجع"
+                >
+                  <Icons.Cross size={13} />
+                </button>
+              </div>
+              <div className="vexp-refs-list">
+                {liveRefs.map(({ ref, target }, i) => {
+                  const isNow = activeLiveRef?.ref === ref;
+                  return (
+                    <button
+                      key={`${ref.slug}-${i}`}
+                      type="button"
+                      className={`vexp-ref-row ${isNow ? "is-now" : ""}`}
+                      onClick={() => jumpToReference(target, ref.target_sec ?? 0)}
+                    >
+                      <span className="vexp-ref-row-main">
+                        <span className="vexp-ref-badge-ep">
+                          {target.video.episode_code || target.primaryRef}
+                        </span>
+                        <span className="vexp-ref-row-title">{ref.label_ar}</span>
+                      </span>
+                      <span className="vexp-ref-row-go">
+                        <bdi dir="ltr">{formatDurationCompact(ref.at_sec)}</bdi>
+                        <span>انتقل ←</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
+        )}
       </div>
     </div>
   );

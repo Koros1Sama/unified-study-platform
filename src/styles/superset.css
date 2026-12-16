@@ -8124,6 +8124,7 @@ html[data-mode="light"] .pip-inline-cta {
   position: relative;
   z-index: 1;
   width: min(100%, 440px);
+  height: min(calc(100dvh - 28px), 840px);
   max-height: calc(100dvh - 28px);
   display: flex;
   flex-direction: column;
@@ -8138,24 +8139,46 @@ html[data-mode="light"] .pip-inline-cta {
 
 .vexp-dialog:fullscreen,
 .vexp-dialog.is-fullscreen {
+  position: fixed;
+  inset: 0;
   width: 100vw;
   max-width: none;
   height: 100dvh;
   max-height: none;
   border-radius: 0;
   border: none;
+  background: #000000;
+  z-index: 2500;
 }
 
 .vexp-dialog:fullscreen .vexp-stage-wrap,
 .vexp-dialog.is-fullscreen .vexp-stage-wrap {
-  padding: 6px;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000000;
 }
 
 .vexp-dialog:fullscreen .vexp-stage,
 .vexp-dialog.is-fullscreen .vexp-stage {
+  width: 100%;
   height: 100%;
   max-height: 100%;
-  border-radius: var(--r-s);
+  max-width: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000000;
+}
+
+.vexp-dialog.is-fullscreen .vexp-caption-layer {
+  inset-block-end: max(18px, env(safe-area-inset-bottom, 0px));
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vexp-dialog.is-fullscreen.is-fs-hud-open .vexp-caption-layer {
+  opacity: 0;
+  transform: translateY(10px);
 }
 
 .vexp-header {
@@ -8252,6 +8275,7 @@ html[data-mode="light"] .pip-inline-cta {
 .vexp-stage-wrap {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8261,8 +8285,8 @@ html[data-mode="light"] .pip-inline-cta {
 
 .vexp-stage {
   position: relative;
-  height: min(68dvh, 660px);
-  max-height: 100%;
+  height: 100%;
+  max-height: min(68dvh, 660px);
   max-width: 100%;
   aspect-ratio: 9 / 16;
   border-radius: var(--r-m);
@@ -8645,11 +8669,13 @@ html[data-mode="light"] .vexp-ctrl-btn.vexp-ctrl-primary:hover {
     padding: 8px;
   }
   .vexp-dialog {
+    height: calc(100dvh - 16px);
     max-height: calc(100dvh - 16px);
     border-radius: var(--r-m);
   }
   .vexp-stage {
-    height: min(62dvh, 540px);
+    height: 100%;
+    max-height: min(62dvh, 540px);
   }
   .vexp-ctrl-btn {
     min-height: 38px;
@@ -9112,21 +9138,356 @@ html[data-mode="light"] .pv-play-btn {
   flex-shrink: 0;
 }
 
-.vexp-refs-sheet {
-  position: absolute;
-  inset-inline: 12px;
-  inset-block-end: 12px;
-  z-index: 8;
-  border-radius: 16px;
-  background: rgba(9, 13, 24, 0.94);
-  border: 1px solid color-mix(in srgb, var(--acc) 45%, rgba(255, 255, 255, 0.16));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 12px;
+/* Non-Blocking Inline References Drawer cleanly BELOW normal controls (NEVER covers the video!) */
+.vexp-refs-drawer {
+  margin-block-start: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--sf2);
+  border: 1px solid color-mix(in srgb, var(--acc) 38%, var(--ln));
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.vexp-refs-drawer .vexp-refs-head {
+  color: var(--ink-m);
+}
+.vexp-refs-drawer .vexp-refs-close {
+  border-color: var(--ln);
+  background: var(--sf);
+  color: var(--ink);
+}
+.vexp-refs-drawer .vexp-ref-row {
+  border-color: var(--ln);
+  background: var(--sf);
+  color: var(--ink);
+}
+.vexp-refs-drawer .vexp-ref-row.is-now {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 14%, var(--sf));
+}
+.vexp-refs-drawer .vexp-ref-row-go {
+  border-top-color: var(--ln-s);
+}
+
+/* ==============================================================================
+   DEDICATED MX-PLAYER-STYLE FROSTED GLASS FULLSCREEN HUD
+   Pure edge-to-edge cinema canvas · Tap-to-toggle · 3s auto-hide · Glass orbs
+   ============================================================================== */
+.vexp-seek-toast {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -150%);
+  z-index: 12;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #ffffff;
+  font-family: var(--fm);
+  font-size: 0.9rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.vexp-fs-top {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  z-index: 10;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 16px 28px;
+  background: linear-gradient(180deg, rgba(2, 6, 16, 0.82) 0%, rgba(2, 6, 16, 0.36) 58%, transparent 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(-14px);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vexp-fs-top.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.vexp-fs-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vexp-fs-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vexp-glass-ep {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #e0f2fe;
+  font-family: var(--fa);
+  font-size: 0.74rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.vexp-fs-title {
+  margin: 0;
+  font-family: var(--fa);
+  font-size: 0.92rem;
+  font-weight: 800;
   color: #f8fafc;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vexp-fs-center {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vexp-fs-center.is-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.vexp-glass-orb {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(12, 18, 34, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 32px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.vexp-glass-orb:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: scale(1.06);
+}
+.vexp-glass-orb:active {
+  transform: scale(0.94);
+}
+.vexp-glass-orb-sm {
+  width: 38px;
+  height: 38px;
+}
+.vexp-glass-play {
+  width: 68px;
+  height: 68px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.32),
+    0 14px 36px rgba(0, 0, 0, 0.55);
+}
+.vexp-glass-skip {
+  width: 50px;
+  height: 50px;
+}
+.vexp-skip-num {
+  position: absolute;
+  font-family: var(--fm);
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #f8fafc;
+  margin-top: 2px;
+}
+
+.vexp-fs-bottom {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 10;
+  padding: 28px 16px max(16px, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(2, 6, 16, 0.88) 0%, rgba(2, 6, 16, 0.5) 62%, transparent 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vexp-fs-bottom.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.vexp-fs-refs-bar {
+  width: min(100%, 420px);
+  border-radius: 16px;
+  padding: 10px 12px;
+  background: rgba(8, 13, 26, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vexp-fs-scrub {
+  width: min(100%, 560px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vexp-fs-time {
+  font-family: var(--fm);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  min-width: 36px;
+  text-align: center;
+}
+.vexp-fs-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.vexp-fs-fill {
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+}
+.vexp-fs-range::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+}
+.vexp-fs-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+}
+
+.vexp-fs-pillbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  max-width: min(100%, 560px);
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: rgba(10, 15, 30, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+
+.vexp-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-family: var(--fa);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.vexp-glass-pill:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+.vexp-glass-pill.vexp-glass-icon {
+  width: 36px;
+  padding: 0;
+}
+.vexp-glass-pill.is-accent {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(125, 211, 252, 0.6);
+  color: #e0f2fe;
+}
+.vexp-glass-pill.is-ready {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+@media (max-width: 480px) {
+  .vexp-fs-pillbar {
+    border-radius: 999px;
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  .vexp-glass-pill {
+    min-height: 34px;
+    padding: 4px 9px;
+    font-size: 0.72rem;
+  }
+  .vexp-glass-pill.vexp-glass-icon {
+    width: 34px;
+  }
+  .vexp-fs-center {
+    gap: 22px;
+  }
+  .vexp-glass-play {
+    width: 60px;
+    height: 60px;
+  }
+  .vexp-glass-skip {
+    width: 44px;
+    height: 44px;
+  }
 }
 .vexp-refs-head {
   display: flex;
