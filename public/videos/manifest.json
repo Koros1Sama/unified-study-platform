@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-16",
+  "updated_at": "2026-12-18",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -36,6 +36,95 @@
           "duration_sec": 6.5,
           "target_sec": 19,
           "label_ar": "الكيوبت والتراكب وقاعدة بورن",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
+    },
+    "alg-00-asymptotic-bounds": {
+      "slug": "alg-00-asymptotic-bounds",
+      "title_ar": "رموز التعقيد التقاربي: Big-O و Big-Ω و Big-Θ ونقاط التقاطع",
+      "subtitle_ar": "دليل الرموز قبل المعادلات: السقف والأرضية والممر، فخ عكس c1 وc2 في L1-S030، تقاطع n=20 وN=60، وقاعدة الجهاز الأسرع 10x",
+      "duration_sec": 153,
+      "size_mb": 2.93,
+      "video_url": "/videos/alg/alg-00-asymptotic-bounds.mp4",
+      "captions_url": "/videos/alg/alg-00-asymptotic-bounds.captions.json",
+      "series_order": 0,
+      "episode_code": "ح0",
+      "prerequisites": [],
+      "references": [],
+      "next_slug": "alg-01-recursion-hanoi-fib"
+    },
+    "alg-01-recursion-hanoi-fib": {
+      "slug": "alg-01-recursion-hanoi-fib",
+      "title_ar": "العودية والمكدس: أبراج هانوي، فيبوناتشي، والعلاقات التكرارية",
+      "subtitle_ar": "مكدس fact(4) بـ 5 استدعاءات مقابل الحلقة O(1)، حركة هانوي (2^n − 1) وتصحيح فخ السبورة 2^(n-1)، وشجرة فيبوناتشي O(2^n)",
+      "duration_sec": 164,
+      "size_mb": 2.86,
+      "video_url": "/videos/alg/alg-01-recursion-hanoi-fib.mp4",
+      "captions_url": "/videos/alg/alg-01-recursion-hanoi-fib.captions.json",
+      "series_order": 1,
+      "episode_code": "ح1",
+      "prerequisites": [
+        "alg-00-asymptotic-bounds"
+      ],
+      "references": [
+        {
+          "slug": "alg-00-asymptotic-bounds",
+          "at_sec": 15.99,
+          "duration_sec": 6.5,
+          "target_sec": 18,
+          "label_ar": "رموز التعقيد التقاربي O و Ω و Θ",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-02-brute-force"
+    },
+    "alg-02-brute-force": {
+      "slug": "alg-02-brute-force",
+      "title_ar": "القوة الغاشمة: Selection Sort ومطابقة النصوص وكثيرة الحدود",
+      "subtitle_ar": "تتبّع [7, 5, 4, 2] وفخ عدم الاستقرار [4a, 4b, 2]، زحف NOT فوق NOBODY_NOTICE وفخ return -1، وهورنر بـ n ضربات",
+      "duration_sec": 155,
+      "size_mb": 2.66,
+      "video_url": "/videos/alg/alg-02-brute-force.mp4",
+      "captions_url": "/videos/alg/alg-02-brute-force.captions.json",
+      "series_order": 2,
+      "episode_code": "ح2",
+      "prerequisites": [
+        "alg-00-asymptotic-bounds"
+      ],
+      "references": [
+        {
+          "slug": "alg-00-asymptotic-bounds",
+          "at_sec": 13.63,
+          "duration_sec": 6.5,
+          "target_sec": 30,
+          "label_ar": "رموز التعقيد التقاربي O و Ω و Θ",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-03-exhaustive-search"
+    },
+    "alg-03-exhaustive-search": {
+      "slug": "alg-03-exhaustive-search",
+      "title_ar": "البحث الشامل: البائع المتجول وحقيبة الظهر والتخصيص",
+      "subtitle_ar": "حسم الثلاثي التوافقي بأرقام السلايدات: TSP (6 جولات = 17)، Knapsack (16 مجموعة = 80$)، Assignment (24 تبديل = 13) وبديل هنغاريا O(n³)",
+      "duration_sec": 165,
+      "size_mb": 3.03,
+      "video_url": "/videos/alg/alg-03-exhaustive-search.mp4",
+      "captions_url": "/videos/alg/alg-03-exhaustive-search.captions.json",
+      "series_order": 3,
+      "episode_code": "ح3",
+      "prerequisites": [
+        "alg-02-brute-force"
+      ],
+      "references": [
+        {
+          "slug": "alg-02-brute-force",
+          "at_sec": 14.89,
+          "duration_sec": 6.5,
+          "target_sec": 12,
+          "label_ar": "القوة الغاشمة: Selection Sort والنصوص وهورنر",
           "kind": "recap"
         }
       ],
@@ -632,6 +721,46 @@
       "L3-S006": "phy-02-pauli-gates",
       "L3-S007": "phy-02-pauli-gates",
       "L3-S008": "phy-02-pauli-gates"
+    },
+    "alg": {
+      "L1-S017": "alg-00-asymptotic-bounds",
+      "L1-S022": "alg-00-asymptotic-bounds",
+      "L1-S023": "alg-00-asymptotic-bounds",
+      "L1-S024": "alg-00-asymptotic-bounds",
+      "L1-S025": "alg-00-asymptotic-bounds",
+      "L1-S027": "alg-00-asymptotic-bounds",
+      "L1-S030": "alg-00-asymptotic-bounds",
+      "L1-S034": "alg-00-asymptotic-bounds",
+      "L1-S035": "alg-00-asymptotic-bounds",
+      "L1-S042": "alg-00-asymptotic-bounds",
+      "L1-S049": "alg-00-asymptotic-bounds",
+      "L2-S004": "alg-01-recursion-hanoi-fib",
+      "L2-S007": "alg-01-recursion-hanoi-fib",
+      "L2-S015": "alg-01-recursion-hanoi-fib",
+      "L2-S021": "alg-01-recursion-hanoi-fib",
+      "L2-S022": "alg-01-recursion-hanoi-fib",
+      "L2-S023": "alg-01-recursion-hanoi-fib",
+      "L2-S024": "alg-01-recursion-hanoi-fib",
+      "L2-S026": "alg-01-recursion-hanoi-fib",
+      "L2-S028": "alg-01-recursion-hanoi-fib",
+      "L3-S003": "alg-02-brute-force",
+      "L3-S004": "alg-02-brute-force",
+      "L3-S005": "alg-02-brute-force",
+      "L3-S006": "alg-02-brute-force",
+      "L3-S007": "alg-02-brute-force",
+      "L3-S008": "alg-02-brute-force",
+      "L3-S009": "alg-02-brute-force",
+      "L3-S010": "alg-02-brute-force",
+      "L3-S011": "alg-02-brute-force",
+      "L3-S013": "alg-02-brute-force",
+      "L3-S015": "alg-03-exhaustive-search",
+      "L3-S016": "alg-03-exhaustive-search",
+      "L3-S017": "alg-03-exhaustive-search",
+      "L3-S018": "alg-03-exhaustive-search",
+      "L3-S019": "alg-03-exhaustive-search",
+      "L3-S020": "alg-03-exhaustive-search",
+      "L3-S021": "alg-03-exhaustive-search",
+      "L3-S022": "alg-03-exhaustive-search"
     }
   }
 }
