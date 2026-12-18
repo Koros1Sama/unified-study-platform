@@ -6,12 +6,15 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { LectureSourceBar } from "../common/LectureSourceBar";
 import { useFitTables } from "../../lib/useFitTables";
 import { matchesNormalizedTerms, sanitizeStudyHtml } from "../../lib/textUtils";
-import type { InteractiveLink, SummaryBlock, TheoreticalSummaryData } from "../../types";
+import type { InteractiveLink, Lecture, SubjectMeta, SummaryBlock, TheoreticalSummaryData } from "../../types";
 
 interface TheoreticalSummaryViewProps {
   data?: TheoreticalSummaryData;
+  subjectMeta?: SubjectMeta | null;
+  lectures?: Lecture[];
   reviewedParts?: string[];
   onToggleReviewed?: (partId: string) => void;
   activeLectureId?: string;
@@ -65,6 +68,8 @@ function blockText(block: SummaryBlock): string {
 
 export const TheoreticalSummaryView: React.FC<TheoreticalSummaryViewProps> = ({
   data,
+  subjectMeta = null,
+  lectures = [],
   reviewedParts = [],
   onToggleReviewed,
   activeLectureId,
@@ -256,6 +261,8 @@ export const TheoreticalSummaryView: React.FC<TheoreticalSummaryViewProps> = ({
         <h1>{data.title_ar}</h1>
         {data.sub_ar && <p className="sub">{data.sub_ar}</p>}
       </div>
+
+      <LectureSourceBar subjectMeta={subjectMeta} lectures={lectures} mode="subject" />
 
       <div className="em-progress">
         <div className="em-progress-text">

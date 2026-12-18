@@ -6,10 +6,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { LectureSourceBar } from "../common/LectureSourceBar";
 import { CramInteractiveWidget } from "./CramInteractiveWidget";
 import { useFitTables } from "../../lib/useFitTables";
 import { matchesNormalizedTerms, sanitizeStudyHtml } from "../../lib/textUtils";
 import type {
+  Lecture,
+  SubjectMeta,
   SummaryOfSummaryData,
   SummaryOfSummarySection,
   TfTrapItem
@@ -17,6 +20,8 @@ import type {
 
 interface SummaryOfSummaryViewProps {
   data?: SummaryOfSummaryData;
+  subjectMeta?: SubjectMeta | null;
+  lectures?: Lecture[];
   reviewedSections?: string[];
   onToggleReviewed?: (sectionId: string) => void;
   onJumpToSlide: (ref: string) => void;
@@ -61,6 +66,8 @@ function sectionSearchBlob(section: SummaryOfSummarySection): string {
 
 export const SummaryOfSummaryView: React.FC<SummaryOfSummaryViewProps> = ({
   data,
+  subjectMeta = null,
+  lectures = [],
   reviewedSections = [],
   onToggleReviewed,
   onJumpToSlide
@@ -157,6 +164,8 @@ export const SummaryOfSummaryView: React.FC<SummaryOfSummaryViewProps> = ({
         </h1>
         {data.sub_ar && <p id="emSub" className="sub">{data.sub_ar}</p>}
       </div>
+
+      <LectureSourceBar subjectMeta={subjectMeta} lectures={lectures} mode="subject" />
 
       {data.doctor_tips && data.doctor_tips.length > 0 && (
         <div className="em-doctips">

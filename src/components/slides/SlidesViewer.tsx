@@ -12,6 +12,7 @@ import { VideoExplainerModal } from "./VideoExplainerModal";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { Icons } from "../icons/SvgIcons";
+import { LectureSourceBar } from "../common/LectureSourceBar";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
 import {
   getSlideVideoEntry,
@@ -35,11 +36,13 @@ import type {
   Lecture,
   SlideImageMode,
   SlideItem,
-  SmartBandTrigger
+  SmartBandTrigger,
+  SubjectMeta
 } from "../../types";
 
 interface SlidesViewerProps {
   subjectCode?: string;
+  subjectMeta?: SubjectMeta | null;
   lectures: Lecture[];
   slides: SlideItem[];
   glossary?: GlossaryData | null;
@@ -65,6 +68,7 @@ const LOAD_MORE_STEP = 30;
 
 export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   subjectCode = "default",
+  subjectMeta = null,
   lectures,
   slides,
   glossary = null,
@@ -856,6 +860,13 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
           </div>
         </div>
       )}
+
+      <LectureSourceBar
+        subjectMeta={subjectMeta}
+        lecture={activeLectureId === "all" ? null : activeLecture}
+        lectures={lectures}
+        mode={activeLectureId === "all" ? "subject" : "lecture"}
+      />
 
       {/* شريط التحكم الموحد والهادئ (تصفية + ترجمة + شرح + راحة العين للجميع + تخطيط الكتاب على الحاسوب فقط) */}
       <div className="slides-unified-bar">

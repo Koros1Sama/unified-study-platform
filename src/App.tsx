@@ -1700,6 +1700,7 @@ export const App: React.FC = () => {
                   <SlidesViewer
                     key={currentSubjectCode}
                     subjectCode={currentSubjectCode}
+                    subjectMeta={currentSubjectMeta}
                     pageLayout={currentSubjectMeta.page_layout}
                     lectures={bundle?.lectures || []}
                     slides={bundle?.slides || []}
@@ -1747,6 +1748,8 @@ export const App: React.FC = () => {
                   <TheoreticalSummaryView
                     key={currentSubjectCode}
                     data={bundle?.summary}
+                    subjectMeta={currentSubjectMeta}
+                    lectures={bundle?.lectures || []}
                     reviewedParts={userProgress?.reviewed_parts || []}
                     onToggleReviewed={handleToggleReviewedPart}
                     activeLectureId={activeLectureId}
@@ -1760,6 +1763,8 @@ export const App: React.FC = () => {
                   <SummaryOfSummaryView
                     key={currentSubjectCode}
                     data={bundle?.emergency}
+                    subjectMeta={currentSubjectMeta}
+                    lectures={bundle?.lectures || []}
                     reviewedSections={userProgress?.reviewed_sections || []}
                     onToggleReviewed={handleToggleReviewedSection}
                     onJumpToSlide={handleJumpToSlide}

@@ -6,6 +6,13 @@
 export type SubjectCode = string;
 export type SubjectTrack = "theory" | "practical";
 
+export interface SourceRef {
+  label: string;
+  url?: string;
+  kind?: "official" | "summary" | "board" | "post" | "reference";
+  note?: string;
+}
+
 export interface SubjectMeta {
   code: string;
   name_ar: string;
@@ -28,6 +35,10 @@ export interface SubjectMeta {
   arabic_only?: boolean;
   source_language?: "ar" | "en" | "mixed";
   page_layout?: "slides" | "book";
+  source_channel_url?: string;
+  source_channel_label?: string;
+  source_exam_note?: string;
+  source_exam_url?: string;
 }
 
 export interface Lecture {
@@ -37,6 +48,10 @@ export interface Lecture {
   title_en: string;
   sort_order: number;
   slides_count: number;
+  source_file?: string;
+  source_url?: string;
+  source_caption?: string;
+  source_refs?: SourceRef[];
 }
 
 export interface SlideItem {
