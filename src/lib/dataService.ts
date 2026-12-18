@@ -273,6 +273,19 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     icon_name: "layers",
     is_active: true,
     page_layout: "slides"
+  },
+  {
+    code: "alg",
+    name_ar: "الخوارزميات والتحليل",
+    name_en: "Algorithms & Analysis",
+    term: 2,
+    professor_name: "د. هبة المروعي",
+    accent_color: "#14b8a6",
+    icon_name: "brain",
+    track: "theory",
+    is_active: true,
+    arabic_only: false,
+    page_layout: "slides"
   }
 ];
 

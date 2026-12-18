@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 16;
+const BUNDLE_VERSION = 17;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -129,6 +129,19 @@ const SUBJECTS = {
     icon_name: "layers",
     term: 2,
     page_layout: "slides"
+  },
+  alg: {
+    code: "alg",
+    dir: "ALG_Viewer",
+    name_ar: "الخوارزميات والتحليل",
+    name_en: "Algorithms & Analysis",
+    professor_name: "د. هبة المروعي",
+    accent_color: "#14b8a6",
+    icon_name: "brain",
+    track: "theory",
+    term: 2,
+    page_layout: "slides",
+    arabic_only: false
   }
 };
 

@@ -9,6 +9,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
 import { useFitTables } from "../../lib/useFitTables";
 import {
+  AlgGrowthStudio,
+  AlgRecurrenceStudio,
+  AlgTraceStudio,
   CgLineRasterStudio,
   CompParsersStudio,
   CompPhasesStudio,
@@ -145,6 +148,23 @@ const CG_STUDIOS: StudioMeta[] = [
   }
 ];
 
+const ALG_STUDIOS: StudioMeta[] = [
+  {
+    id: "alg_complexity",
+    title: "مختبر النمو التقاربي ونقاط التقاطع (Big-O / Ω / Θ)",
+    desc: "قارن منحنيات 100n^2 مقابل 5n^3 و3n مقابل 0.05n^2 وn^2 مقابل 2^n تفاعلياً مع حساب نقطة التقاطع.",
+    ref: "L1-S034",
+    tabs: ["alg_growth"]
+  },
+  {
+    id: "alg_bruteforce",
+    title: "مختبر العلاقات التكرارية وتتبع Brute Force",
+    desc: "حل العلاقات التكرارية (هانوي، فيبوناتشي، البحث الثنائي) بالتعويض الخلفي وتتبع Selection Sort وString Matching.",
+    ref: "L2-S023",
+    tabs: ["alg_recurrence", "alg_trace"]
+  }
+];
+
 function caesar(text: string, shift: number): string {
   return text.replace(/[a-z]/gi, (char) => {
     const base = char <= "Z" ? 65 : 97;
@@ -211,6 +231,10 @@ function normalizeStudioForSubject(subjectCode: string, id?: string): string | u
   if (subjectCode === "mad") return "mad_flutter";
   if (subjectCode === "comp") return "comp_pipeline";
   if (subjectCode === "cg") return "cg_raster";
+  if (subjectCode === "alg") {
+    if (/rec|hanoi|fib|brute|sort|string|trace|l2|l3/.test(lower)) return "alg_bruteforce";
+    return "alg_complexity";
+  }
   return undefined;
 }
 
@@ -252,6 +276,8 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
       ? COMP_STUDIOS
       : subjectCode === "cg"
       ? CG_STUDIOS
+      : subjectCode === "alg"
+      ? ALG_STUDIOS
       : [];
   const normalizedId = normalizeStudioForSubject(subjectCode, initialStudioId);
   const initial = studios.find((studio) => studio.id === normalizedId) || studios[0];
@@ -379,6 +405,9 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
         {current.id === "comp_pipeline" && currentTab === "comp_phases" && <CompPhasesStudio />}
         {current.id === "comp_pipeline" && currentTab === "comp_parsers" && <CompParsersStudio />}
         {current.id === "cg_raster" && <CgLineRasterStudio />}
+        {current.id === "alg_complexity" && <AlgGrowthStudio />}
+        {current.id === "alg_bruteforce" && currentTab === "alg_recurrence" && <AlgRecurrenceStudio />}
+        {current.id === "alg_bruteforce" && currentTab === "alg_trace" && <AlgTraceStudio />}
       </div>
     </div>
   );
@@ -407,7 +436,10 @@ function studioTabLabel(tab: string): string {
     flutter_lifecycle: "دورة حياة StatefulWidget",
     comp_phases: "مراحل المترجم الست",
     comp_parsers: "مقارنة LL(1) و LR",
-    cg_line: "DDA مقابل Bresenham"
+    cg_line: "DDA مقابل Bresenham",
+    alg_growth: "مقارنة المنحنيات ونقاط التقاطع",
+    alg_recurrence: "التعويض الخلفي للعلاقات",
+    alg_trace: "تتبع Selection Sort و String Match"
   };
   return map[tab] || tab;
 }
