@@ -19,8 +19,11 @@ import {
   MadLifecycleStudio
 } from "./Term2Studios";
 
+import type { SubjectMeta } from "../../types";
+
 interface ConceptStudiosProps {
   subjectCode: string;
+  subjectMeta?: SubjectMeta | null;
   initialStudioId?: string;
   initialTabId?: string;
   onReturnToSummary?: () => void;
@@ -256,6 +259,7 @@ function normalizeTabForStudio(tab: string | undefined, tabs: string[]): string 
 
 export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
   subjectCode,
+  subjectMeta,
   initialStudioId,
   initialTabId,
   onReturnToSummary,
@@ -326,6 +330,43 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
           <span>العودة إلى الملخص</span>
         </button>
       )}
+
+      {(subjectMeta?.external_tools || [])
+        .filter((t) => Boolean(t.label) && /^https?:\/\//i.test(t.url || ""))
+        .map((tool, idx) => (
+          <div
+            key={`${tool.url}-${idx}`}
+            className="model-origin lecture-source-bar"
+            style={{ marginBottom: 14, borderColor: "var(--acc)" }}
+          >
+            <div className="model-origin-desc">
+              <span className="model-origin-tag">
+                <Icons.Interactive size={13} />
+                <span>أداة مساندة خارجية{tool.badge ? ` (${tool.badge})` : ""}</span>
+              </span>
+              <strong>{tool.label}</strong>
+              {tool.description && <span>{tool.description}</span>}
+              {tool.credit && <span style={{ opacity: 0.85 }}>{tool.credit}</span>}
+            </div>
+            <div className="model-origin-links">
+              <a
+                href={tool.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="model-origin-link"
+                style={{
+                  background: "var(--acc)",
+                  borderColor: "var(--acc)",
+                  color: "#0b1120",
+                  fontWeight: 800
+                }}
+              >
+                <Icons.Jump size={12} />
+                <span>فتح المحاكي الخارجي</span>
+              </a>
+            </div>
+          </div>
+        ))}
 
       <div className="studio-grid">
         {studios.map((studio) => (

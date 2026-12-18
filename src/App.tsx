@@ -1931,6 +1931,7 @@ export const App: React.FC = () => {
                     <ConceptStudios
                       key={currentSubjectCode}
                       subjectCode={currentSubjectCode}
+                      subjectMeta={bundle?.meta}
                       initialStudioId={targetStudioId}
                       initialTabId={targetTabId}
                       onReturnToSummary={lastViewBeforeJump ? handleReturnFromInteractive : undefined}

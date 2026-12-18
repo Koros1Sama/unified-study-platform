@@ -13,6 +13,14 @@ export interface SourceRef {
   note?: string;
 }
 
+export interface ExternalToolLink {
+  label: string;
+  url: string;
+  description?: string;
+  credit?: string;
+  badge?: string;
+}
+
 export interface SubjectMeta {
   code: string;
   name_ar: string;
@@ -39,6 +47,7 @@ export interface SubjectMeta {
   source_channel_label?: string;
   source_exam_note?: string;
   source_exam_url?: string;
+  external_tools?: ExternalToolLink[];
 }
 
 export interface Lecture {

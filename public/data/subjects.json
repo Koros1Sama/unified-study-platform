@@ -13,7 +13,7 @@
     "lectures_count": 8,
     "questions_count": 226,
     "tables_count": 28,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -31,7 +31,7 @@
     "lectures_count": 6,
     "questions_count": 445,
     "tables_count": 1,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "theory-only"
   },
@@ -49,7 +49,7 @@
     "lectures_count": 6,
     "questions_count": 956,
     "tables_count": 29,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": true,
     "lab_url": "https://koros1sama.github.io/sec-lab-viewer/",
     "lab_title": "ملحق معمل أمن المعلومات",
@@ -69,7 +69,7 @@
     "lectures_count": 9,
     "questions_count": 808,
     "tables_count": 21,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -88,7 +88,7 @@
     "lectures_count": 6,
     "questions_count": 219,
     "tables_count": 20,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -105,7 +105,7 @@
     "lectures_count": 15,
     "questions_count": 90,
     "tables_count": 18,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full",
     "page_layout": "book"
@@ -124,7 +124,7 @@
     "lectures_count": 16,
     "questions_count": 80,
     "tables_count": 16,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -142,7 +142,7 @@
     "lectures_count": 13,
     "questions_count": 104,
     "tables_count": 16,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -160,7 +160,7 @@
     "lectures_count": 2,
     "questions_count": 50,
     "tables_count": 10,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full"
   },
@@ -179,12 +179,21 @@
     "lectures_count": 3,
     "questions_count": 102,
     "tables_count": 14,
-    "bundle_version": 18,
+    "bundle_version": 19,
     "has_lab": false,
     "data_status": "full",
     "source_channel_url": "https://t.me/c/2333768205/3662",
     "source_channel_label": "اللجنة العلمية CS25 — توبك الخوارزميات والتحليل (3.2)",
     "source_exam_note": "اختبار 20 ديسمبر (الساعة 8 في المدرج) — إلى محاضرة Brute Force",
-    "source_exam_url": "https://t.me/c/2333768205/3662/3888"
+    "source_exam_url": "https://t.me/c/2333768205/3662/3888",
+    "external_tools": [
+      {
+        "label": "محاكي AlgoVision التفاعلي",
+        "url": "https://algovision-exam.vercel.app",
+        "description": "20 محاكياً تفاعلياً لنطاق اختبار د. هبة مع وضع التوقّع وورقة المراجعة PDF.",
+        "credit": "فكرة وتصميم الأصل: م. محمد اللعساني · التطوير ونسخة الاختبار: عبدالرحمن المخلافي",
+        "badge": "20 محاكياً"
+      }
+    ]
   }
 ]

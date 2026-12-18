@@ -112,8 +112,11 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
   const hasChannel = Boolean(subjectMeta?.source_channel_label || isSafeExternalUrl(subjectMeta?.source_channel_url));
   const hasExam = Boolean(subjectMeta?.source_exam_note || isSafeExternalUrl(subjectMeta?.source_exam_url));
   const lectureSources = lectures.filter((l) => Boolean(l.source_file) || isSafeExternalUrl(l.source_url));
+  const externalTools = (subjectMeta?.external_tools || []).filter(
+    (t) => Boolean(t.label) && isSafeExternalUrl(t.url)
+  );
 
-  if (!hasChannel && !hasExam && lectureSources.length === 0) {
+  if (!hasChannel && !hasExam && lectureSources.length === 0 && externalTools.length === 0) {
     return null;
   }
 
@@ -129,6 +132,25 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
       </div>
 
       <div className="model-origin-links">
+        {externalTools.map((tool, idx) => (
+          <a
+            key={`${tool.url}-${idx}`}
+            href={tool.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="model-origin-link"
+            style={{
+              background: "var(--acc-g)",
+              borderColor: "var(--acc)",
+              color: "var(--acc)",
+              fontWeight: 700
+            }}
+            title={tool.credit || tool.description || tool.label}
+          >
+            <Icons.Interactive size={12} />
+            <span>{tool.label}</span>
+          </a>
+        ))}
         {isSafeExternalUrl(subjectMeta?.source_channel_url) && (
           <a
             href={subjectMeta.source_channel_url}
