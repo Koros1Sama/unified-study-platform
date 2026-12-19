@@ -256,6 +256,92 @@
         }
       ],
       "next_slug": null
+    },
+    "alg-exam-heba-p1": {
+      "slug": "alg-exam-heba-p1",
+      "title_ar": "حل نموذج د. هبة — السؤال الأول (صح أو خطأ)",
+      "subtitle_ar": "حل وشرح 5 فقرات من الورقة الأصلية مباشرةً مع الكتابة التدريجية فوق النموذج وتصحيح الفخاخ",
+      "duration_sec": 217,
+      "size_mb": 4.23,
+      "video_url": "/videos/alg/alg-exam-heba-p1.mp4",
+      "captions_url": "/videos/alg/alg-exam-heba-p1.captions.json",
+      "series_order": 9,
+      "episode_code": "ن1-أ",
+      "prerequisites": [
+        "alg-00-asymptotic-bounds",
+        "alg-m2-loops"
+      ],
+      "references": [
+        {
+          "slug": "alg-00-asymptotic-bounds",
+          "at_sec": 33.48,
+          "duration_sec": 6.5,
+          "target_sec": 25,
+          "label_ar": "رموز التعقيد التقاربي (ح0)",
+          "kind": "recap"
+        },
+        {
+          "slug": "alg-m2-loops",
+          "at_sec": 101.68,
+          "duration_sec": 6.5,
+          "target_sec": 45,
+          "label_ar": "تحليل الحلقات والمجاميع (م2)",
+          "kind": "recap"
+        },
+        {
+          "slug": "alg-01-recursion-hanoi-fib",
+          "at_sec": 179.73,
+          "duration_sec": 6.5,
+          "target_sec": 15,
+          "label_ar": "أساسيات الاستدعاء الذاتي (ح1)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-exam-heba-p2"
+    },
+    "alg-exam-heba-p2": {
+      "slug": "alg-exam-heba-p2",
+      "title_ar": "حل نموذج د. هبة — السؤال الثاني (أربع مسائل)",
+      "subtitle_ar": "حل وشرح Selection Sort تنازلياً وString Matching (17 مقارنة وفق L3-S007) وKnapsack ودالة العد التكراري L2-S018",
+      "duration_sec": 197,
+      "size_mb": 3.86,
+      "video_url": "/videos/alg/alg-exam-heba-p2.mp4",
+      "captions_url": "/videos/alg/alg-exam-heba-p2.captions.json",
+      "series_order": 10,
+      "episode_code": "ن1-ب",
+      "prerequisites": [
+        "alg-exam-heba-p1",
+        "alg-m3-recurrences",
+        "alg-m4-brute-traces",
+        "alg-m5-exhaustive-tables"
+      ],
+      "references": [
+        {
+          "slug": "alg-m4-brute-traces",
+          "at_sec": 26.27,
+          "duration_sec": 6.5,
+          "target_sec": 20,
+          "label_ar": "تتبّع القوة الغاشمة (م4)",
+          "kind": "recap"
+        },
+        {
+          "slug": "alg-m5-exhaustive-tables",
+          "at_sec": 115.64,
+          "duration_sec": 6.5,
+          "target_sec": 50,
+          "label_ar": "جداول البحث الشامل (م5)",
+          "kind": "recap"
+        },
+        {
+          "slug": "alg-m3-recurrences",
+          "at_sec": 155.34,
+          "duration_sec": 6.5,
+          "target_sec": 20,
+          "label_ar": "المعادلات التكرارية (م3)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
     }
   },
   "subjects": {
@@ -861,8 +947,8 @@
       "L1-S035": "alg-00-asymptotic-bounds",
       "L1-S042": "alg-00-asymptotic-bounds",
       "L1-S049": "alg-00-asymptotic-bounds",
-      "L2-S004": "alg-01-recursion-hanoi-fib",
-      "L2-S007": "alg-01-recursion-hanoi-fib",
+      "L2-S004": "alg-exam-heba-p1",
+      "L2-S007": "alg-exam-heba-p1",
       "L2-S015": "alg-01-recursion-hanoi-fib",
       "L2-S021": "alg-01-recursion-hanoi-fib",
       "L2-S022": "alg-01-recursion-hanoi-fib",
@@ -870,11 +956,11 @@
       "L2-S024": "alg-01-recursion-hanoi-fib",
       "L2-S026": "alg-01-recursion-hanoi-fib",
       "L2-S028": "alg-01-recursion-hanoi-fib",
-      "L3-S003": "alg-02-brute-force",
+      "L3-S003": "alg-exam-heba-p2",
       "L3-S004": "alg-02-brute-force",
       "L3-S005": "alg-02-brute-force",
       "L3-S006": "alg-02-brute-force",
-      "L3-S007": "alg-02-brute-force",
+      "L3-S007": "alg-exam-heba-p2",
       "L3-S008": "alg-02-brute-force",
       "L3-S009": "alg-02-brute-force",
       "L3-S010": "alg-02-brute-force",
@@ -883,7 +969,7 @@
       "L3-S015": "alg-03-exhaustive-search",
       "L3-S016": "alg-03-exhaustive-search",
       "L3-S017": "alg-03-exhaustive-search",
-      "L3-S018": "alg-03-exhaustive-search",
+      "L3-S018": "alg-exam-heba-p2",
       "L3-S019": "alg-03-exhaustive-search",
       "L3-S020": "alg-03-exhaustive-search",
       "L3-S021": "alg-03-exhaustive-search",
@@ -896,7 +982,7 @@
       "L1-S046": "alg-m2-loops",
       "L1-S047": "alg-m2-loops",
       "L1-S048": "alg-m2-loops",
-      "L2-S003": "alg-m2-loops",
+      "L2-S003": "alg-exam-heba-p1",
       "L2-S005": "alg-m2-loops",
       "L2-S006": "alg-m2-loops",
       "L2-S008": "alg-m3-recurrences",
@@ -909,7 +995,9 @@
       "L3-S001": "alg-m4-brute-traces",
       "L3-S002": "alg-m4-brute-traces",
       "L3-S012": "alg-m4-brute-traces",
-      "L3-S014": "alg-m5-exhaustive-tables"
+      "L3-S014": "alg-m5-exhaustive-tables",
+      "L1-S038": "alg-exam-heba-p1",
+      "L2-S018": "alg-exam-heba-p2"
     }
   }
 }
