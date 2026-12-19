@@ -129,6 +129,133 @@
         }
       ],
       "next_slug": null
+    },
+    "alg-m1-proofs": {
+      "slug": "alg-m1-proofs",
+      "title_ar": "حل مسائل الإثبات الرسمي: Big-O و Big-Ω و Big-Θ بالتعريف",
+      "subtitle_ar": "كتابة إثبات c و n0 سطراً بسطر: 2n+10، 40sin(N)+4N²، 0.3n²−2n، ½n(n+1)، 10n²، وتصحيح فخ L1-S030",
+      "duration_sec": 190,
+      "size_mb": 3.58,
+      "video_url": "/videos/alg/alg-m1-proofs.mp4",
+      "captions_url": "/videos/alg/alg-m1-proofs.captions.json",
+      "series_order": 4,
+      "episode_code": "م1",
+      "prerequisites": [
+        "alg-00-asymptotic-bounds"
+      ],
+      "references": [
+        {
+          "slug": "alg-00-asymptotic-bounds",
+          "at_sec": 5.33,
+          "duration_sec": 6.5,
+          "target_sec": 30,
+          "label_ar": "مفاهيم رموز التعقيد التقاربي (ح0)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-m2-loops"
+    },
+    "alg-m2-loops": {
+      "slug": "alg-m2-loops",
+      "title_ar": "تحليل الحلقات والكود والخطة الخماسية لغير العودية",
+      "subtitle_ar": "تطبيق قواعد الجمع والضرب و max على L1-S046/S048، وMaxElement وUniqueElements وضرب المصفوفات (تصحيح L2-S007) وBinaryDigits",
+      "duration_sec": 153,
+      "size_mb": 2.76,
+      "video_url": "/videos/alg/alg-m2-loops.mp4",
+      "captions_url": "/videos/alg/alg-m2-loops.captions.json",
+      "series_order": 5,
+      "episode_code": "م2",
+      "prerequisites": [
+        "alg-m1-proofs"
+      ],
+      "references": [
+        {
+          "slug": "alg-m1-proofs",
+          "at_sec": 4.84,
+          "duration_sec": 6.5,
+          "target_sec": 36,
+          "label_ar": "إثباتات التعريف الرسمي O و Ω و Θ (م1)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-m3-recurrences"
+    },
+    "alg-m3-recurrences": {
+      "slug": "alg-m3-recurrences",
+      "title_ar": "حل العلاقات التكرارية بالتعويض الخلفي: السبورتان #3790 و #3841 وتدريبات #3857",
+      "subtitle_ar": "توسيع سطراً بسطر لجميع الأنماط الستة: T(n-1)+1، T(n-1)+n، هانوي 2M(n-1)+1، 3T(n-1)+1، T(n/2)+1، و 2T(n/2)+n",
+      "duration_sec": 166,
+      "size_mb": 3.08,
+      "video_url": "/videos/alg/alg-m3-recurrences.mp4",
+      "captions_url": "/videos/alg/alg-m3-recurrences.captions.json",
+      "series_order": 6,
+      "episode_code": "م3",
+      "prerequisites": [
+        "alg-01-recursion-hanoi-fib",
+        "alg-m2-loops"
+      ],
+      "references": [
+        {
+          "slug": "alg-01-recursion-hanoi-fib",
+          "at_sec": 6.68,
+          "duration_sec": 6.5,
+          "target_sec": 66,
+          "label_ar": "العودية وأبراج هانوي وفيبوناتشي (ح1)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-m4-brute-traces"
+    },
+    "alg-m4-brute-traces": {
+      "slug": "alg-m4-brute-traces",
+      "title_ar": "جداول تتبع القوة الغاشمة الكاملة: السبورات #3859 إلى #3864",
+      "subtitle_ar": "تتبّع ورقي كامل لـ Selection Sort ([7,5,4,2] و [8,3,6,1]) ومطابقة النصوص (ABABCABAB و AAAAAH) وكثيرة الحدود (#3864 و #3860)",
+      "duration_sec": 169,
+      "size_mb": 3.21,
+      "video_url": "/videos/alg/alg-m4-brute-traces.mp4",
+      "captions_url": "/videos/alg/alg-m4-brute-traces.captions.json",
+      "series_order": 7,
+      "episode_code": "م4",
+      "prerequisites": [
+        "alg-02-brute-force"
+      ],
+      "references": [
+        {
+          "slug": "alg-02-brute-force",
+          "at_sec": 8.64,
+          "duration_sec": 6.5,
+          "target_sec": 35,
+          "label_ar": "مفاهيم القوة الغاشمة وهورنر (ح2)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": "alg-m5-exhaustive-tables"
+    },
+    "alg-m5-exhaustive-tables": {
+      "slug": "alg-m5-exhaustive-tables",
+      "title_ar": "جداول البحث الشامل الكاملة: الجولات الست، 16 مجموعة، ومصفوفة التخصيص",
+      "subtitle_ar": "حلّ ورقي شامل لكل الفضاء التوافقي: TSP (6 جولات)، حقيبة الظهر 0/1 (0000 حتى 1111)، والتخصيص 4×4 (2,1,3,4 = 13) وبديل هنغاريا",
+      "duration_sec": 158,
+      "size_mb": 2.97,
+      "video_url": "/videos/alg/alg-m5-exhaustive-tables.mp4",
+      "captions_url": "/videos/alg/alg-m5-exhaustive-tables.captions.json",
+      "series_order": 8,
+      "episode_code": "م5",
+      "prerequisites": [
+        "alg-03-exhaustive-search",
+        "alg-m4-brute-traces"
+      ],
+      "references": [
+        {
+          "slug": "alg-03-exhaustive-search",
+          "at_sec": 5.41,
+          "duration_sec": 6.5,
+          "target_sec": 40,
+          "label_ar": "مفاهيم البحث الشامل التوافقي (ح3)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
     }
   },
   "subjects": {
@@ -760,7 +887,29 @@
       "L3-S019": "alg-03-exhaustive-search",
       "L3-S020": "alg-03-exhaustive-search",
       "L3-S021": "alg-03-exhaustive-search",
-      "L3-S022": "alg-03-exhaustive-search"
+      "L3-S022": "alg-03-exhaustive-search",
+      "L1-S026": "alg-m1-proofs",
+      "L1-S028": "alg-m1-proofs",
+      "L1-S029": "alg-m1-proofs",
+      "L1-S031": "alg-m1-proofs",
+      "L1-S045": "alg-m2-loops",
+      "L1-S046": "alg-m2-loops",
+      "L1-S047": "alg-m2-loops",
+      "L1-S048": "alg-m2-loops",
+      "L2-S003": "alg-m2-loops",
+      "L2-S005": "alg-m2-loops",
+      "L2-S006": "alg-m2-loops",
+      "L2-S008": "alg-m3-recurrences",
+      "L2-S012": "alg-m3-recurrences",
+      "L2-S013": "alg-m3-recurrences",
+      "L2-S014": "alg-m3-recurrences",
+      "L2-S016": "alg-m3-recurrences",
+      "L2-S025": "alg-m3-recurrences",
+      "L2-S027": "alg-m3-recurrences",
+      "L3-S001": "alg-m4-brute-traces",
+      "L3-S002": "alg-m4-brute-traces",
+      "L3-S012": "alg-m4-brute-traces",
+      "L3-S014": "alg-m5-exhaustive-tables"
     }
   }
 }
