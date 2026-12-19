@@ -570,6 +570,38 @@ export interface LabAppendix {
 }
 
 // ------------------------------------------------------------------------------
+// صور السبورة الموثقة (Whiteboard Photos Gallery)
+// ------------------------------------------------------------------------------
+
+export interface BoardTypoNotice {
+  written: string;
+  correction: string;
+}
+
+export interface BoardPhotoItem {
+  id: string;
+  subject_code: string;
+  lecture_id: string;
+  msg_id: number;
+  order: number;
+  title_ar: string;
+  caption_ar: string;
+  image_url: string;
+  source_url?: string;
+  date?: string;
+  quality_note?: string;
+  board_typo?: BoardTypoNotice;
+  transcription_text?: string;
+  related_refs?: string[];
+}
+
+export interface BoardGalleryData {
+  title_ar: string;
+  sub_ar?: string;
+  photos: BoardPhotoItem[];
+}
+
+// ------------------------------------------------------------------------------
 // حالة المستخدم والمحفوظات (User Study Progress)
 // ------------------------------------------------------------------------------
 
@@ -642,4 +674,5 @@ export type ActiveView =
   | "glossary"
   | "patterns"
   | "lab"
-  | "videos";
+  | "videos"
+  | "boards";

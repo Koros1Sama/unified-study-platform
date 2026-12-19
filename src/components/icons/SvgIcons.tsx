@@ -656,5 +656,12 @@ export const Icons = {
       <line x1="23" y1="9" x2="17" y2="15" />
       <line x1="17" y1="9" x2="23" y2="15" />
     </SvgIcon>
+  ),
+  BoardImage: (p: IconProps) => (
+    <SvgIcon {...p}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <polyline points="21 15 16 10 5 21" />
+    </SvgIcon>
   )
 };

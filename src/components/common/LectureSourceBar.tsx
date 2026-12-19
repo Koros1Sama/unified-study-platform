@@ -13,6 +13,9 @@ interface LectureSourceBarProps {
   lectures?: Lecture[];
   /** "lecture" shows the single active lecture file + supporting refs; "subject" shows topic + all lectures. */
   mode: "lecture" | "subject";
+  /** Optional count of curated whiteboard photos for this lecture/subject to show a 1-click gallery button. */
+  boardsCount?: number;
+  onOpenBoards?: (lectureId?: string) => void;
 }
 
 function isSafeExternalUrl(url?: string): url is string {
@@ -40,13 +43,15 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
   subjectMeta,
   lecture,
   lectures = [],
-  mode
+  mode,
+  boardsCount = 0,
+  onOpenBoards
 }) => {
   if (mode === "lecture" && lecture) {
     const hasFile = Boolean(lecture.source_file);
     const hasUrl = isSafeExternalUrl(lecture.source_url);
     const extraRefs = (lecture.source_refs || []).filter((r) => Boolean(r.label));
-    if (!hasFile && !hasUrl && !lecture.source_caption && extraRefs.length === 0) {
+    if (!hasFile && !hasUrl && !lecture.source_caption && extraRefs.length === 0 && !(boardsCount > 0 && onOpenBoards)) {
       return null;
     }
 
@@ -66,6 +71,24 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
         </div>
 
         <div className="model-origin-links">
+          {boardsCount > 0 && onOpenBoards && (
+            <button
+              type="button"
+              className="model-origin-link"
+              onClick={() => onOpenBoards(lecture.id)}
+              style={{
+                background: "var(--acc-g)",
+                borderColor: "var(--acc)",
+                color: "var(--acc)",
+                fontWeight: 700,
+                cursor: "pointer"
+              }}
+              title={`عرض صور السبورة الموثقة للمحاضرة ${lecture.id}`}
+            >
+              <Icons.BoardImage size={12} />
+              <span>صور السبورة ({boardsCount})</span>
+            </button>
+          )}
           {hasUrl && (
             <a
               href={lecture.source_url}
@@ -116,7 +139,7 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
     (t) => Boolean(t.label) && isSafeExternalUrl(t.url)
   );
 
-  if (!hasChannel && !hasExam && lectureSources.length === 0 && externalTools.length === 0) {
+  if (!hasChannel && !hasExam && lectureSources.length === 0 && externalTools.length === 0 && !(boardsCount > 0 && onOpenBoards)) {
     return null;
   }
 
@@ -132,6 +155,24 @@ export const LectureSourceBar: React.FC<LectureSourceBarProps> = ({
       </div>
 
       <div className="model-origin-links">
+        {boardsCount > 0 && onOpenBoards && (
+          <button
+            type="button"
+            className="model-origin-link"
+            onClick={() => onOpenBoards("all")}
+            style={{
+              background: "var(--acc-g)",
+              borderColor: "var(--acc)",
+              color: "var(--acc)",
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+            title="فتح صفحة معرض صور السبورة الموثقة مع التفريغ وفلتر الوضوح"
+          >
+            <Icons.BoardImage size={12} />
+            <span>صور السبورة ({boardsCount})</span>
+          </button>
+        )}
         {externalTools.map((tool, idx) => (
           <a
             key={`${tool.url}-${idx}`}

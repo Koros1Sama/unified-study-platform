@@ -18,10 +18,11 @@ import type {
   DefinitionBank,
   GlossaryData,
   QuestionPatternsData,
-  LabAppendix
+  LabAppendix,
+  BoardGalleryData
 } from "../types";
 
-export const APP_DATA_VERSION = 19;
+export const APP_DATA_VERSION = 21;
 
 const SYNC_KEY_PREFIX = "unified_sync_";
 const BUNDLE_VERSION_KEY = "unified_bundle_version_";
@@ -300,6 +301,7 @@ export interface SubjectBundle {
   glossary?: GlossaryData;
   patterns?: QuestionPatternsData;
   lab?: LabAppendix;
+  boards?: BoardGalleryData;
   question_models: QuestionModelInfo[];
   questions: UnifiedQuestion[];
 }
@@ -349,11 +351,11 @@ function extractModulesFromRecords(
   records: Array<{ module_type: string; payload: unknown }>
 ): Pick<
   SubjectBundle,
-  "emergency" | "tables" | "summary" | "definitions" | "glossary" | "patterns" | "lab"
+  "emergency" | "tables" | "summary" | "definitions" | "glossary" | "patterns" | "lab" | "boards"
 > {
   const out: Pick<
     SubjectBundle,
-    "emergency" | "tables" | "summary" | "definitions" | "glossary" | "patterns" | "lab"
+    "emergency" | "tables" | "summary" | "definitions" | "glossary" | "patterns" | "lab" | "boards"
   > = {};
   for (const m of records) {
     if (m.module_type === "emergency_cram") out.emergency = m.payload as SummaryOfSummaryData;
@@ -363,6 +365,7 @@ function extractModulesFromRecords(
     else if (m.module_type === "glossary") out.glossary = m.payload as GlossaryData;
     else if (m.module_type === "patterns") out.patterns = m.payload as QuestionPatternsData;
     else if (m.module_type === "lab") out.lab = m.payload as LabAppendix;
+    else if (m.module_type === "boards") out.boards = m.payload as BoardGalleryData;
   }
   return out;
 }
@@ -561,6 +564,7 @@ export const DataService = {
       glossary,
       patterns,
       lab,
+      boards,
       question_models,
       questions
     } = bundle;
@@ -628,7 +632,8 @@ export const DataService = {
             | "definitions"
             | "glossary"
             | "patterns"
-            | "lab";
+            | "lab"
+            | "boards";
           payload: unknown;
         }> = [
           { type: "emergency_cram", payload: emergency },
@@ -637,7 +642,8 @@ export const DataService = {
           { type: "definitions", payload: definitions },
           { type: "glossary", payload: glossary },
           { type: "patterns", payload: patterns },
-          { type: "lab", payload: lab }
+          { type: "lab", payload: lab },
+          { type: "boards", payload: boards }
         ];
 
         for (const entry of moduleEntries) {

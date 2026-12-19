@@ -499,6 +499,13 @@ export const CompanionNavigation: React.FC<CompanionNavigationProps> = ({
             </button>
           )}
 
+          {can("boards") && (
+            <button type="button" className={activeView === "boards" ? "active" : ""} onClick={() => onSelectView("boards")}>
+              <Icons.BoardImage size={18} />
+              <span>السبورة</span>
+            </button>
+          )}
+
           {can("definitions") && (
             <button type="button" className={activeView === "definitions" ? "active" : ""} onClick={() => onSelectView("definitions")}>
               <Icons.Definitions size={18} />

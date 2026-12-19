@@ -96,6 +96,9 @@ const AdminReviewModal = lazy(() =>
 const PipVideosView = lazy(() =>
   import("./components/slides/PipVideosView").then((m) => ({ default: m.PipVideosView }))
 );
+const BoardsGalleryView = lazy(() =>
+  import("./components/boards/BoardsGalleryView").then((m) => ({ default: m.BoardsGalleryView }))
+);
 
 export const App: React.FC = () => {
   const initialHash = useMemo(() => parseLocationHash(), []);
@@ -1469,9 +1472,25 @@ export const App: React.FC = () => {
       glossary: Boolean(bundle?.glossary) && !isArabicOnly,
       patterns: Boolean(bundle?.patterns?.rules?.length),
       lab: Boolean(bundle?.lab?.slides?.length),
-      videos: getSubjectVideoGroups(videoManifest, currentSubjectCode).length > 0
+      videos: getSubjectVideoGroups(videoManifest, currentSubjectCode).length > 0,
+      boards: Boolean(bundle?.boards?.photos?.length)
     };
   }, [bundle, summaryTitle, emergencyTitle, hasQuestions, currentSubjectCode, isArabicOnly, videoManifest]);
+
+  const boardPhotosByLecture = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const p of bundle?.boards?.photos || []) {
+      map[p.lecture_id] = (map[p.lecture_id] || 0) + 1;
+    }
+    return map;
+  }, [bundle?.boards?.photos]);
+  const totalBoardPhotos = bundle?.boards?.photos?.length || 0;
+
+  const handleOpenBoards = useCallback((lectureId?: string) => {
+    setActiveLectureId(lectureId && lectureId !== "all" ? lectureId : "all");
+    setActiveView("boards");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
     if (!bundle) return;
@@ -1488,6 +1507,7 @@ export const App: React.FC = () => {
       "patterns",
       "interactive",
       "videos",
+      "boards",
       "lab",
       "explorer",
       "exam"
@@ -1709,6 +1729,9 @@ export const App: React.FC = () => {
                     onTargetSlideHandled={() => setTargetSlideRef(null)}
                     activeLectureId={activeLectureId}
                     onSelectLecture={handleSelectLecture}
+                    boardPhotosByLecture={boardPhotosByLecture}
+                    totalBoardPhotos={totalBoardPhotos}
+                    onOpenBoards={handleOpenBoards}
                     autoTranslate={!isArabicOnly && autoTranslateSlides}
                     autoExplain={autoExplainSlides}
                     onToggleAutoTranslate={handleToggleAutoTranslate}
@@ -1922,6 +1945,18 @@ export const App: React.FC = () => {
                     subjectName={currentSubjectMeta.name_ar}
                     lectures={bundle?.lectures || []}
                     manifest={videoManifest}
+                    onJumpToSlide={handleJumpToSlide}
+                  />
+                )}
+
+                {activeView === "boards" && (
+                  <BoardsGalleryView
+                    key={currentSubjectCode}
+                    data={bundle?.boards}
+                    subjectName={currentSubjectMeta.name_ar}
+                    lectures={bundle?.lectures || []}
+                    activeLectureId={activeLectureId}
+                    onSelectLecture={setActiveLectureId}
                     onJumpToSlide={handleJumpToSlide}
                   />
                 )}

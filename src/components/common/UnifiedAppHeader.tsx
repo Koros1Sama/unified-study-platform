@@ -193,13 +193,19 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   useEffect(() => {
     const el = navWrapRef.current;
     if (!el) return;
-    const activeEl = el.querySelector(".seg-pill.active") as HTMLElement | null;
-    if (activeEl) {
-      activeEl.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-    }
-    const id = window.setTimeout(updateNavOverflow, 180);
-    return () => window.clearTimeout(id);
-  }, [activeView, currentSubject.code]);
+    const raf = window.requestAnimationFrame(() => {
+      const activeEl = el.querySelector(".seg-pill.active") as HTMLElement | null;
+      if (activeEl) {
+        activeEl.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      }
+      updateNavOverflow();
+    });
+    const id = window.setTimeout(updateNavOverflow, 240);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(id);
+    };
+  }, [activeView, currentSubject.code, availableViews]);
 
   // مستمع wheel أصلي غير سلبي (passive: false) لتحويل التمرير العمودي إلى أفقي داخل شريط الأقسام
   useEffect(() => {
@@ -605,6 +611,18 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                   />
                 </span>
                 <span>فيديوهات Pip</span>
+              </button>
+            )}
+
+            {can("boards") && (
+              <button
+                type="button"
+                className={`seg-pill ${activeView === "boards" ? "active" : ""}`}
+                onClick={() => onSelectView("boards")}
+                title="معرض صور السبورة الموثقة مع التفريغ وفلتر الوضوح"
+              >
+                <Icons.BoardImage size={16} />
+                <span>السبورة</span>
               </button>
             )}
 

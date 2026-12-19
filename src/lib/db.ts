@@ -22,6 +22,7 @@ export interface StudyModuleRecord {
     | "glossary"
     | "patterns"
     | "lab"
+    | "boards"
     | "roadmap";
   payload: SummaryOfSummaryData | TheoreticalSummaryData | ExplanatoryTable[] | unknown;
   version: number;

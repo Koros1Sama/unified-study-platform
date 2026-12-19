@@ -439,7 +439,8 @@ export function parseLocationHash(): ParsedLocationState {
     "glossary",
     "patterns",
     "lab",
-    "videos"
+    "videos",
+    "boards"
   ];
   if (validViews.includes(hash as ActiveView)) {
     return { subject: querySubject, view: hash as ActiveView };

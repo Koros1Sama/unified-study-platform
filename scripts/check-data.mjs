@@ -223,8 +223,14 @@ function main() {
       checkImageExists(ls.image_url, `${subj.code} lab ${ls.ref}`);
     }
 
+    // 5. Validate whiteboard photos
+    const boardPhotos = Array.isArray(bundle.boards?.photos) ? bundle.boards.photos : [];
+    for (const bp of boardPhotos) {
+      checkImageExists(bp.image_url, `${subj.code} board ${bp.id || bp.msg_id}`);
+    }
+
     stats.push(
-      `  ✓ ${subj.code.toUpperCase().padEnd(8)} | track=${(subj.track || "theory").padEnd(9)} | layout=${(subj.page_layout || "slides").padEnd(6)} | v${subj.bundle_version} | slides=${String(slides.length).padStart(3)} | lab=${String(labSlides.length).padStart(3)} | questions=${String(questions.length).padStart(3)}`
+      `  ✓ ${subj.code.toUpperCase().padEnd(8)} | track=${(subj.track || "theory").padEnd(9)} | layout=${(subj.page_layout || "slides").padEnd(6)} | v${subj.bundle_version} | slides=${String(slides.length).padStart(3)} | lab=${String(labSlides.length).padStart(3)} | boards=${String(boardPhotos.length).padStart(2)} | questions=${String(questions.length).padStart(3)}`
     );
   }
 

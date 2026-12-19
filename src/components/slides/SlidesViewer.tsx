@@ -61,6 +61,9 @@ interface SlidesViewerProps {
   onReportSlide?: (slide: SlideItem) => void;
   onAskAiSlide?: (slide: SlideItem, lecture: Lecture | null, lectureSlides: SlideItem[]) => void;
   onAskAiLecture?: (lecture: Lecture, lectureSlides: SlideItem[]) => void;
+  boardPhotosByLecture?: Record<string, number>;
+  totalBoardPhotos?: number;
+  onOpenBoards?: (lectureId?: string) => void;
 }
 
 const INITIAL_VISIBLE_COUNT = 30;
@@ -86,7 +89,10 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   pageLayout,
   onReportSlide,
   onAskAiSlide,
-  onAskAiLecture
+  onAskAiLecture,
+  boardPhotosByLecture,
+  totalBoardPhotos = 0,
+  onOpenBoards
 }) => {
   const [internalLectureId, setInternalLectureId] = useState<string>(() => lectures[0]?.id || "L1");
   const activeLectureId = controlledLectureId ?? internalLectureId;
@@ -866,6 +872,12 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         lecture={activeLectureId === "all" ? null : activeLecture}
         lectures={lectures}
         mode={activeLectureId === "all" ? "subject" : "lecture"}
+        boardsCount={
+          activeLectureId === "all"
+            ? totalBoardPhotos
+            : boardPhotosByLecture?.[activeLectureId] || 0
+        }
+        onOpenBoards={onOpenBoards}
       />
 
       {/* شريط التحكم الموحد والهادئ (تصفية + ترجمة + شرح + راحة العين للجميع + تخطيط الكتاب على الحاسوب فقط) */}

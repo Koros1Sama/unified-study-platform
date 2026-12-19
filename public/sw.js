@@ -5,8 +5,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v54";
-const RUNTIME = "usp-runtime-v54";
+const CORE = "usp-core-v56";
+const RUNTIME = "usp-runtime-v56";
 
 const CORE_ASSETS = [
   "./",
@@ -213,9 +213,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 3. السلايدات وصفحات الكتب والوسائط (/slides/, /assets/, webp, png, woff2)
+  // 3. السلايدات وصور السبورة وصفحات الكتب والوسائط (/slides/, /boards/, /assets/, webp, png, woff2)
   if (
     url.pathname.includes("/slides/") ||
+    url.pathname.includes("/boards/") ||
     url.pathname.includes("/assets/") ||
     /\.(webp|png|jpg|jpeg|svg|woff2)$/i.test(url.pathname)
   ) {
