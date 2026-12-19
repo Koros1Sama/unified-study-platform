@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-18",
+  "updated_at": "2026-12-19",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -45,8 +45,8 @@
       "slug": "alg-00-asymptotic-bounds",
       "title_ar": "رموز التعقيد التقاربي: Big-O و Big-Ω و Big-Θ ونقاط التقاطع",
       "subtitle_ar": "دليل الرموز قبل المعادلات: السقف والأرضية والممر، فخ عكس c1 وc2 في L1-S030، تقاطع n=20 وN=60، وقاعدة الجهاز الأسرع 10x",
-      "duration_sec": 153,
-      "size_mb": 2.93,
+      "duration_sec": 165,
+      "size_mb": 3.18,
       "video_url": "/videos/alg/alg-00-asymptotic-bounds.mp4",
       "captions_url": "/videos/alg/alg-00-asymptotic-bounds.captions.json",
       "series_order": 0,
@@ -59,8 +59,8 @@
       "slug": "alg-01-recursion-hanoi-fib",
       "title_ar": "العودية والمكدس: أبراج هانوي، فيبوناتشي، والعلاقات التكرارية",
       "subtitle_ar": "مكدس fact(4) بـ 5 استدعاءات مقابل الحلقة O(1)، حركة هانوي (2^n − 1) وتصحيح فخ السبورة 2^(n-1)، وشجرة فيبوناتشي O(2^n)",
-      "duration_sec": 164,
-      "size_mb": 2.86,
+      "duration_sec": 179,
+      "size_mb": 3.26,
       "video_url": "/videos/alg/alg-01-recursion-hanoi-fib.mp4",
       "captions_url": "/videos/alg/alg-01-recursion-hanoi-fib.captions.json",
       "series_order": 1,
@@ -71,7 +71,7 @@
       "references": [
         {
           "slug": "alg-00-asymptotic-bounds",
-          "at_sec": 15.99,
+          "at_sec": 17.64,
           "duration_sec": 6.5,
           "target_sec": 18,
           "label_ar": "رموز التعقيد التقاربي O و Ω و Θ",
@@ -84,8 +84,8 @@
       "slug": "alg-02-brute-force",
       "title_ar": "القوة الغاشمة: Selection Sort ومطابقة النصوص وكثيرة الحدود",
       "subtitle_ar": "تتبّع [7, 5, 4, 2] وفخ عدم الاستقرار [4a, 4b, 2]، زحف NOT فوق NOBODY_NOTICE وفخ return -1، وهورنر بـ n ضربات",
-      "duration_sec": 155,
-      "size_mb": 2.66,
+      "duration_sec": 166,
+      "size_mb": 3.04,
       "video_url": "/videos/alg/alg-02-brute-force.mp4",
       "captions_url": "/videos/alg/alg-02-brute-force.captions.json",
       "series_order": 2,
@@ -96,7 +96,7 @@
       "references": [
         {
           "slug": "alg-00-asymptotic-bounds",
-          "at_sec": 13.63,
+          "at_sec": 14.08,
           "duration_sec": 6.5,
           "target_sec": 30,
           "label_ar": "رموز التعقيد التقاربي O و Ω و Θ",
@@ -109,8 +109,8 @@
       "slug": "alg-03-exhaustive-search",
       "title_ar": "البحث الشامل: البائع المتجول وحقيبة الظهر والتخصيص",
       "subtitle_ar": "حسم الثلاثي التوافقي بأرقام السلايدات: TSP (6 جولات = 17)، Knapsack (16 مجموعة = 80$)، Assignment (24 تبديل = 13) وبديل هنغاريا O(n³)",
-      "duration_sec": 165,
-      "size_mb": 3.03,
+      "duration_sec": 181,
+      "size_mb": 3.41,
       "video_url": "/videos/alg/alg-03-exhaustive-search.mp4",
       "captions_url": "/videos/alg/alg-03-exhaustive-search.captions.json",
       "series_order": 3,
@@ -121,7 +121,7 @@
       "references": [
         {
           "slug": "alg-02-brute-force",
-          "at_sec": 14.89,
+          "at_sec": 15.44,
           "duration_sec": 6.5,
           "target_sec": 12,
           "label_ar": "القوة الغاشمة: Selection Sort والنصوص وهورنر",
