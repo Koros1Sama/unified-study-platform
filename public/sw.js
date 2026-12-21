@@ -5,8 +5,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v62";
-const RUNTIME = "usp-runtime-v62";
+const CORE = "usp-core-v63";
+const RUNTIME = "usp-runtime-v63";
 
 const CORE_ASSETS = [
   "./",

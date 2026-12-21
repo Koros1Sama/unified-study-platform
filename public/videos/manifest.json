@@ -355,7 +355,7 @@
       "episode_code": "ح1",
       "prerequisites": [],
       "references": [],
-      "next_slug": "cg-l4-basic-2d-matrices"
+      "next_slug": "cg-l3-scanline-deep"
     },
     "cg-l4-basic-2d-matrices": {
       "slug": "cg-l4-basic-2d-matrices",
@@ -365,7 +365,7 @@
       "size_mb": 3.78,
       "video_url": "/videos/cg/cg-l4-basic-2d-matrices.mp4",
       "captions_url": "/videos/cg/cg-l4-basic-2d-matrices.captions.json",
-      "series_order": 2,
+      "series_order": 3,
       "episode_code": "ح2",
       "prerequisites": [
         "cg-l3-fill-colors"
@@ -381,7 +381,7 @@
       "size_mb": 3.89,
       "video_url": "/videos/cg/cg-l4-composite-fixed-point.mp4",
       "captions_url": "/videos/cg/cg-l4-composite-fixed-point.captions.json",
-      "series_order": 3,
+      "series_order": 4,
       "episode_code": "ح3",
       "prerequisites": [
         "cg-l4-basic-2d-matrices"
@@ -397,6 +397,20 @@
         }
       ],
       "next_slug": null
+    },
+    "cg-l3-scanline-deep": {
+      "slug": "cg-l3-scanline-deep",
+      "title_ar": "فهم Scan-Line وفخ الرأس المشترك من قبل الصفر",
+      "subtitle_ar": "شرح مرئي بطيء بقصة مفتاح التلوين ON/OFF وكارثة تسرّب اللون وقاعدة الضلعين بأرقام y حية",
+      "duration_sec": 211,
+      "size_mb": 3.79,
+      "video_url": "/videos/cg/cg-l3-scanline-deep.mp4",
+      "captions_url": "/videos/cg/cg-l3-scanline-deep.captions.json",
+      "series_order": 2,
+      "episode_code": "ح1-ب",
+      "prerequisites": [],
+      "references": [],
+      "next_slug": "cg-l4-basic-2d-matrices"
     }
   },
   "subjects": {
@@ -1060,8 +1074,8 @@
       "L3-S009": "cg-l3-fill-colors",
       "L3-S010": "cg-l3-fill-colors",
       "L3-S011": "cg-l3-fill-colors",
-      "L3-S012": "cg-l3-fill-colors",
-      "L3-S013": "cg-l3-fill-colors",
+      "L3-S012": "cg-l3-scanline-deep",
+      "L3-S013": "cg-l3-scanline-deep",
       "L3-S014": "cg-l3-fill-colors",
       "L3-S016": "cg-l3-fill-colors",
       "L3-S017": "cg-l3-fill-colors",
