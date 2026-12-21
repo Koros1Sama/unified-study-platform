@@ -372,6 +372,31 @@
       ],
       "references": [],
       "next_slug": "cg-l4-composite-fixed-point"
+    },
+    "cg-l4-composite-fixed-point": {
+      "slug": "cg-l4-composite-fixed-point",
+      "title_ar": "التحويلات المركبة والدوران حول نقطة ثابتة",
+      "subtitle_ar": "ترتيب ضرب المصفوفات، التحويلات المتتابعة والعكسية، وحل مسائل الدوران والتحجيم حول (xf, yf) للكويز",
+      "duration_sec": 244,
+      "size_mb": 3.89,
+      "video_url": "/videos/cg/cg-l4-composite-fixed-point.mp4",
+      "captions_url": "/videos/cg/cg-l4-composite-fixed-point.captions.json",
+      "series_order": 3,
+      "episode_code": "ح3",
+      "prerequisites": [
+        "cg-l4-basic-2d-matrices"
+      ],
+      "references": [
+        {
+          "slug": "cg-l4-basic-2d-matrices",
+          "at_sec": 0.25,
+          "duration_sec": 6.5,
+          "target_sec": 73,
+          "label_ar": "مصفوفات التحويل الخمس (ح2)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
     }
   },
   "subjects": {
@@ -1064,7 +1089,22 @@
       "L4-S024": "cg-l4-basic-2d-matrices",
       "L4-S025": "cg-l4-basic-2d-matrices",
       "L4-S037": "cg-l4-basic-2d-matrices",
-      "L4-S038": "cg-l4-basic-2d-matrices"
+      "L4-S038": "cg-l4-basic-2d-matrices",
+      "L4-S015": "cg-l4-composite-fixed-point",
+      "L4-S016": "cg-l4-composite-fixed-point",
+      "L4-S017": "cg-l4-composite-fixed-point",
+      "L4-S018": "cg-l4-composite-fixed-point",
+      "L4-S026": "cg-l4-composite-fixed-point",
+      "L4-S027": "cg-l4-composite-fixed-point",
+      "L4-S028": "cg-l4-composite-fixed-point",
+      "L4-S029": "cg-l4-composite-fixed-point",
+      "L4-S030": "cg-l4-composite-fixed-point",
+      "L4-S031": "cg-l4-composite-fixed-point",
+      "L4-S032": "cg-l4-composite-fixed-point",
+      "L4-S033": "cg-l4-composite-fixed-point",
+      "L4-S034": "cg-l4-composite-fixed-point",
+      "L4-S035": "cg-l4-composite-fixed-point",
+      "L4-S036": "cg-l4-composite-fixed-point"
     }
   }
 }
