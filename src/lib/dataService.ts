@@ -226,9 +226,24 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     professor_name: "د. منصور نعمان",
     accent_color: "#eab308",
     icon_name: "award",
+    track: "theory",
     is_active: true,
     arabic_only: true,
     source_language: "ar",
+    page_layout: "slides"
+  },
+  {
+    code: "pm_lab",
+    name_ar: "إدارة المشاريع (عملي)",
+    name_en: "Project Management Lab",
+    term: 2,
+    professor_name: "أ. امتياز الصمصام",
+    accent_color: "#eab308",
+    icon_name: "award",
+    track: "practical",
+    parent_subject_code: "pm",
+    is_active: true,
+    arabic_only: false,
     page_layout: "slides"
   },
   {
@@ -298,6 +313,20 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     accent_color: "#14b8a6",
     icon_name: "brain",
     track: "theory",
+    is_active: true,
+    arabic_only: false,
+    page_layout: "slides"
+  },
+  {
+    code: "alg_lab",
+    name_ar: "الخوارزميات والتحليل (عملي)",
+    name_en: "Algorithms & Analysis Lab",
+    term: 2,
+    professor_name: "أ. رويدا إبراهيم",
+    accent_color: "#14b8a6",
+    icon_name: "brain",
+    track: "practical",
+    parent_subject_code: "alg",
     is_active: true,
     arabic_only: false,
     page_layout: "slides"

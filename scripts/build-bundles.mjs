@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 const PLATFORM_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PLATFORM_DIR, "public");
-const BUNDLE_VERSION = 22;
+const BUNDLE_VERSION = 23;
 
 function resolveSlideAssetUrl(code, lectureId, slideNum, lab = false) {
   const segs = lab ? ["slides", code, "lab", lectureId] : ["slides", code, lectureId];
@@ -82,9 +82,24 @@ const SUBJECTS = {
     professor_name: "د. منصور نعمان",
     accent_color: "#eab308",
     icon_name: "award",
+    track: "theory",
     term: 2,
     arabic_only: true,
     source_language: "ar"
+  },
+  pm_lab: {
+    code: "pm_lab",
+    dir: "PM_LAB_Viewer",
+    name_ar: "إدارة المشاريع (عملي)",
+    name_en: "Project Management Lab",
+    professor_name: "أ. امتياز الصمصام",
+    accent_color: "#eab308",
+    icon_name: "award",
+    track: "practical",
+    parent_subject_code: "pm",
+    term: 2,
+    page_layout: "slides",
+    arabic_only: false
   },
   phy: {
     code: "phy",
@@ -153,6 +168,20 @@ const SUBJECTS = {
     accent_color: "#14b8a6",
     icon_name: "brain",
     track: "theory",
+    term: 2,
+    page_layout: "slides",
+    arabic_only: false
+  },
+  alg_lab: {
+    code: "alg_lab",
+    dir: "ALG_LAB_Viewer",
+    name_ar: "الخوارزميات والتحليل (عملي)",
+    name_en: "Algorithms & Analysis Lab",
+    professor_name: "أ. رويدا إبراهيم",
+    accent_color: "#14b8a6",
+    icon_name: "brain",
+    track: "practical",
+    parent_subject_code: "alg",
     term: 2,
     page_layout: "slides",
     arabic_only: false
