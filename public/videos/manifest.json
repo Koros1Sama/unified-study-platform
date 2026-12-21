@@ -356,6 +356,22 @@
       "prerequisites": [],
       "references": [],
       "next_slug": "cg-l4-basic-2d-matrices"
+    },
+    "cg-l4-basic-2d-matrices": {
+      "slug": "cg-l4-basic-2d-matrices",
+      "title_ar": "التحويلات الهندسية 2D ومصفوفات 3x3",
+      "subtitle_ar": "الإزاحة والدوران (CCW/CW) والتحجيم والانعكاس والقص 3x3 مع كشف أخطاء السلايد 13 و22",
+      "duration_sec": 237,
+      "size_mb": 3.78,
+      "video_url": "/videos/cg/cg-l4-basic-2d-matrices.mp4",
+      "captions_url": "/videos/cg/cg-l4-basic-2d-matrices.captions.json",
+      "series_order": 2,
+      "episode_code": "ح2",
+      "prerequisites": [
+        "cg-l3-fill-colors"
+      ],
+      "references": [],
+      "next_slug": "cg-l4-composite-fixed-point"
     }
   },
   "subjects": {
@@ -1030,7 +1046,25 @@
       "L3-S023": "cg-l3-fill-colors",
       "L3-S024": "cg-l3-fill-colors",
       "L3-S025": "cg-l3-fill-colors",
-      "L3-S026": "cg-l3-fill-colors"
+      "L3-S026": "cg-l3-fill-colors",
+      "L4-S003": "cg-l4-basic-2d-matrices",
+      "L4-S006": "cg-l4-basic-2d-matrices",
+      "L4-S008": "cg-l4-basic-2d-matrices",
+      "L4-S009": "cg-l4-basic-2d-matrices",
+      "L4-S010": "cg-l4-basic-2d-matrices",
+      "L4-S011": "cg-l4-basic-2d-matrices",
+      "L4-S012": "cg-l4-basic-2d-matrices",
+      "L4-S013": "cg-l4-basic-2d-matrices",
+      "L4-S014": "cg-l4-basic-2d-matrices",
+      "L4-S019": "cg-l4-basic-2d-matrices",
+      "L4-S020": "cg-l4-basic-2d-matrices",
+      "L4-S021": "cg-l4-basic-2d-matrices",
+      "L4-S022": "cg-l4-basic-2d-matrices",
+      "L4-S023": "cg-l4-basic-2d-matrices",
+      "L4-S024": "cg-l4-basic-2d-matrices",
+      "L4-S025": "cg-l4-basic-2d-matrices",
+      "L4-S037": "cg-l4-basic-2d-matrices",
+      "L4-S038": "cg-l4-basic-2d-matrices"
     }
   }
 }
