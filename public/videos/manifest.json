@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-21",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -342,6 +342,20 @@
         }
       ],
       "next_slug": null
+    },
+    "cg-l3-fill-colors": {
+      "slug": "cg-l3-fill-colors",
+      "title_ar": "ملء المضلعات ونماذج الألوان (L3)",
+      "subtitle_ar": "التثليث، Scan-Line وحالة الرأس الخاص، Boundary-Fill 4/8، ومقارنة RGB وCMY وHSV للكويز",
+      "duration_sec": 265,
+      "size_mb": 4.53,
+      "video_url": "/videos/cg/cg-l3-fill-colors.mp4",
+      "captions_url": "/videos/cg/cg-l3-fill-colors.captions.json",
+      "series_order": 1,
+      "episode_code": "ح1",
+      "prerequisites": [],
+      "references": [],
+      "next_slug": "cg-l4-basic-2d-matrices"
     }
   },
   "subjects": {
@@ -998,6 +1012,25 @@
       "L3-S014": "alg-m5-exhaustive-tables",
       "L1-S038": "alg-exam-heba-p1",
       "L2-S018": "alg-exam-heba-p2"
+    },
+    "cg": {
+      "L3-S005": "cg-l3-fill-colors",
+      "L3-S006": "cg-l3-fill-colors",
+      "L3-S009": "cg-l3-fill-colors",
+      "L3-S010": "cg-l3-fill-colors",
+      "L3-S011": "cg-l3-fill-colors",
+      "L3-S012": "cg-l3-fill-colors",
+      "L3-S013": "cg-l3-fill-colors",
+      "L3-S014": "cg-l3-fill-colors",
+      "L3-S016": "cg-l3-fill-colors",
+      "L3-S017": "cg-l3-fill-colors",
+      "L3-S018": "cg-l3-fill-colors",
+      "L3-S019": "cg-l3-fill-colors",
+      "L3-S022": "cg-l3-fill-colors",
+      "L3-S023": "cg-l3-fill-colors",
+      "L3-S024": "cg-l3-fill-colors",
+      "L3-S025": "cg-l3-fill-colors",
+      "L3-S026": "cg-l3-fill-colors"
     }
   }
 }
