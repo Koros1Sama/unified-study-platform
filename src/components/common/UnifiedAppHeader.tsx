@@ -415,50 +415,50 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
           </span>
         </div>
 
-        {/* مبدّل فوري بين المسار النظري والمسار العملي عندما تملك المادة مسارين مرتبطين */}
-        {linkedTrackSubject && onSwitchSubject && (
-          <div
-            className="track-switch-pill"
-            role="group"
-            aria-label="التبديل بين المسار النظري والمسار العملي"
-          >
-            <button
-              type="button"
-              className={`track-switch-btn ${currentSubject.track !== "practical" ? "active" : ""}`}
-              onClick={() => {
-                if (currentSubject.track === "practical") {
-                  onSwitchSubject(linkedTrackSubject.code);
-                }
-              }}
-              title={
-                currentSubject.track === "practical"
-                  ? `التبديل إلى النظري — ${linkedTrackSubject.professor_name}`
-                  : "المسار النظري (مفتوح الآن)"
-              }
-            >
-              نظري
-            </button>
-            <button
-              type="button"
-              className={`track-switch-btn is-lab ${currentSubject.track === "practical" ? "active" : ""}`}
-              onClick={() => {
-                if (currentSubject.track !== "practical") {
-                  onSwitchSubject(linkedTrackSubject.code);
-                }
-              }}
-              title={
-                currentSubject.track !== "practical"
-                  ? `التبديل إلى العملي — ${linkedTrackSubject.professor_name}`
-                  : "المسار العملي (مفتوح الآن)"
-              }
-            >
-              عملي
-            </button>
-          </div>
-        )}
-
         {/* Central Segmented Pills Navigation — تمرير سلس بدون قص أي تبويب */}
         <div className="top-nav-shell">
+          {/* مبدّل فوري بين المسار النظري والمسار العملي عندما تملك المادة مسارين مرتبطين */}
+          {linkedTrackSubject && onSwitchSubject && (
+            <div
+              className="track-switch-pill"
+              role="group"
+              aria-label="التبديل بين المسار النظري والمسار العملي"
+            >
+              <button
+                type="button"
+                className={`track-switch-btn ${currentSubject.track !== "practical" ? "active" : ""}`}
+                onClick={() => {
+                  if (currentSubject.track === "practical") {
+                    onSwitchSubject(linkedTrackSubject.code);
+                  }
+                }}
+                title={
+                  currentSubject.track === "practical"
+                    ? `التبديل إلى النظري — ${linkedTrackSubject.professor_name}`
+                    : "المسار النظري (مفتوح الآن)"
+                }
+              >
+                نظري
+              </button>
+              <button
+                type="button"
+                className={`track-switch-btn is-lab ${currentSubject.track === "practical" ? "active" : ""}`}
+                onClick={() => {
+                  if (currentSubject.track !== "practical") {
+                    onSwitchSubject(linkedTrackSubject.code);
+                  }
+                }}
+                title={
+                  currentSubject.track !== "practical"
+                    ? `التبديل إلى العملي — ${linkedTrackSubject.professor_name}`
+                    : "المسار العملي (مفتوح الآن)"
+                }
+              >
+                عملي
+              </button>
+            </div>
+          )}
+
           {navOverflow.canStart && (
             <button
               type="button"
