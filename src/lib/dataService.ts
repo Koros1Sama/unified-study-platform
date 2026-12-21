@@ -272,6 +272,20 @@ const DEFAULT_SUBJECTS: SubjectMeta[] = [
     professor_name: "أ. رويدا العامري",
     accent_color: "#ec4899",
     icon_name: "layers",
+    track: "theory",
+    is_active: true,
+    page_layout: "slides"
+  },
+  {
+    code: "cg_lab",
+    name_ar: "الرسم بالحاسوب (عملي)",
+    name_en: "Computer Graphics Lab",
+    term: 2,
+    professor_name: "أ. أحمد القعطبي",
+    accent_color: "#ec4899",
+    icon_name: "layers",
+    track: "practical",
+    parent_subject_code: "cg",
     is_active: true,
     page_layout: "slides"
   },

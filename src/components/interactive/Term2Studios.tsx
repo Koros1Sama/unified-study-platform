@@ -255,6 +255,472 @@ export function CgLineRasterStudio() {
   );
 }
 
+const CG_COLOR_PRESETS = [
+  { label: "Red", r: 1, g: 0, b: 0 },
+  { label: "Yellow", r: 1, g: 1, b: 0 },
+  { label: "Green", r: 0, g: 1, b: 0 },
+  { label: "Cyan", r: 0, g: 1, b: 1 },
+  { label: "Blue", r: 0, g: 0, b: 1 },
+  { label: "Magenta", r: 1, g: 0, b: 1 },
+  { label: "White", r: 1, g: 1, b: 1 },
+  { label: "Gray", r: 0.5, g: 0.5, b: 0.5 },
+  { label: "Black", r: 0, g: 0, b: 0 }
+];
+
+function rgbToHsv(r: number, g: number, b: number): { h: string; s: number; v: number } {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const v = max;
+  const s = max === 0 ? 0 : delta / max;
+  let hStr = "*";
+  if (delta > 1e-6) {
+    let h = 0;
+    if (max === r) h = 60 * (((g - b) / delta) % 6);
+    else if (max === g) h = 60 * ((b - r) / delta + 2);
+    else h = 60 * ((r - g) / delta + 4);
+    if (h < 0) h += 360;
+    hStr = `${Math.round(h)}°`;
+  }
+  return { h: hStr, s, v };
+}
+
+export function CgColorModelsStudio() {
+  const [r, setR] = useState(1);
+  const [g, setG] = useState(0);
+  const [b, setB] = useState(0);
+
+  const c = +(1 - r).toFixed(2);
+  const m = +(1 - g).toFixed(2);
+  const y = +(1 - b).toFixed(2);
+  const hsv = rgbToHsv(r, g, b);
+  const hex = `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+
+  return (
+    <div className="studio-body">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {CG_COLOR_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setR(p.r);
+              setG(p.g);
+              setB(p.b);
+            }}
+          >
+            <span
+              style={{
+                display: "inline-block",
+                width: 10,
+                height: 10,
+                borderRadius: 3,
+                background: `rgb(${Math.round(p.r * 255)}, ${Math.round(p.g * 255)}, ${Math.round(p.b * 255)})`,
+                border: "1px solid var(--ln)"
+              }}
+            />
+            <span>{p.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 14, alignItems: "start" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {[
+            { label: "R (Red)", val: r, color: "#ef4444", set: setR },
+            { label: "G (Green)", val: g, color: "#22c55e", set: setG },
+            { label: "B (Blue)", val: b, color: "#3b82f6", set: setB }
+          ].map((ch) => (
+            <label key={ch.label} className="card" style={{ padding: "8px 12px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", marginBottom: 4 }} dir="ltr">
+                <span style={{ color: ch.color, fontWeight: 700 }}>{ch.label}</span>
+                <b>{ch.val.toFixed(2)}</b>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={ch.val}
+                onChange={(e) => ch.set(Number(e.target.value))}
+                style={{ width: "100%" }}
+              />
+            </label>
+          ))}
+        </div>
+
+        <div className="card" style={{ padding: 14, background: "var(--sf2)", border: "1px solid var(--ln)", display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ height: 58, borderRadius: 10, background: hex, border: "1px solid var(--ln)" }} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center" }} dir="ltr">
+            <div className="card" style={{ padding: "8px 6px", background: "var(--sf)", border: "1px solid var(--ln)" }}>
+              <div style={{ fontSize: "0.72rem", color: "var(--ink-m)" }}>RGB (Additive)</div>
+              <b style={{ fontSize: "0.82rem" }}>({r.toFixed(2)}, {g.toFixed(2)}, {b.toFixed(2)})</b>
+            </div>
+            <div className="card" style={{ padding: "8px 6px", background: "var(--sf)", border: "1px solid var(--ln)" }}>
+              <div style={{ fontSize: "0.72rem", color: "var(--ink-m)" }}>CMY (Subtractive)</div>
+              <b style={{ fontSize: "0.82rem" }}>({c.toFixed(2)}, {m.toFixed(2)}, {y.toFixed(2)})</b>
+            </div>
+            <div className="card" style={{ padding: "8px 6px", background: "var(--sf)", border: "1px solid var(--ln)" }}>
+              <div style={{ fontSize: "0.72rem", color: "var(--ink-m)" }}>HSV (Hexcone)</div>
+              <b style={{ fontSize: "0.82rem" }}>({hsv.h}, {hsv.s.toFixed(2)}, {hsv.v.toFixed(2)})</b>
+            </div>
+          </div>
+          <div style={{ fontSize: "0.76rem", color: "var(--ink-m)", textAlign: "center" }} dir="ltr">
+            C = 1 - R = {c.toFixed(2)} | M = 1 - G = {m.toFixed(2)} | Y = 1 - B = {y.toFixed(2)}
+          </div>
+        </div>
+      </div>
+
+      <div className="studio-note" style={{ marginTop: 12 }}>
+        <strong>قاعدة الامتحان (L3-S022..S026):</strong> في نموذج <strong>RGB</strong> الجمعي يكون الأسود <code>(0,0,0)</code> والأبيض <code>(1,1,1)</code>، بينما يُعكسان تماماً في <strong>CMY</strong> الطرحي. وفي <strong>HSV</strong> تتوزع زوايا الصبغة <code>H</code> بفارق 60 درجة (أحمر 0، أصفر 60، أخضر 120، سماوي 180، أزرق 240، أرجواني 300)، أما الأبيض والرمادي والأسود فتأخذ <code>H = *</code> (غير معرّف).
+      </div>
+    </div>
+  );
+}
+
+// 9x7 grid recreating the diagonal pinch-point boundary diagram from L3-S016:
+// Chamber 1 (bottom-left): (1,2),(2,2),(3,2),(1,1),(2,1),(3,1) -> 6 pixels
+// Pinch point between (3,2) and (4,3), blocked orthogonally by walls (4,2) & (3,3)
+// Chamber 2 (top-right): (4,3),(5,3),(6,3),(4,4),(5,4),(6,4),(4,5) -> 7 pixels (total 13 in 8-connected!)
+const FILL_WALLS = new Set([
+  "0,0", "1,0", "2,0", "3,0", "4,0",
+  "0,1", "4,1",
+  "0,2", "4,2", "5,2", "6,2", "7,2",
+  "0,3", "1,3", "2,3", "3,3", "7,3",
+  "3,4", "7,4",
+  "3,5", "5,5", "6,5", "7,5",
+  "3,6", "4,6", "5,6"
+]);
+
+function computeBoundaryFill(mode: "4" | "8", startX: number, startY: number): Set<string> {
+  const filled = new Set<string>();
+  const stack: Array<[number, number]> = [[startX, startY]];
+  const dirs =
+    mode === "4"
+      ? [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  while (stack.length > 0) {
+    const [cx, cy] = stack.pop()!;
+    const key = `${cx},${cy}`;
+    if (cx < 0 || cx >= 9 || cy < 0 || cy >= 7) continue;
+    if (FILL_WALLS.has(key) || filled.has(key)) continue;
+    filled.add(key);
+    for (const [dx, dy] of dirs) {
+      stack.push([cx + dx, cy + dy]);
+    }
+  }
+  return filled;
+}
+
+export function CgBoundaryFillStudio() {
+  const [conn, setConn] = useState<"4" | "8">("4");
+  const start: [number, number] = [2, 2];
+  const filled = useMemo(() => computeBoundaryFill(conn, start[0], start[1]), [conn]);
+
+  const cell = 30;
+  return (
+    <div className="studio-body">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <button type="button" className={`btn btn-sm ${conn === "4" ? "btn-primary" : ""}`} onClick={() => setConn("4")}>
+          4-Connected (يمين/يسار/أعلى/أسفل)
+        </button>
+        <button type="button" className={`btn btn-sm ${conn === "8" ? "btn-primary" : ""}`} onClick={() => setConn("8")}>
+          8-Connected (مع الأقطار الـ 4)
+        </button>
+      </div>
+
+      <div className="card" style={{ padding: 14, background: "var(--sf2)", border: "1px solid var(--ln)", textAlign: "center" }}>
+        <svg viewBox={`0 0 ${9 * cell + 8} ${7 * cell + 8}`} style={{ width: "100%", maxWidth: 320, height: "auto", margin: "0 auto", display: "block" }}>
+          {Array.from({ length: 7 }).map((_, rowIdx) => {
+            const y = 6 - rowIdx;
+            return Array.from({ length: 9 }).map((__, x) => {
+              const key = `${x},${y}`;
+              const isWall = FILL_WALLS.has(key);
+              const isStart = x === start[0] && y === start[1];
+              const isFilled = filled.has(key);
+              const fill = isWall ? "#334155" : isStart ? "#ec4899" : isFilled ? "#22d3ee" : "var(--sf)";
+              return (
+                <rect
+                  key={key}
+                  x={4 + x * cell}
+                  y={4 + rowIdx * cell}
+                  width={cell - 2}
+                  height={cell - 2}
+                  rx={4}
+                  fill={fill}
+                  stroke="var(--ln)"
+                  strokeWidth={1}
+                />
+              );
+            });
+          })}
+        </svg>
+        <div style={{ fontSize: "0.82rem", marginTop: 10, color: "var(--ink)" }}>
+          عدد البكسلات المعبّأة من نقطة البذرة (2,2): <b className="usp-num">{filled.size}</b> بكسل
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, fontSize: "0.76rem", marginTop: 6, color: "var(--ink-m)" }}>
+          <span><b style={{ color: "#334155" }}>■</b> الحدود (Boundary)</span>
+          <span><b style={{ color: "#ec4899" }}>■</b> نقطة البذرة (Seed)</span>
+          <span><b style={{ color: "#22d3ee" }}>■</b> المنطقة المعبّأة</span>
+        </div>
+      </div>
+
+      <div className="studio-note" style={{ marginTop: 12 }}>
+        <strong>قاعدة الامتحان (L3-S016..S019):</strong> في <strong>4-Connected</strong> يتوقف التعبئة عند الزاوية القطرية الفاصلة فلا يتسرب إلى الحجرة الثانية، بينما في <strong>8-Connected</strong> يعبر قطرياً ويملأ الحجرتين معاً. وانتبه لترتيب المعاملات المتقلب في الشرائح: <code>L3-S017</code> يضع <code>(b, f)</code> بينما <code>L3-S018/S019</code> يضعان <code>(FillColor, BoundaryColor)</code>.
+      </div>
+    </div>
+  );
+}
+
+type TransformMode = "translate" | "rotate_ccw" | "rotate_cw" | "scale" | "reflect_x" | "reflect_y" | "reflect_origin" | "shear" | "fixed_rotate";
+
+const BASE_TRI: Array<[number, number]> = [
+  [1, 1],
+  [4, 1],
+  [2, 4]
+];
+
+function computeTransformMatrix(
+  mode: TransformMode,
+  p: { tx: number; ty: number; theta: number; sx: number; sy: number; shx: number; shy: number; xf: number; yf: number }
+): { m: number[][]; label: string; note: string } {
+  const rad = (p.theta * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  if (mode === "translate") {
+    return {
+      m: [[1, 0, p.tx], [0, 1, p.ty], [0, 0, 1]],
+      label: `T(${p.tx}, ${p.ty})`,
+      note: "إزاحة خالصة: تحافظ على الشكل والحجم والاتجاه، وتُضاف (tx, ty) في العمود الثالث."
+    };
+  }
+  if (mode === "rotate_ccw") {
+    return {
+      m: [[c, -s, 0], [s, c, 0], [0, 0, 1]],
+      label: `R_CCW(${p.theta} deg)`,
+      note: "دوران عكس عقارب الساعة حول الأصل (الاصطلاح القياسي في L4-S008 وL4-S023)."
+    };
+  }
+  if (mode === "rotate_cw") {
+    return {
+      m: [[c, s, 0], [-s, c, 0], [0, 0, 1]],
+      label: `R_CW(${p.theta} deg)`,
+      note: "دوران مع عقارب الساعة (كما في مصفوفة 2x2 في L4-S022 — يعادل R_CCW(-theta))."
+    };
+  }
+  if (mode === "scale") {
+    return {
+      m: [[p.sx, 0, 0], [0, p.sy, 0], [0, 0, 1]],
+      label: `S(${p.sx}, ${p.sy})`,
+      note: p.sx === p.sy ? "تكبير/تصغير منتظم (Uniform Scaling) يحافظ على نسب الشكل." : "تكبير/تصغير غير منتظم (Non-Uniform Scaling) يغيّر نسب الأبعاد."
+    };
+  }
+  if (mode === "reflect_x") {
+    return { m: [[1, 0, 0], [0, -1, 0], [0, 0, 1]], label: "Reflect X-axis", note: "انعكاس حول محور X: يعكس إشارة Y فقط." };
+  }
+  if (mode === "reflect_y") {
+    return { m: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]], label: "Reflect Y-axis", note: "انعكاس حول محور Y: يعكس إشارة X فقط." };
+  }
+  if (mode === "reflect_origin") {
+    return { m: [[-1, 0, 0], [0, -1, 0], [0, 0, 1]], label: "Reflect Origin (0,0)", note: "انعكاس حول نقطة الأصل (يكافئ دوران 180 درجة؛ سمّته الشريحة L4-S037 XY plane)." };
+  }
+  if (mode === "shear") {
+    return {
+      m: [[1, p.shx, 0], [p.shy, 1, 0], [0, 0, 1]],
+      label: `Shear(${p.shx}, ${p.shy})`,
+      note: "قص (Shear): x' = x + Shx*y و y' = y + Shy*x (انتبه للخطأ المطبعي في L4-S013 الذي أسقط y و x)."
+    };
+  }
+  const txComp = p.xf * (1 - c) + p.yf * s;
+  const tyComp = p.yf * (1 - c) - p.xf * s;
+  return {
+    m: [[c, -s, txComp], [s, c, tyComp], [0, 0, 1]],
+    label: `T(${p.xf},${p.yf}) * R(${p.theta}) * T(-${p.xf},-${p.yf})`,
+    note: "دوران حول نقطة ثابتة (xf, yf) بترتيب الضرب من اليمين إلى اليسار (L4-S033)."
+  };
+}
+
+export function CgTransform2DStudio() {
+  const [mode, setMode] = useState<TransformMode>("rotate_ccw");
+  const [tx, setTx] = useState(2);
+  const [ty, setTy] = useState(1);
+  const [theta, setTheta] = useState(90);
+  const [sx, setSx] = useState(1.5);
+  const [sy, setSy] = useState(1);
+  const [shx, setShx] = useState(1);
+  const [shy, setShy] = useState(0);
+  const [xf, setXf] = useState(2);
+  const [yf, setYf] = useState(2);
+
+  const { m, label, note } = useMemo(
+    () => computeTransformMatrix(mode, { tx, ty, theta, sx, sy, shx, shy, xf, yf }),
+    [mode, tx, ty, theta, sx, sy, shx, shy, xf, yf]
+  );
+
+  const transformed = useMemo(
+    () =>
+      BASE_TRI.map(([x, y]) => [
+        m[0][0] * x + m[0][1] * y + m[0][2],
+        m[1][0] * x + m[1][1] * y + m[1][2]
+      ] as [number, number]),
+    [m]
+  );
+
+  const size = 280;
+  const minC = -8;
+  const maxC = 8;
+  const toSvg = (vx: number, vy: number): [number, number] => [
+    ((vx - minC) / (maxC - minC)) * size,
+    ((maxC - vy) / (maxC - minC)) * size
+  ];
+  const polyStr = (pts: Array<[number, number]>) => pts.map(([x, y]) => toSvg(x, y).join(",")).join(" ");
+  const [ox, oy] = toSvg(0, 0);
+  const [fx, fy] = toSvg(xf, yf);
+
+  const modes: Array<[TransformMode, string]> = [
+    ["translate", "إزاحة"],
+    ["rotate_ccw", "دوران CCW"],
+    ["rotate_cw", "دوران CW"],
+    ["scale", "تحجيم"],
+    ["reflect_x", "انعكاس X"],
+    ["reflect_y", "انعكاس Y"],
+    ["reflect_origin", "انعكاس الأصل"],
+    ["shear", "قص Shear"],
+    ["fixed_rotate", "دوران حول نقطة"]
+  ];
+
+  return (
+    <div className="studio-body">
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {modes.map(([id, text]) => (
+          <button
+            key={id}
+            type="button"
+            className={`btn btn-sm ${mode === id ? "btn-primary" : ""}`}
+            onClick={() => setMode(id)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))", gap: 8, marginBottom: 12 }}>
+        {mode === "translate" && (
+          <>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>tx</span><b>{tx}</b></div>
+              <input type="range" min={-5} max={5} step={0.5} value={tx} onChange={(e) => setTx(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>ty</span><b>{ty}</b></div>
+              <input type="range" min={-5} max={5} step={0.5} value={ty} onChange={(e) => setTy(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </>
+        )}
+        {(mode === "rotate_ccw" || mode === "rotate_cw" || mode === "fixed_rotate") && (
+          <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>theta</span><b>{theta} deg</b></div>
+            <input type="range" min={-180} max={180} step={15} value={theta} onChange={(e) => setTheta(Number(e.target.value))} style={{ width: "100%" }} />
+          </label>
+        )}
+        {mode === "fixed_rotate" && (
+          <>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>xf</span><b>{xf}</b></div>
+              <input type="range" min={-4} max={4} step={1} value={xf} onChange={(e) => setXf(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>yf</span><b>{yf}</b></div>
+              <input type="range" min={-4} max={4} step={1} value={yf} onChange={(e) => setYf(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </>
+        )}
+        {mode === "scale" && (
+          <>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>sx</span><b>{sx}</b></div>
+              <input type="range" min={0.5} max={2} step={0.25} value={sx} onChange={(e) => setSx(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>sy</span><b>{sy}</b></div>
+              <input type="range" min={0.5} max={2} step={0.25} value={sy} onChange={(e) => setSy(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </>
+        )}
+        {mode === "shear" && (
+          <>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>Shx</span><b>{shx}</b></div>
+              <input type="range" min={-1.5} max={1.5} step={0.5} value={shx} onChange={(e) => setShx(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label className="card" style={{ padding: "7px 10px", background: "var(--sf2)", border: "1px solid var(--ln)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }} dir="ltr"><span>Shy</span><b>{shy}</b></div>
+              <input type="range" min={-1.5} max={1.5} step={0.5} value={shy} onChange={(e) => setShy(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </>
+        )}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 14, alignItems: "start" }}>
+        <div className="card" style={{ padding: 12, background: "var(--sf2)", border: "1px solid var(--ln)", textAlign: "center" }}>
+          <svg viewBox={`0 0 ${size} ${size}`} style={{ width: "100%", maxWidth: 280, height: "auto", display: "block", margin: "0 auto", background: "var(--sf)", borderRadius: 8, border: "1px solid var(--ln)" }}>
+            <line x1={0} y1={oy} x2={size} y2={oy} stroke="var(--ln)" strokeWidth={1.2} />
+            <line x1={ox} y1={0} x2={ox} y2={size} stroke="var(--ln)" strokeWidth={1.2} />
+            <polygon points={polyStr(BASE_TRI)} fill="rgba(34,211,238,0.16)" stroke="#22d3ee" strokeWidth={1.8} strokeDasharray="4 3" />
+            <polygon points={polyStr(transformed)} fill="rgba(236,72,153,0.22)" stroke="#ec4899" strokeWidth={2} />
+            {mode === "fixed_rotate" && <circle cx={fx} cy={fy} r={4.5} fill="#f59e0b" />}
+          </svg>
+          <div style={{ display: "flex", justifyContent: "center", gap: 12, fontSize: "0.75rem", marginTop: 8, color: "var(--ink-m)" }}>
+            <span><b style={{ color: "#22d3ee" }}>■</b> الشكل الأصلي P</span>
+            <span><b style={{ color: "#ec4899" }}>■</b> بعد التحويل P'</span>
+            {mode === "fixed_rotate" && <span><b style={{ color: "#f59e0b" }}>●</b> (xf, yf)</span>}
+          </div>
+        </div>
+
+        <div className="card" style={{ padding: 12, background: "var(--sf2)", border: "1px solid var(--ln)", overflowX: "auto" }}>
+          <div style={{ fontSize: "0.78rem", marginBottom: 8, color: "var(--ink-m)", fontWeight: 700 }} dir="ltr">
+            M = {label}   (P' = M * P)
+          </div>
+          <table className="ctbl" style={{ width: "100%", fontSize: "0.78rem", marginBottom: 10, textAlign: "center" }} dir="ltr">
+            <tbody>
+              {m.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((val, cIdx) => (
+                    <td key={cIdx}><b>{val.toFixed(2)}</b></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="ctbl" style={{ width: "100%", fontSize: "0.76rem" }} dir="ltr">
+            <thead>
+              <tr>
+                <th>Vertex</th>
+                <th>P (x, y)</th>
+                <th>P' (x', y')</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BASE_TRI.map(([x, y], i) => (
+                <tr key={i}>
+                  <td>P{i + 1}</td>
+                  <td>({x}, {y})</td>
+                  <td><b>({transformed[i][0].toFixed(2)}, {transformed[i][1].toFixed(2)})</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="studio-note" style={{ marginTop: 12 }}>
+        <strong>ملاحظة (L4):</strong> {note}
+      </div>
+    </div>
+  );
+}
+
 interface CompilerExample {
   id: string;
   expr: string;

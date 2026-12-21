@@ -12,7 +12,10 @@ import {
   AlgGrowthStudio,
   AlgRecurrenceStudio,
   AlgTraceStudio,
+  CgBoundaryFillStudio,
+  CgColorModelsStudio,
   CgLineRasterStudio,
+  CgTransform2DStudio,
   CompParsersStudio,
   CompPhasesStudio,
   MadLayoutStudio,
@@ -148,6 +151,20 @@ const CG_STUDIOS: StudioMeta[] = [
     desc: "حرّك نقطتي البداية والنهاية وشاهد الفرق البكسلي وجدول معامل القرار pk خطوة بخطوة على الشبكة.",
     ref: "L2-S015",
     tabs: ["cg_line"]
+  },
+  {
+    id: "cg_color_fill",
+    title: "مختبر ملء المضلعات ونماذج الألوان",
+    desc: "جرّب التحويل الحي بين RGB وCMY وHSV مع مقارنة Boundary-Fill بـ 4-Connected مقابل 8-Connected.",
+    ref: "L3-S022",
+    tabs: ["cg_colors", "cg_fill"]
+  },
+  {
+    id: "cg_transform",
+    title: "مختبر التحويلات الهندسية 2D والمصفوفات المتجانسة",
+    desc: "طبّق الإزاحة والدوران (CCW/CW) والتحجيم والانعكاس والقص والدوران حول نقطة ثابتة وشاهد مصفوفة 3x3.",
+    ref: "L4-S021",
+    tabs: ["cg_transform2d"]
   }
 ];
 
@@ -233,7 +250,11 @@ function normalizeStudioForSubject(subjectCode: string, id?: string): string | u
   }
   if (subjectCode === "mad") return "mad_flutter";
   if (subjectCode === "comp") return "comp_pipeline";
-  if (subjectCode === "cg") return "cg_raster";
+  if (subjectCode === "cg") {
+    if (/trans|rotat|scal|reflect|shear|homogen|matrix|fixed|l4/.test(lower)) return "cg_transform";
+    if (/color|rgb|cmy|hsv|fill|polygon|bound|scan|l3/.test(lower)) return "cg_color_fill";
+    return "cg_raster";
+  }
   if (subjectCode === "alg") {
     if (/rec|hanoi|fib|brute|sort|string|trace|l2|l3/.test(lower)) return "alg_bruteforce";
     return "alg_complexity";
@@ -446,6 +467,9 @@ export const ConceptStudios: React.FC<ConceptStudiosProps> = ({
         {current.id === "comp_pipeline" && currentTab === "comp_phases" && <CompPhasesStudio />}
         {current.id === "comp_pipeline" && currentTab === "comp_parsers" && <CompParsersStudio />}
         {current.id === "cg_raster" && <CgLineRasterStudio />}
+        {current.id === "cg_color_fill" && currentTab === "cg_colors" && <CgColorModelsStudio />}
+        {current.id === "cg_color_fill" && currentTab === "cg_fill" && <CgBoundaryFillStudio />}
+        {current.id === "cg_transform" && <CgTransform2DStudio />}
         {current.id === "alg_complexity" && <AlgGrowthStudio />}
         {current.id === "alg_bruteforce" && currentTab === "alg_recurrence" && <AlgRecurrenceStudio />}
         {current.id === "alg_bruteforce" && currentTab === "alg_trace" && <AlgTraceStudio />}
@@ -478,6 +502,9 @@ function studioTabLabel(tab: string): string {
     comp_phases: "مراحل المترجم الست",
     comp_parsers: "مقارنة LL(1) و LR",
     cg_line: "DDA مقابل Bresenham",
+    cg_colors: "نماذج الألوان RGB / CMY / HSV",
+    cg_fill: "Boundary-Fill 4 مقابل 8",
+    cg_transform2d: "التحويلات 2D (3x3)",
     alg_growth: "مقارنة المنحنيات ونقاط التقاطع",
     alg_recurrence: "التعويض الخلفي للعلاقات",
     alg_trace: "تتبع Selection Sort و String Match"
