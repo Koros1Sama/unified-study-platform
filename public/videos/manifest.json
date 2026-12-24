@@ -1095,6 +1095,10 @@
       "L4-S012": "cg-l4-basic-2d-matrices",
       "L4-S013": "cg-l4-basic-2d-matrices",
       "L4-S014": "cg-l4-basic-2d-matrices",
+      "L4-S015": "cg-l4-composite-fixed-point",
+      "L4-S016": "cg-l4-composite-fixed-point",
+      "L4-S017": "cg-l4-composite-fixed-point",
+      "L4-S018": "cg-l4-composite-fixed-point",
       "L4-S019": "cg-l4-basic-2d-matrices",
       "L4-S020": "cg-l4-basic-2d-matrices",
       "L4-S021": "cg-l4-basic-2d-matrices",
@@ -1102,13 +1106,7 @@
       "L4-S023": "cg-l4-basic-2d-matrices",
       "L4-S024": "cg-l4-basic-2d-matrices",
       "L4-S025": "cg-l4-basic-2d-matrices",
-      "L4-S037": "cg-l4-basic-2d-matrices",
-      "L4-S038": "cg-l4-basic-2d-matrices",
-      "L4-S015": "cg-l4-composite-fixed-point",
-      "L4-S016": "cg-l4-composite-fixed-point",
-      "L4-S017": "cg-l4-composite-fixed-point",
-      "L4-S018": "cg-l4-composite-fixed-point",
-      "L4-S026": "cg-l4-composite-fixed-point",
+      "L4-S026": "cg-l4-basic-2d-matrices",
       "L4-S027": "cg-l4-composite-fixed-point",
       "L4-S028": "cg-l4-composite-fixed-point",
       "L4-S029": "cg-l4-composite-fixed-point",
@@ -1118,7 +1116,10 @@
       "L4-S033": "cg-l4-composite-fixed-point",
       "L4-S034": "cg-l4-composite-fixed-point",
       "L4-S035": "cg-l4-composite-fixed-point",
-      "L4-S036": "cg-l4-composite-fixed-point"
+      "L4-S036": "cg-l4-composite-fixed-point",
+      "L4-S037": "cg-l4-composite-fixed-point",
+      "L4-S038": "cg-l4-basic-2d-matrices",
+      "L4-S040": "cg-l4-basic-2d-matrices"
     }
   }
 }

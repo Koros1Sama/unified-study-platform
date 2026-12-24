@@ -13,7 +13,7 @@
     "lectures_count": 8,
     "questions_count": 226,
     "tables_count": 28,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full"
   },
@@ -31,7 +31,7 @@
     "lectures_count": 6,
     "questions_count": 445,
     "tables_count": 1,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "theory-only"
   },
@@ -49,7 +49,7 @@
     "lectures_count": 6,
     "questions_count": 956,
     "tables_count": 29,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": true,
     "lab_url": "https://koros1sama.github.io/sec-lab-viewer/",
     "lab_title": "ملحق معمل أمن المعلومات",
@@ -69,7 +69,7 @@
     "lectures_count": 9,
     "questions_count": 808,
     "tables_count": 21,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full"
   },
@@ -89,7 +89,7 @@
     "lectures_count": 6,
     "questions_count": 219,
     "tables_count": 20,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full"
   },
@@ -109,7 +109,7 @@
     "lectures_count": 1,
     "questions_count": 24,
     "tables_count": 7,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "source_language": "en"
@@ -127,7 +127,7 @@
     "lectures_count": 15,
     "questions_count": 90,
     "tables_count": 18,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "page_layout": "book"
@@ -146,7 +146,7 @@
     "lectures_count": 16,
     "questions_count": 80,
     "tables_count": 16,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full"
   },
@@ -164,7 +164,7 @@
     "lectures_count": 13,
     "questions_count": 104,
     "tables_count": 16,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full"
   },
@@ -179,10 +179,10 @@
     "is_active": true,
     "arabic_only": false,
     "page_layout": "slides",
-    "lectures_count": 4,
-    "questions_count": 100,
-    "tables_count": 18,
-    "bundle_version": 23,
+    "lectures_count": 5,
+    "questions_count": 125,
+    "tables_count": 22,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "track": "theory"
@@ -203,7 +203,7 @@
     "lectures_count": 1,
     "questions_count": 24,
     "tables_count": 7,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "source_language": "en"
@@ -223,7 +223,7 @@
     "lectures_count": 3,
     "questions_count": 110,
     "tables_count": 14,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "source_channel_url": "https://t.me/c/2333768205/3662",
@@ -256,7 +256,7 @@
     "lectures_count": 1,
     "questions_count": 30,
     "tables_count": 8,
-    "bundle_version": 23,
+    "bundle_version": 24,
     "has_lab": false,
     "data_status": "full",
     "source_language": "en"
