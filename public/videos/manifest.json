@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-21",
+  "updated_at": "2026-12-25",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -411,6 +411,20 @@
       "prerequisites": [],
       "references": [],
       "next_slug": "cg-l4-basic-2d-matrices"
+    },
+    "cg-l2-dda-bresenham": {
+      "slug": "cg-l2-dda-bresenham",
+      "title_ar": "كيف يرسم الكمبيوتر خطاً مائلاً؟ DDA مقابل Bresenham",
+      "subtitle_ar": "رحلة تفاعلية متصلة على دفتر البكسلات لمثال المحاضرة (2,2) إلى (7,5): خطوات DDA بالكسور، فخ التقريب، وعبقرية Bresenham بالأعداد الصحيحة",
+      "duration_sec": 208,
+      "size_mb": 3.51,
+      "video_url": "/videos/cg/cg-l2-dda-bresenham.mp4",
+      "captions_url": "/videos/cg/cg-l2-dda-bresenham.captions.json",
+      "series_order": 0,
+      "episode_code": "ح0",
+      "prerequisites": [],
+      "references": [],
+      "next_slug": "cg-l3-fill-colors"
     }
   },
   "subjects": {
@@ -1119,7 +1133,16 @@
       "L4-S036": "cg-l4-composite-fixed-point",
       "L4-S037": "cg-l4-composite-fixed-point",
       "L4-S038": "cg-l4-basic-2d-matrices",
-      "L4-S040": "cg-l4-basic-2d-matrices"
+      "L4-S040": "cg-l4-basic-2d-matrices",
+      "L2-S021": "cg-l2-dda-bresenham",
+      "L2-S022": "cg-l2-dda-bresenham",
+      "L2-S024": "cg-l2-dda-bresenham",
+      "L2-S025": "cg-l2-dda-bresenham",
+      "L2-S026": "cg-l2-dda-bresenham",
+      "L2-S029": "cg-l2-dda-bresenham",
+      "L2-S030": "cg-l2-dda-bresenham",
+      "L2-S031": "cg-l2-dda-bresenham",
+      "L2-S032": "cg-l2-dda-bresenham"
     }
   }
 }
