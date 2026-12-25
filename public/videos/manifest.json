@@ -396,7 +396,7 @@
           "kind": "recap"
         }
       ],
-      "next_slug": null
+      "next_slug": "cg-l5-3d-transformations"
     },
     "cg-l3-scanline-deep": {
       "slug": "cg-l3-scanline-deep",
@@ -425,6 +425,32 @@
       "prerequisites": [],
       "references": [],
       "next_slug": "cg-l3-fill-colors"
+    },
+    "cg-l5-3d-transformations": {
+      "slug": "cg-l5-3d-transformations",
+      "title_ar": "التحويلات الهندسية ثلاثية الأبعاد (3D) والمصفوفات 4x4",
+      "subtitle_ar": "رحلة كاميرا 2D كاملة على المحاضرة الخامسة: نظام اليد اليمنى، الإزاحة والتحجيم حول نقطة ثابتة، الدوران حول X وY وZ وفخ إشارة Ry، عدم التبديل، الانعكاس ومثال (1,2,3) وتصحيح 6 أخطاء مطبعية",
+      "duration_sec": 494,
+      "size_mb": 16.63,
+      "video_url": "/videos/cg/cg-l5-3d-transformations.mp4",
+      "captions_url": "/videos/cg/cg-l5-3d-transformations.captions.json",
+      "series_order": 5,
+      "episode_code": "ح4",
+      "prerequisites": [
+        "cg-l4-basic-2d-matrices",
+        "cg-l4-composite-fixed-point"
+      ],
+      "references": [
+        {
+          "slug": "cg-l4-basic-2d-matrices",
+          "at_sec": 36.8,
+          "duration_sec": 6.5,
+          "target_sec": 73,
+          "label_ar": "التحويلات 2D ومصفوفات 3x3 (ح2)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
     }
   },
   "subjects": {
@@ -1143,7 +1169,20 @@
       "L2-S030": "cg-l2-dda-bresenham",
       "L2-S031": "cg-l2-dda-bresenham",
       "L2-S032": "cg-l2-dda-bresenham",
-      "L2-S027": "cg-l2-dda-bresenham"
+      "L2-S027": "cg-l2-dda-bresenham",
+      "L5-S001": "cg-l5-3d-transformations",
+      "L5-S002": "cg-l5-3d-transformations",
+      "L5-S003": "cg-l5-3d-transformations",
+      "L5-S004": "cg-l5-3d-transformations",
+      "L5-S005": "cg-l5-3d-transformations",
+      "L5-S006": "cg-l5-3d-transformations",
+      "L5-S007": "cg-l5-3d-transformations",
+      "L5-S008": "cg-l5-3d-transformations",
+      "L5-S009": "cg-l5-3d-transformations",
+      "L5-S010": "cg-l5-3d-transformations",
+      "L5-S011": "cg-l5-3d-transformations",
+      "L5-S012": "cg-l5-3d-transformations",
+      "L5-S013": "cg-l5-3d-transformations"
     }
   }
 }
