@@ -482,6 +482,29 @@
         }
       ],
       "next_slug": "cg-l2-dda-bresenham"
+    },
+    "cg-l1-foundations-hardware": {
+      "slug": "cg-l1-foundations-hardware",
+      "title_ar": "مدخل الرسم بالحاسوب: المجالات الثلاثة، Raster و Vector، OpenGL والعتاد",
+      "subtitle_ar": "الشرح التأسيسي الشامل للمحاضرة الأولى (L1-S001..S046): التاريخ والتعريف، التطبيقات الخمسة، فخ المجالات الثلاثة، البكسل و Raster مقابل Vector، مكتبة OpenGL، المحاور الأربعة، وأجهزة الإدخال والإخراج والواقع الافتراضي",
+      "duration_sec": 490,
+      "size_mb": 17.34,
+      "video_url": "/videos/cg/cg-l1-foundations-hardware.mp4",
+      "captions_url": "/videos/cg/cg-l1-foundations-hardware.captions.json",
+      "series_order": 0,
+      "episode_code": "ح1",
+      "prerequisites": [],
+      "references": [
+        {
+          "slug": "cg-l2-coords-primitives",
+          "at_sec": 460.56,
+          "duration_sec": 6,
+          "target_sec": 8,
+          "label_ar": "الخطوة التالية: أنظمة الإحداثيات وذاكرة الإطار (ح2)",
+          "kind": "cue"
+        }
+      ],
+      "next_slug": "cg-l2-coords-primitives"
     }
   },
   "subjects": {
@@ -1233,7 +1256,53 @@
       "L2-S017": "cg-l2-coords-primitives",
       "L2-S018": "cg-l2-coords-primitives",
       "L2-S019": "cg-l2-coords-primitives",
-      "L2-S020": "cg-l2-coords-primitives"
+      "L2-S020": "cg-l2-coords-primitives",
+      "L1-S001": "cg-l1-foundations-hardware",
+      "L1-S002": "cg-l1-foundations-hardware",
+      "L1-S003": "cg-l1-foundations-hardware",
+      "L1-S004": "cg-l1-foundations-hardware",
+      "L1-S005": "cg-l1-foundations-hardware",
+      "L1-S006": "cg-l1-foundations-hardware",
+      "L1-S007": "cg-l1-foundations-hardware",
+      "L1-S008": "cg-l1-foundations-hardware",
+      "L1-S009": "cg-l1-foundations-hardware",
+      "L1-S010": "cg-l1-foundations-hardware",
+      "L1-S011": "cg-l1-foundations-hardware",
+      "L1-S012": "cg-l1-foundations-hardware",
+      "L1-S013": "cg-l1-foundations-hardware",
+      "L1-S014": "cg-l1-foundations-hardware",
+      "L1-S015": "cg-l1-foundations-hardware",
+      "L1-S016": "cg-l1-foundations-hardware",
+      "L1-S017": "cg-l1-foundations-hardware",
+      "L1-S018": "cg-l1-foundations-hardware",
+      "L1-S019": "cg-l1-foundations-hardware",
+      "L1-S020": "cg-l1-foundations-hardware",
+      "L1-S021": "cg-l1-foundations-hardware",
+      "L1-S022": "cg-l1-foundations-hardware",
+      "L1-S023": "cg-l1-foundations-hardware",
+      "L1-S024": "cg-l1-foundations-hardware",
+      "L1-S025": "cg-l1-foundations-hardware",
+      "L1-S026": "cg-l1-foundations-hardware",
+      "L1-S027": "cg-l1-foundations-hardware",
+      "L1-S028": "cg-l1-foundations-hardware",
+      "L1-S029": "cg-l1-foundations-hardware",
+      "L1-S030": "cg-l1-foundations-hardware",
+      "L1-S031": "cg-l1-foundations-hardware",
+      "L1-S032": "cg-l1-foundations-hardware",
+      "L1-S033": "cg-l1-foundations-hardware",
+      "L1-S034": "cg-l1-foundations-hardware",
+      "L1-S035": "cg-l1-foundations-hardware",
+      "L1-S036": "cg-l1-foundations-hardware",
+      "L1-S037": "cg-l1-foundations-hardware",
+      "L1-S038": "cg-l1-foundations-hardware",
+      "L1-S039": "cg-l1-foundations-hardware",
+      "L1-S040": "cg-l1-foundations-hardware",
+      "L1-S041": "cg-l1-foundations-hardware",
+      "L1-S042": "cg-l1-foundations-hardware",
+      "L1-S043": "cg-l1-foundations-hardware",
+      "L1-S044": "cg-l1-foundations-hardware",
+      "L1-S045": "cg-l1-foundations-hardware",
+      "L1-S046": "cg-l1-foundations-hardware"
     }
   }
 }
