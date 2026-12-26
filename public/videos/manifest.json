@@ -451,6 +451,37 @@
         }
       ],
       "next_slug": null
+    },
+    "cg-l2-coords-primitives": {
+      "slug": "cg-l2-coords-primitives",
+      "title_ar": "أنظمة الإحداثيات (القطبية والأسطوانية والكروية) وذاكرة الإطار",
+      "subtitle_ar": "شرح بصري تأسيسي للشرائح L2-S001..S020: الإسناد الديكارتي وإطارات العالم والكائن، التحول للنظام القطبي ومثال (12,5)، سباق الدائرة، الفضاء الثلاثي والأسطواني والكروي، وذاكرة الإطار و setPixel مع تصحيح 3 أخطاء مطبعية",
+      "duration_sec": 444,
+      "size_mb": 15.35,
+      "video_url": "/videos/cg/cg-l2-coords-primitives.mp4",
+      "captions_url": "/videos/cg/cg-l2-coords-primitives.captions.json",
+      "series_order": 6,
+      "episode_code": "ح5",
+      "prerequisites": [],
+      "references": [
+        {
+          "slug": "cg-l5-3d-transformations",
+          "at_sec": 245.25,
+          "duration_sec": 6,
+          "target_sec": 18,
+          "label_ar": "نظام اليد اليمنى ومصفوفات 4x4 (ح4)",
+          "kind": "recap"
+        },
+        {
+          "slug": "cg-l2-dda-bresenham",
+          "at_sec": 380.07,
+          "duration_sec": 6,
+          "target_sec": 12,
+          "label_ar": "تتمة المحاضرة: DDA و Bresenham (ح0)",
+          "kind": "cue"
+        }
+      ],
+      "next_slug": "cg-l2-dda-bresenham"
     }
   },
   "subjects": {
@@ -1182,7 +1213,27 @@
       "L5-S010": "cg-l5-3d-transformations",
       "L5-S011": "cg-l5-3d-transformations",
       "L5-S012": "cg-l5-3d-transformations",
-      "L5-S013": "cg-l5-3d-transformations"
+      "L5-S013": "cg-l5-3d-transformations",
+      "L2-S001": "cg-l2-coords-primitives",
+      "L2-S002": "cg-l2-coords-primitives",
+      "L2-S003": "cg-l2-coords-primitives",
+      "L2-S004": "cg-l2-coords-primitives",
+      "L2-S005": "cg-l2-coords-primitives",
+      "L2-S006": "cg-l2-coords-primitives",
+      "L2-S007": "cg-l2-coords-primitives",
+      "L2-S008": "cg-l2-coords-primitives",
+      "L2-S009": "cg-l2-coords-primitives",
+      "L2-S010": "cg-l2-coords-primitives",
+      "L2-S011": "cg-l2-coords-primitives",
+      "L2-S012": "cg-l2-coords-primitives",
+      "L2-S013": "cg-l2-coords-primitives",
+      "L2-S014": "cg-l2-coords-primitives",
+      "L2-S015": "cg-l2-coords-primitives",
+      "L2-S016": "cg-l2-coords-primitives",
+      "L2-S017": "cg-l2-coords-primitives",
+      "L2-S018": "cg-l2-coords-primitives",
+      "L2-S019": "cg-l2-coords-primitives",
+      "L2-S020": "cg-l2-coords-primitives"
     }
   }
 }
