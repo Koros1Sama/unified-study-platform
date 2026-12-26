@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-25",
+  "updated_at": "2026-12-26",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -429,9 +429,9 @@
     "cg-l5-3d-transformations": {
       "slug": "cg-l5-3d-transformations",
       "title_ar": "التحويلات الهندسية ثلاثية الأبعاد (3D) والمصفوفات 4x4",
-      "subtitle_ar": "رحلة كاميرا 2D كاملة على المحاضرة الخامسة: نظام اليد اليمنى، الإزاحة والتحجيم حول نقطة ثابتة، الدوران حول X وY وZ وفخ إشارة Ry، عدم التبديل، الانعكاس ومثال (1,2,3) وتصحيح 6 أخطاء مطبعية",
-      "duration_sec": 494,
-      "size_mb": 16.63,
+      "subtitle_ar": "شرح مفصل للمحاضرة الخامسة: نظام اليد اليمنى ومصفوفات 4x4، الإزاحة والتحجيم وحول نقطة ثابتة، الدوران وفخ إشارة Ry، عدم التبديل، الانعكاس ومثال (1,2,3)، وتصحيح 6 أخطاء مطبعية",
+      "duration_sec": 620,
+      "size_mb": 20.73,
       "video_url": "/videos/cg/cg-l5-3d-transformations.mp4",
       "captions_url": "/videos/cg/cg-l5-3d-transformations.captions.json",
       "series_order": 5,
@@ -443,7 +443,7 @@
       "references": [
         {
           "slug": "cg-l4-basic-2d-matrices",
-          "at_sec": 36.8,
+          "at_sec": 45.96,
           "duration_sec": 6.5,
           "target_sec": 73,
           "label_ar": "التحويلات 2D ومصفوفات 3x3 (ح2)",
