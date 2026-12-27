@@ -16,7 +16,26 @@ import {
   type SlideTranslationManifest
 } from "../../lib/slideTranslation";
 import { getGlobalLexiconUrl, getLectureWordMapUrlsForSlides } from "../../lib/wordTranslation";
+import {
+  clearAllCachedVideos,
+  formatBytesCompact,
+  listAllCachedVideos,
+} from "../../lib/videoDownloadCache";
 import type { OfflineSlideLangMode } from "../../types";
+
+function isSlowMeteredConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const conn = (
+    navigator as Navigator & {
+      connection?: { effectiveType?: string; saveData?: boolean; downlink?: number };
+    }
+  ).connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  if (conn.effectiveType && ["slow-2g", "2g", "3g"].includes(conn.effectiveType)) return true;
+  if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.5) return true;
+  return false;
+}
 
 export interface OfflineManagerModalProps {
   isOpen: boolean;
@@ -44,6 +63,26 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
   const [progressPct, setProgressPct] = useState(0);
   const [statusText, setStatusText] = useState("فحص حالة التخزين المحلي...");
   const [errorCount, setErrorCount] = useState(0);
+  const [cachedVideoStats, setCachedVideoStats] = useState<{ count: number; bytes: number }>({
+    count: 0,
+    bytes: 0
+  });
+  const [slowNetMode, setSlowNetMode] = useState<boolean>(() => isSlowMeteredConnection());
+
+  const refreshVideoCacheSummary = useCallback(() => {
+    listAllCachedVideos()
+      .then((list) => {
+        const bytes = list.reduce((s, m) => s + (m.downloadedBytes || 0), 0);
+        setCachedVideoStats({ count: list.filter((m) => m.downloadedBytes > 0).length, bytes });
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSlowNetMode(isSlowMeteredConnection());
+    refreshVideoCacheSummary();
+  }, [isOpen, refreshVideoCacheSummary]);
 
   const abortRef = useRef<boolean>(false);
   const runIdRef = useRef<number>(0);
@@ -241,7 +280,9 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
     const controller = new AbortController();
     const onRunAbort = () => controller.abort();
     runSignal.addEventListener("abort", onRunAbort, { once: true });
-    const timer = window.setTimeout(() => controller.abort(), 15000);
+    const isSlow = isSlowMeteredConnection();
+    const timeoutMs = isSlow ? 30000 : 16000;
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const isCrossOrigin =
@@ -332,7 +373,11 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
 
       let nextIdx = 0;
       let failed = 0;
-      const concurrency = 4;
+      // Adaptive concurrency: 2 workers on slow/metered connections (avoids 100 KB/s timeouts!) vs 4 on broadband
+      const isSlow = isSlowMeteredConnection();
+      setSlowNetMode(isSlow);
+      const concurrency = isSlow ? 2 : 4;
+      const retriesPerFile = isSlow ? 3 : 2;
 
       const worker = async () => {
         while (!abortRef.current && !runController.signal.aborted && runIdRef.current === myRunId) {
@@ -340,7 +385,13 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
           const currentUrl = todo[nextIdx++];
 
           try {
-            const res = await fetchWithRetry(currentUrl, runController.signal, myRunId);
+            const res = await fetchWithRetry(
+              currentUrl,
+              runController.signal,
+              myRunId,
+              retriesPerFile,
+              isSlow ? 900 : 500
+            );
             if (runIdRef.current !== myRunId || abortRef.current || runController.signal.aborted) {
               break;
             }
@@ -573,6 +624,11 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
 
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px", fontSize: "0.78rem", color: "var(--ink-m)" }}>
             <span>الملفات المحفوظة: {cachedCount} من أصل {totalFiles}</span>
+            {slowNetMode && (
+              <span style={{ color: "var(--acc)" }}>
+                وضع الشبكة البطيئة الموفّر للإنترنت مفعّل تلقائياً
+              </span>
+            )}
             {fromBrowseCount > 0 && (
               <span style={{ color: "var(--ok, #10b981)" }}>
                 منها {fromBrowseCount} محفوظة من تصفحك اليدوي (لن يُعاد تحميلها)
@@ -581,6 +637,45 @@ export const OfflineManagerModal: React.FC<OfflineManagerModalProps> = ({
             {errorCount > 0 && <span style={{ color: "var(--err, #ef4444)" }}>تعثر: {errorCount} ملفات</span>}
           </div>
         </div>
+
+        {/* ملخص كاش فيديوهات Pip المشترك (توفير المساحة بدون إعادة تحميل) */}
+        {cachedVideoStats.count > 0 && (
+          <div
+            style={{
+              background: "var(--sf2)",
+              border: "1px solid var(--ln)",
+              borderRadius: "var(--r-m)",
+              padding: "12px 14px",
+              marginBottom: "16px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "10px"
+            }}
+          >
+            <div style={{ fontSize: "0.8rem", color: "var(--ink)" }}>
+              <b>فيديوهات Pip المحفوظة محلياً:</b>{" "}
+              <span className="usp-num">{cachedVideoStats.count}</span> فيديو (
+              <bdi dir="ltr" style={{ fontFamily: "var(--fm)", fontWeight: 700 }}>
+                {formatBytesCompact(cachedVideoStats.bytes)}
+              </bdi>
+              ) — تُحفظ تلقائياً من المشاهدة أونلاين بدون تكرار.
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={async () => {
+                if (!window.confirm("هل تريد حذف الفيديوهات المحفوظة مؤقتاً لتحرير المساحة؟")) return;
+                await clearAllCachedVideos();
+                refreshVideoCacheSummary();
+              }}
+            >
+              <Icons.Trash size={13} />
+              <span>تفريغ كاش الفيديوهات</span>
+            </button>
+          </div>
+        )}
 
         {/* أزرار الإجراءات */}
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "flex-end" }}>

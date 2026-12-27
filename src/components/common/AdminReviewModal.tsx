@@ -13,14 +13,27 @@ import {
   deleteAdminSubmission,
   fetchAdminSubmissions,
   formatLatinDateTime,
+  purgeSelfAdminAnalytics,
   updateAdminSubmission,
   type ContentReportRecord,
   type SubjectRequestRecord
 } from "../../lib/submissionsService";
+import {
+  getVisitorIdSync,
+  isAnalyticsExcluded,
+  setAnalyticsExcluded,
+  type AdminAnalyticsSnapshot
+} from "../../lib/analyticsService";
+import {
+  formatDurationCompact,
+  type VideoExplainerManifest
+} from "../../lib/videoExplainers";
 
 interface AdminReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
+  manifest?: VideoExplainerManifest | null;
+  authUserId?: string | null;
   onJumpToReportedItem?: (subjectCode: string, viewType: string, itemRef?: string) => void;
 }
 
@@ -94,6 +107,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   isOpen,
   onClose,
+  manifest = null,
+  authUserId = null,
   onJumpToReportedItem
 }) => {
   const [secret, setSecret] = useState<string>(() => sessionStorage.getItem(SESSION_KEY) || "");
@@ -101,15 +116,25 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusMeta, setStatusMeta] = useState<{ telegramReady?: boolean; supabaseReady?: boolean }>({});
+  const [statusMeta, setStatusMeta] = useState<{
+    telegramReady?: boolean;
+    supabaseReady?: boolean;
+    analyticsReady?: boolean;
+  }>({});
 
-  const [tab, setTab] = useState<"reports" | "requests">("reports");
+  const [tab, setTab] = useState<"analytics" | "reports" | "requests">("analytics");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [requests, setRequests] = useState<SubjectRequestRecord[]>([]);
   const [reports, setReports] = useState<ContentReportRecord[]>([]);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsSnapshot | null>(null);
+  const [expandedVideoSlug, setExpandedVideoSlug] = useState<string | null>(null);
+  const [hoveredBucket, setHoveredBucket] = useState<{ slug: string; idx: number } | null>(null);
+  const [showVisitorsList, setShowVisitorsList] = useState(false);
+  const [excludeMe, setExcludeMe] = useState<boolean>(() => isAnalyticsExcluded());
+  const [purgingSelf, setPurgingSelf] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // ميزات الحماية والإنتاجية: تراجع فوري + ملاحظات المشرف + تحديد متعدد + نسخ كبرومبت + تأكيد حذف
@@ -129,7 +154,11 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     setErrorMsg(null);
     const res = await fetchAdminSubmissions(token.trim());
     setLoading(false);
-    setStatusMeta({ telegramReady: res.telegramReady, supabaseReady: res.supabaseReady });
+    setStatusMeta({
+      telegramReady: res.telegramReady,
+      supabaseReady: res.supabaseReady,
+      analyticsReady: res.analyticsReady
+    });
 
     if (!res.ok) {
       setAuthenticated(false);
@@ -146,6 +175,18 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     setAuthenticated(true);
     setRequests(res.requests);
     setReports(res.reports);
+    setAnalytics(res.analytics ?? null);
+
+    // تلقائياً عند أول دخول للمشرف: نفعّل استثناء جهاز المشرف من العداد حتى لا تتلوث إحصائيات الطلاب
+    try {
+      if (localStorage.getItem("usp_analytics_exclude_initialized") !== "1") {
+        localStorage.setItem("usp_analytics_exclude_initialized", "1");
+        setAnalyticsExcluded(true);
+        setExcludeMe(true);
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   useEffect(() => {
@@ -303,8 +344,48 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
       const key = q.target_subject_code || q.subject_name_ar;
       if (key) map.set(key, q.subject_name_ar);
     });
+    analytics?.videos.forEach((v) => {
+      if (v.subject_code) map.set(v.subject_code, v.subject_code.toUpperCase());
+    });
     return Array.from(map.entries());
-  }, [reports, requests]);
+  }, [reports, requests, analytics]);
+
+  const visibleAnalyticsVideos = useMemo(() => {
+    if (!analytics?.videos) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return analytics.videos.filter((v) => {
+      if (subjectFilter !== "all" && v.subject_code.toLowerCase() !== subjectFilter.toLowerCase()) {
+        return false;
+      }
+      if (q) {
+        const meta = manifest?.videos?.[v.slug];
+        const hay = `${v.slug} ${v.subject_code} ${meta?.title_ar || ""} ${meta?.episode_code || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [analytics, subjectFilter, searchQuery, manifest]);
+
+  const handleToggleExcludeMe = () => {
+    const next = !excludeMe;
+    setAnalyticsExcluded(next);
+    setExcludeMe(next);
+  };
+
+  const handlePurgeMyDevice = async () => {
+    if (!secret || purgingSelf) return;
+    setPurgingSelf(true);
+    setErrorMsg(null);
+    const res = await purgeSelfAdminAnalytics(secret, getVisitorIdSync(), authUserId);
+    setPurgingSelf(false);
+    if (!res.ok) {
+      setErrorMsg(res.error || "تعذر حذف سجل جهازك من الإحصائيات.");
+      return;
+    }
+    setAnalyticsExcluded(true);
+    setExcludeMe(true);
+    await loadData(secret);
+  };
 
   const visibleReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -378,7 +459,11 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   if (!isOpen) return null;
 
   const currentVisibleIds =
-    tab === "reports" ? visibleReports.map((r) => r.id) : visibleRequests.map((r) => r.id);
+    tab === "reports"
+      ? visibleReports.map((r) => r.id)
+      : tab === "requests"
+        ? visibleRequests.map((r) => r.id)
+        : [];
   const allVisibleSelected =
     currentVisibleIds.length > 0 && currentVisibleIds.every((id) => selectedIds.has(id));
 
@@ -398,8 +483,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
               <Icons.Shield size={18} />
             </span>
             <div>
-              <h2>مركز إدارة البلاغات وطلبات المواد</h2>
-              <p>فرز آمن مع تراجع فوري، ملاحظات داخلية، ونسخ جاهز كبرومبت مباشر للوكيل.</p>
+              <h2>مركز إدارة المشرف والإحصائيات</h2>
+              <p>زوار المنصة بدون تكرار، تتبّع وصول كل مشاهد داخل الفيديوهات، وإدارة البلاغات وطلبات المواد.</p>
             </div>
           </div>
           <button type="button" className="btn btn-icon btn-sm" onClick={onClose} aria-label="إغلاق">
@@ -454,7 +539,18 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
             {/* شريط التبويبات الرئيسي + حالة الاتصال */}
             <div className="usp-admin-toprow">
-              <div className="usp-kind-tabs" style={{ flex: "1 1 320px" }}>
+              <div className="usp-kind-tabs" style={{ flex: "1 1 360px" }}>
+                <button
+                  type="button"
+                  className={`usp-kind-tab ${tab === "analytics" ? "active" : ""}`}
+                  onClick={() => setTab("analytics")}
+                >
+                  <Icons.Video size={14} />
+                  <span>
+                    الإحصائيات والفيديوهات (
+                    <span className="usp-num">{analytics?.summary.totalVisitors ?? 0}</span>)
+                  </span>
+                </button>
                 <button
                   type="button"
                   className={`usp-kind-tab ${tab === "reports" ? "active" : ""}`}
@@ -462,7 +558,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 >
                   <Icons.Flag size={14} />
                   <span>
-                    بلاغات الأخطاء (
+                    البلاغات (
                     <span className="usp-num">{pendingReportsCount}</span> /{" "}
                     <span className="usp-num">{reports.length}</span>)
                   </span>
@@ -474,7 +570,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 >
                   <Icons.Plus size={14} />
                   <span>
-                    طلبات المواد (
+                    الطلبات (
                     <span className="usp-num">{pendingRequestsCount}</span> /{" "}
                     <span className="usp-num">{requests.length}</span>)
                   </span>
@@ -513,49 +609,51 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
               </div>
             </div>
 
-            {/* بطاقات إحصائيات تفاعلية تعمل كفلاتر سريعة */}
-            <div className="usp-admin-kpis">
-              <button
-                type="button"
-                className={`usp-kpi-card is-pending ${statusFilter === "pending" ? "active" : ""}`}
-                onClick={() => setStatusFilter("pending")}
-              >
-                <b className="usp-num">{kpis.pending}</b>
-                <span>{tab === "reports" ? "بانتظار المراجعة" : "بانتظار الموافقة"}</span>
-              </button>
-              <button
-                type="button"
-                className={`usp-kpi-card is-active ${statusFilter === "active" ? "active" : ""}`}
-                onClick={() => setStatusFilter("active")}
-              >
-                <b className="usp-num">{kpis.active}</b>
-                <span>{tab === "reports" ? "قيد المعالجة" : "تمت الموافقة"}</span>
-              </button>
-              <button
-                type="button"
-                className={`usp-kpi-card is-done ${statusFilter === "done" ? "active" : ""}`}
-                onClick={() => setStatusFilter("done")}
-              >
-                <b className="usp-num">{kpis.done}</b>
-                <span>{tab === "reports" ? "تم الإصلاح" : "تمت الإضافة"}</span>
-              </button>
-              <button
-                type="button"
-                className={`usp-kpi-card is-closed ${statusFilter === "closed" ? "active" : ""}`}
-                onClick={() => setStatusFilter("closed")}
-              >
-                <b className="usp-num">{kpis.closed}</b>
-                <span>{tab === "reports" ? "متجاهَلة (قابلة للاسترجاع)" : "مرفوضة (قابلة للاسترجاع)"}</span>
-              </button>
-              <button
-                type="button"
-                className={`usp-kpi-card is-all ${statusFilter === "all" ? "active" : ""}`}
-                onClick={() => setStatusFilter("all")}
-              >
-                <b className="usp-num">{kpis.all}</b>
-                <span>الإجمالي</span>
-              </button>
-            </div>
+            {/* بطاقات إحصائيات تفاعلية تعمل كفلاتر سريعة (لبلاغات الأخطاء والطلبات) */}
+            {tab !== "analytics" && (
+              <div className="usp-admin-kpis">
+                <button
+                  type="button"
+                  className={`usp-kpi-card is-pending ${statusFilter === "pending" ? "active" : ""}`}
+                  onClick={() => setStatusFilter("pending")}
+                >
+                  <b className="usp-num">{kpis.pending}</b>
+                  <span>{tab === "reports" ? "بانتظار المراجعة" : "بانتظار الموافقة"}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`usp-kpi-card is-active ${statusFilter === "active" ? "active" : ""}`}
+                  onClick={() => setStatusFilter("active")}
+                >
+                  <b className="usp-num">{kpis.active}</b>
+                  <span>{tab === "reports" ? "قيد المعالجة" : "تمت الموافقة"}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`usp-kpi-card is-done ${statusFilter === "done" ? "active" : ""}`}
+                  onClick={() => setStatusFilter("done")}
+                >
+                  <b className="usp-num">{kpis.done}</b>
+                  <span>{tab === "reports" ? "تم الإصلاح" : "تمت الإضافة"}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`usp-kpi-card is-closed ${statusFilter === "closed" ? "active" : ""}`}
+                  onClick={() => setStatusFilter("closed")}
+                >
+                  <b className="usp-num">{kpis.closed}</b>
+                  <span>{tab === "reports" ? "متجاهَلة (قابلة للاسترجاع)" : "مرفوضة (قابلة للاسترجاع)"}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`usp-kpi-card is-all ${statusFilter === "all" ? "active" : ""}`}
+                  onClick={() => setStatusFilter("all")}
+                >
+                  <b className="usp-num">{kpis.all}</b>
+                  <span>الإجمالي</span>
+                </button>
+              </div>
+            )}
 
             {/* شريط البحث والفلترة ونسخ الدفعة كبرومبت للوكيل */}
             <div className="usp-admin-controls">
@@ -565,7 +663,11 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ابحث بالمادة، رقم الشريحة (L1-S005)، النص، أو رابط تيليجرام..."
+                  placeholder={
+                    tab === "analytics"
+                      ? "ابحث باسم الفيديو أو رمز المادة (cg, alg, pm)..."
+                      : "ابحث بالمادة، رقم الشريحة (L1-S005)، النص، أو رابط تيليجرام..."
+                  }
                 />
                 {searchQuery && (
                   <button
@@ -595,7 +697,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 </select>
               )}
 
-              {currentVisibleIds.length > 0 && (
+              {tab !== "analytics" && currentVisibleIds.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -633,8 +735,368 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
               </div>
             )}
 
-            {/* قائمة العناصر */}
-            {tab === "reports" ? (
+            {/* تبويب الإحصائيات بدون تكرار + تتبع الفيديوهات الدقيق */}
+            {tab === "analytics" ? (
+              <div className="usp-analytics-panel">
+                {/* شريط حماية دقة العداد (استثناء جهاز المشرف) */}
+                <div className="usp-analytics-guard">
+                  <label className="usp-analytics-toggle">
+                    <input
+                      type="checkbox"
+                      checked={excludeMe}
+                      onChange={handleToggleExcludeMe}
+                    />
+                    <span>استثناء جهازي من الإحصائيات (لا تُحسب زياراتك ومشاهداتك للتجربة)</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={purgingSelf}
+                    onClick={handlePurgeMyDevice}
+                    title="حذف أي زيارات سابقة سُجلت لهذا المتصفح/الحساب من قاعدة الإحصائيات"
+                  >
+                    <Icons.Trash size={12} />
+                    <span>{purgingSelf ? "جارٍ التنظيف..." : "حذف زيارات جهازي السابقة"}</span>
+                  </button>
+                </div>
+
+                {!analytics ? (
+                  <div className="usp-admin-empty">
+                    جداول الإحصائيات غير مهيّأة بعد أو لم تُحمّل البيانات. انقر «تحديث» أعلاه.
+                  </div>
+                ) : (
+                  <>
+                    {/* بطاقات ملخص الموقع (أشخاص فريدون بدون أي تكرار) */}
+                    <div className="usp-analytics-kpis">
+                      <div className="usp-an-kpi is-acc">
+                        <b className="usp-num">{analytics.summary.totalVisitors}</b>
+                        <span>إجمالي الزوار الفريدين</span>
+                      </div>
+                      <div className="usp-an-kpi is-ok">
+                        <b className="usp-num">{analytics.summary.activeToday}</b>
+                        <span>نشطون اليوم</span>
+                      </div>
+                      <div className="usp-an-kpi">
+                        <b className="usp-num">{analytics.summary.activeLast7d}</b>
+                        <span>نشطون آخر 7 أيام</span>
+                      </div>
+                      <div className="usp-an-kpi">
+                        <b className="usp-num">{analytics.summary.returningVisitors}</b>
+                        <span>زوار عائدون (+2 أيام)</span>
+                      </div>
+                      <div className="usp-an-kpi is-vid">
+                        <b className="usp-num">{analytics.summary.totalVideoViewers}</b>
+                        <span>مشاهدو الفيديوهات (فريدون)</span>
+                      </div>
+                      <div className="usp-an-kpi is-done">
+                        <b className="usp-num">
+                          {analytics.summary.totalVideoCompletions} / {analytics.summary.totalVideoDownloads}
+                        </b>
+                        <span>إكمال +90% / تحميلات فريدة</span>
+                      </div>
+                    </div>
+
+                    {/* توزيع الأجهزة والمواد الأكثر زيارة */}
+                    <div className="usp-analytics-meta-strip">
+                      <span className="usp-ctx-chip">
+                        <Icons.Mobile size={12} />
+                        <span>جوال: <b className="usp-num">{analytics.summary.devices.mobile}</b></span>
+                      </span>
+                      <span className="usp-ctx-chip">
+                        <Icons.Laptop size={12} />
+                        <span>كمبيوتر: <b className="usp-num">{analytics.summary.devices.desktop}</b></span>
+                      </span>
+                      {analytics.summary.devices.tablet > 0 && (
+                        <span className="usp-ctx-chip">
+                          <span>تابلت: <b className="usp-num">{analytics.summary.devices.tablet}</b></span>
+                        </span>
+                      )}
+                      <span className="usp-ctx-chip is-muted">
+                        <span>تطبيق PWA: <b className="usp-num">{analytics.summary.pwaVisitors}</b></span>
+                      </span>
+                      <span className="usp-ctx-chip is-muted">
+                        <span>بحساب مسجّل: <b className="usp-num">{analytics.summary.loggedInVisitors}</b></span>
+                      </span>
+                      {analytics.summary.topSubjects.slice(0, 5).map((s) => (
+                        <span key={s.subject} className="usp-ctx-chip is-ref">
+                          <bdi dir="ltr">{s.subject.toUpperCase()}</bdi>: <b className="usp-num">{s.visitors}</b>
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* قسم تحليلات كل فيديو وخريطة الوصول بالثانية */}
+                    <div className="usp-analytics-section-head">
+                      <h3>
+                        <Icons.Video size={15} />
+                        <span>
+                          تتبّع الفيديوهات بدقة (
+                          <span className="usp-num">{visibleAnalyticsVideos.length}</span> فيديو · بدون تكرار لنفس الشخص)
+                        </span>
+                      </h3>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setShowVisitorsList((s) => !s)}
+                      >
+                        <Icons.User size={13} />
+                        <span>
+                          {showVisitorsList
+                            ? "إخفاء قائمة الزوار"
+                            : `أحدث الزوار الفريدين (${analytics.recentVisitors.length})`}
+                        </span>
+                      </button>
+                    </div>
+
+                    {showVisitorsList && analytics.recentVisitors.length > 0 && (
+                      <div className="usp-an-visitors-box">
+                        <div className="usp-an-visitors-grid">
+                          {analytics.recentVisitors.map((v) => (
+                            <div key={v.personKey} className="usp-an-visitor-row">
+                              <span className="usp-an-v-name">
+                                {v.deviceType === "mobile" ? (
+                                  <Icons.Mobile size={12} />
+                                ) : (
+                                  <Icons.Laptop size={12} />
+                                )}
+                                <b>{v.label}</b>
+                                {v.isPwa && <span className="usp-mini-tag">PWA</span>}
+                              </span>
+                              <span className="usp-an-v-meta">
+                                {v.lastSubject && (
+                                  <span className="usp-mini-tag">
+                                    <bdi dir="ltr">{v.lastSubject.toUpperCase()}</bdi>
+                                  </span>
+                                )}
+                                <span><b className="usp-num">{v.visitDays}</b> يوم</span>
+                                <span><b className="usp-num">{v.videosCount}</b> فيديو</span>
+                                <span className="usp-num" dir="ltr">{formatLatinDateTime(v.lastSeenAt)}</span>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {visibleAnalyticsVideos.length === 0 ? (
+                      <div className="usp-admin-empty">
+                        لا توجد مشاهدات فيديو مسجّلة بعد في هذا التصنيف. ستظهر هنا فوراً مع خريطة وصول دقيقة لكل 5% من مدة الفيديو فور بدء الطلاب بالمشاهدة.
+                      </div>
+                    ) : (
+                      <div className="usp-an-video-list">
+                        {visibleAnalyticsVideos.map((vid) => {
+                          const meta = manifest?.videos?.[vid.slug];
+                          const dur = vid.duration_sec || meta?.duration_sec || 0;
+                          const isExpanded = expandedVideoSlug === vid.slug;
+                          const activeBucket =
+                            hoveredBucket && hoveredBucket.slug === vid.slug ? hoveredBucket.idx : null;
+                          const bucketDur = dur > 0 ? dur / 20 : 0;
+
+                          return (
+                            <div key={vid.slug} className="usp-an-video-card">
+                              <div className="usp-an-vid-head">
+                                <div className="usp-an-vid-title-col">
+                                  <div className="usp-an-vid-badges">
+                                    {meta?.episode_code && (
+                                      <span className="pv-series-badge">{meta.episode_code}</span>
+                                    )}
+                                    {vid.subject_code && (
+                                      <span className="usp-ctx-chip is-ref">
+                                        <bdi dir="ltr">{vid.subject_code.toUpperCase()}</bdi>
+                                      </span>
+                                    )}
+                                    {dur > 0 && (
+                                      <span className="usp-ctx-chip is-muted">
+                                        <bdi dir="ltr">{formatDurationCompact(dur)}</bdi>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="usp-an-vid-name">
+                                    {meta?.title_ar || vid.slug}
+                                  </div>
+                                </div>
+
+                                <div className="usp-an-vid-metrics">
+                                  <div className="usp-an-metric">
+                                    <b className="usp-num">{vid.uniqueViewers}</b>
+                                    <span>مشاهد فريد</span>
+                                  </div>
+                                  <div className="usp-an-metric is-ok">
+                                    <b className="usp-num">{vid.avgMaxPct}%</b>
+                                    <span>
+                                      متوسط الوصول (<bdi dir="ltr">{formatDurationCompact(vid.avgMaxSec)}</bdi>)
+                                    </span>
+                                  </div>
+                                  <div className="usp-an-metric">
+                                    <b className="usp-num">
+                                      {vid.completedCount} ({vid.completionRatePct}%)
+                                    </b>
+                                    <span>أكملوا +90%</span>
+                                  </div>
+                                  <div className="usp-an-metric">
+                                    <b className="usp-num">{vid.downloadedCount}</b>
+                                    <span>تحميل أوفلاين</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* خريطة البقاء داخل الفيديو: 20 شريحة (كل شريحة = 5% من الفيديو) */}
+                              <div className="usp-an-heatmap-wrap">
+                                <div className="usp-an-heatmap-head">
+                                  <span>خريطة المشاهدة داخل الفيديو (كل عمود = 5% من المدة):</span>
+                                  {activeBucket !== null ? (
+                                    <span className="usp-an-bucket-readout">
+                                      <bdi dir="ltr">
+                                        {dur > 0
+                                          ? `${formatDurationCompact(activeBucket * bucketDur)} – ${formatDurationCompact((activeBucket + 1) * bucketDur)}`
+                                          : `${activeBucket * 5}% – ${(activeBucket + 1) * 5}%`}
+                                      </bdi>
+                                      {" · "}
+                                      شاهدها فعلياً{" "}
+                                      <b className="usp-num">{vid.retentionBuckets[activeBucket]}</b> /{" "}
+                                      <b className="usp-num">{vid.uniqueViewers}</b> (
+                                      <b className="usp-num">
+                                        {Math.round(
+                                          (vid.retentionBuckets[activeBucket] /
+                                            Math.max(1, vid.uniqueViewers)) *
+                                            100
+                                        )}
+                                        %
+                                      </b>
+                                      )
+                                    </span>
+                                  ) : (
+                                    <span className="usp-an-bucket-hint">
+                                      مرّر أو اضغط على أي عمود لمعرفة الدقيقة الدقيقة وعدد المشاهدين
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="usp-an-heatmap" dir="ltr">
+                                  {vid.retentionBuckets.map((count, idx) => {
+                                    const pct = Math.round((count / Math.max(1, vid.uniqueViewers)) * 100);
+                                    const reachPct = Math.round(
+                                      ((vid.reachBuckets[idx] || 0) / Math.max(1, vid.uniqueViewers)) * 100
+                                    );
+                                    return (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        className={`usp-an-bar-col ${activeBucket === idx ? "is-active" : ""}`}
+                                        onMouseEnter={() => setHoveredBucket({ slug: vid.slug, idx })}
+                                        onFocus={() => setHoveredBucket({ slug: vid.slug, idx })}
+                                        onClick={() => setHoveredBucket({ slug: vid.slug, idx })}
+                                        aria-label={`شريحة ${idx * 5}% إلى ${(idx + 1) * 5}%: ${count} مشاهد (${pct}%)`}
+                                      >
+                                        <span
+                                          className="usp-an-bar-reach"
+                                          style={{ height: `${Math.max(4, reachPct)}%` }}
+                                        />
+                                        <span
+                                          className="usp-an-bar-watched"
+                                          style={{ height: `${Math.max(count > 0 ? 10 : 0, pct)}%` }}
+                                        />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="usp-an-heatmap-axis" dir="ltr">
+                                  <span>0:00</span>
+                                  <span>{dur > 0 ? formatDurationCompact(dur * 0.25) : "25%"}</span>
+                                  <span>{dur > 0 ? formatDurationCompact(dur * 0.5) : "50%"}</span>
+                                  <span>{dur > 0 ? formatDurationCompact(dur * 0.75) : "75%"}</span>
+                                  <span>{dur > 0 ? formatDurationCompact(dur) : "100%"}</span>
+                                </div>
+                              </div>
+
+                              {/* تفاصيل كل مشاهد فريد وأين وصل بالضبط */}
+                              <div className="usp-an-vid-foot">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() =>
+                                    setExpandedVideoSlug(isExpanded ? null : vid.slug)
+                                  }
+                                >
+                                  {isExpanded ? <Icons.ChevronUp size={13} /> : <Icons.ChevronDown size={13} />}
+                                  <span>
+                                    {isExpanded
+                                      ? "إخفاء تفاصيل المشاهدين"
+                                      : `تفاصيل وصول كل مشاهد (${vid.viewers.length})`}
+                                  </span>
+                                </button>
+                                <span className="usp-an-sessions-note">
+                                  إجمالي مرات الفتح (متضمناً الإعادات): <b className="usp-num">{vid.totalSessions}</b> ·
+                                  متوسط المشاهدة الفعلية: <bdi dir="ltr" className="usp-num">{formatDurationCompact(vid.avgWatchedSec)}</bdi>
+                                </span>
+                              </div>
+
+                              {isExpanded && (
+                                <div className="usp-an-viewer-table">
+                                  {vid.viewers.map((vw) => (
+                                    <div key={vw.personKey} className="usp-an-viewer-item">
+                                      <div className="usp-an-viewer-main">
+                                        <span className="usp-an-v-name">
+                                          {vw.deviceType === "mobile" ? (
+                                            <Icons.Mobile size={12} />
+                                          ) : (
+                                            <Icons.Laptop size={12} />
+                                          )}
+                                          <b>{vw.label}</b>
+                                          {vw.completed && (
+                                            <span className="usp-mini-tag is-ok">مكتمل</span>
+                                          )}
+                                          {vw.downloaded && (
+                                            <span className="usp-mini-tag is-acc">حمّله</span>
+                                          )}
+                                        </span>
+                                        <span className="usp-an-viewer-pos">
+                                          وصل حتى{" "}
+                                          <b className="usp-num" dir="ltr">
+                                            {formatDurationCompact(vw.maxSec)}
+                                          </b>{" "}
+                                          (<b className="usp-num">{vw.maxPct}%</b>) · توقّف عند{" "}
+                                          <b className="usp-num" dir="ltr">
+                                            {formatDurationCompact(vw.lastSec)}
+                                          </b>{" "}
+                                          · شاهد فعلياً{" "}
+                                          <b className="usp-num" dir="ltr">
+                                            {formatDurationCompact(vw.watchedSec)}
+                                          </b>
+                                        </span>
+                                      </div>
+
+                                      <div className="usp-an-viewer-sub">
+                                        <div
+                                          className="usp-an-mini-slices"
+                                          dir="ltr"
+                                          title="الأجزاء التي شاهدها فعلياً باللون الأخضر (كل خانة = 5%)"
+                                        >
+                                          {Array.from({ length: 20 }, (_, i) => (
+                                            <span
+                                              key={i}
+                                              className={`usp-an-slice ${
+                                                (vw.segmentsMask & (1 << i)) !== 0 ? "is-lit" : ""
+                                              }`}
+                                            />
+                                          ))}
+                                        </div>
+                                        <span className="usp-an-viewer-time usp-num" dir="ltr">
+                                          {vw.playSessions}× · {formatLatinDateTime(vw.lastWatchedAt)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : tab === "reports" ? (
               visibleReports.length === 0 ? (
                 <div className="usp-admin-empty">
                   لا توجد بلاغات في هذا التصنيف حالياً. يمكنك الضغط على بطاقة «متجاهَلة» أو «الإجمالي» أعلاه لاستعراض البلاغات المؤرشفة أو استرجاعها.

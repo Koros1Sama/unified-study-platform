@@ -1,7 +1,8 @@
 // ==============================================================================
-// المنصة التعليمية الموحدة — Vercel Serverless API للوحة المراجعة والموافقة السرية
-// GET /api/admin  -> Fetch pending/all subject_requests & content_reports
-// PATCH /api/admin -> Approve / Reject / Resolve submission with admin note
+// المنصة التعليمية الموحدة — Vercel Serverless API للوحة المشرف والإحصائيات
+// GET /api/admin    -> Fetch reports, requests & deduplicated site/video analytics
+// PATCH /api/admin  -> Approve / Reject / Resolve submission with admin note
+// DELETE /api/admin -> Delete dismissed/rejected record OR purge owner self-visits
 // ==============================================================================
 
 import crypto from "crypto";
@@ -32,9 +33,9 @@ function getEnvConfig() {
   return { adminSecret, supabaseUrl, serviceKey, telegramReady };
 }
 
-async function fetchTable(supabaseUrl, serviceKey, table) {
+async function fetchTable(supabaseUrl, serviceKey, table, orderCol = "created_at", limit = 120) {
   const res = await fetch(
-    `${supabaseUrl}/rest/v1/${table}?select=*&order=created_at.desc&limit=120`,
+    `${supabaseUrl}/rest/v1/${table}?select=*&order=${orderCol}.desc&limit=${limit}`,
     {
       headers: {
         apikey: serviceKey,
@@ -47,6 +48,203 @@ async function fetchTable(supabaseUrl, serviceKey, table) {
     throw new Error(`Supabase ${table} error (${res.status}): ${text.slice(0, 180)}`);
   }
   return res.json();
+}
+
+async function fetchTableOptional(supabaseUrl, serviceKey, table, orderCol, limit = 5000) {
+  try {
+    const rows = await fetchTable(supabaseUrl, serviceKey, table, orderCol, limit);
+    return { ready: true, rows: Array.isArray(rows) ? rows : [] };
+  } catch {
+    return { ready: false, rows: [] };
+  }
+}
+
+function shortVisitorTag(personKey, displayName) {
+  if (displayName && String(displayName).trim()) {
+    return String(displayName).trim();
+  }
+  const hash = crypto.createHash("sha256").update(String(personKey)).digest("hex").slice(0, 4).toUpperCase();
+  return `زائر #${hash}`;
+}
+
+function buildAnalyticsSnapshot(visitors, videoRows) {
+  const nowMs = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+
+  const visitorMap = new Map();
+  const devices = { mobile: 0, tablet: 0, desktop: 0, unknown: 0 };
+  const subjectCounts = new Map();
+  let activeToday = 0;
+  let activeLast7d = 0;
+  let returningVisitors = 0;
+  let loggedInVisitors = 0;
+  let pwaVisitors = 0;
+
+  for (const v of visitors) {
+    visitorMap.set(v.person_key, v);
+    const dev = v.device_type in devices ? v.device_type : "unknown";
+    devices[dev]++;
+    if (v.user_id) loggedInVisitors++;
+    if (v.is_pwa) pwaVisitors++;
+    if ((v.visit_days || 1) >= 2) returningVisitors++;
+
+    const lastSeenMs = Date.parse(v.last_seen_at || "") || 0;
+    if (String(v.last_visit_date || "").slice(0, 10) === todayUtc || nowMs - lastSeenMs <= dayMs) {
+      activeToday++;
+    }
+    if (nowMs - lastSeenMs <= 7 * dayMs) {
+      activeLast7d++;
+    }
+    const sub = String(v.last_subject || "").trim().toLowerCase();
+    if (sub) {
+      subjectCounts.set(sub, (subjectCounts.get(sub) || 0) + 1);
+    }
+  }
+
+  // Unique video viewers & per-video retention breakdown
+  const uniqueVideoViewerKeys = new Set();
+  const videosByViewerCount = new Map();
+  const videoGroups = new Map();
+  let totalVideoCompletions = 0;
+  let totalVideoDownloads = 0;
+
+  for (const row of videoRows) {
+    const pk = row.person_key;
+    const slug = row.video_slug;
+    if (!pk || !slug) continue;
+
+    uniqueVideoViewerKeys.add(pk);
+    videosByViewerCount.set(pk, (videosByViewerCount.get(pk) || 0) + 1);
+    if (row.completed) totalVideoCompletions++;
+    if (row.downloaded) totalVideoDownloads++;
+
+    let g = videoGroups.get(slug);
+    if (!g) {
+      g = {
+        slug,
+        subject_code: row.subject_code || "",
+        duration_sec: Number(row.duration_sec || 0),
+        uniqueViewers: 0,
+        completedCount: 0,
+        downloadedCount: 0,
+        totalSessions: 0,
+        sumMaxSec: 0,
+        sumMaxPct: 0,
+        sumWatchedSec: 0,
+        retentionBuckets: Array(20).fill(0),
+        reachBuckets: Array(20).fill(0),
+        viewers: []
+      };
+      videoGroups.set(slug, g);
+    }
+
+    if (!g.subject_code && row.subject_code) g.subject_code = row.subject_code;
+    if (Number(row.duration_sec || 0) > g.duration_sec) {
+      g.duration_sec = Number(row.duration_sec || 0);
+    }
+
+    const mask = Math.max(0, Math.min(1048575, Number(row.segments_mask || 0) | 0));
+    const maxSec = Number(row.max_sec || 0);
+    const lastSec = Number(row.last_sec || 0);
+    const maxPct = Math.max(0, Math.min(100, Number(row.max_pct || 0)));
+    const watchedSec = Number(row.watched_sec || 0);
+
+    g.uniqueViewers++;
+    if (row.completed) g.completedCount++;
+    if (row.downloaded) g.downloadedCount++;
+    g.totalSessions += Math.max(1, Number(row.play_sessions || 1));
+    g.sumMaxSec += maxSec;
+    g.sumMaxPct += maxPct;
+    g.sumWatchedSec += watchedSec;
+
+    for (let b = 0; b < 20; b++) {
+      if ((mask & (1 << b)) !== 0) {
+        g.retentionBuckets[b]++;
+      }
+      if (maxPct >= b * 5 + 1 || (b === 0 && maxSec >= 1)) {
+        g.reachBuckets[b]++;
+      }
+    }
+
+    const vInfo = visitorMap.get(pk);
+    g.viewers.push({
+      personKey: pk,
+      label: shortVisitorTag(pk, vInfo?.display_name),
+      deviceType: vInfo?.device_type || "unknown",
+      isLoggedIn: Boolean(vInfo?.user_id || String(pk).startsWith("u:")),
+      maxSec: Math.round(maxSec),
+      lastSec: Math.round(lastSec),
+      maxPct,
+      watchedSec: Math.round(watchedSec),
+      segmentsMask: mask,
+      completed: Boolean(row.completed),
+      downloaded: Boolean(row.downloaded),
+      playSessions: Math.max(1, Number(row.play_sessions || 1)),
+      lastWatchedAt: row.last_watched_at || row.first_opened_at || ""
+    });
+  }
+
+  const videos = Array.from(videoGroups.values())
+    .map((g) => {
+      const n = Math.max(1, g.uniqueViewers);
+      g.viewers.sort((a, b) => (Date.parse(b.lastWatchedAt) || 0) - (Date.parse(a.lastWatchedAt) || 0));
+      return {
+        slug: g.slug,
+        subject_code: g.subject_code,
+        duration_sec: Math.round(g.duration_sec),
+        uniqueViewers: g.uniqueViewers,
+        completedCount: g.completedCount,
+        completionRatePct: Math.round((g.completedCount / n) * 100),
+        downloadedCount: g.downloadedCount,
+        totalSessions: g.totalSessions,
+        avgMaxSec: Math.round(g.sumMaxSec / n),
+        avgMaxPct: Math.round(g.sumMaxPct / n),
+        avgWatchedSec: Math.round(g.sumWatchedSec / n),
+        retentionBuckets: g.retentionBuckets,
+        reachBuckets: g.reachBuckets,
+        viewers: g.viewers.slice(0, 60)
+      };
+    })
+    .sort((a, b) => b.uniqueViewers - a.uniqueViewers || b.avgMaxPct - a.avgMaxPct);
+
+  const topSubjects = Array.from(subjectCounts.entries())
+    .map(([subject, count]) => ({ subject, visitors: count }))
+    .sort((a, b) => b.visitors - a.visitors)
+    .slice(0, 12);
+
+  const recentVisitors = visitors.slice(0, 40).map((v) => ({
+    personKey: v.person_key,
+    label: shortVisitorTag(v.person_key, v.display_name),
+    deviceType: v.device_type || "unknown",
+    isPwa: Boolean(v.is_pwa),
+    isLoggedIn: Boolean(v.user_id),
+    lastSubject: v.last_subject || "",
+    lastView: v.last_view || "",
+    visitDays: Number(v.visit_days || 1),
+    firstSeenAt: v.first_seen_at || "",
+    lastSeenAt: v.last_seen_at || "",
+    videosCount: videosByViewerCount.get(v.person_key) || 0
+  }));
+
+  return {
+    summary: {
+      totalVisitors: visitors.length,
+      activeToday,
+      activeLast7d,
+      returningVisitors,
+      loggedInVisitors,
+      pwaVisitors,
+      devices,
+      topSubjects,
+      totalVideoViewers: uniqueVideoViewerKeys.size,
+      totalVideoWatches: videoRows.length,
+      totalVideoCompletions,
+      totalVideoDownloads
+    },
+    videos,
+    recentVisitors
+  };
 }
 
 export default async function handler(req, res) {
@@ -86,17 +284,22 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     try {
-      const [reports, requests] = await Promise.all([
-        fetchTable(supabaseUrl, serviceKey, "content_reports"),
-        fetchTable(supabaseUrl, serviceKey, "subject_requests")
+      const [reports, requests, visitorsRes, videoRes] = await Promise.all([
+        fetchTable(supabaseUrl, serviceKey, "content_reports", "created_at", 120),
+        fetchTable(supabaseUrl, serviceKey, "subject_requests", "created_at", 120),
+        fetchTableOptional(supabaseUrl, serviceKey, "analytics_visitors", "last_seen_at", 5000),
+        fetchTableOptional(supabaseUrl, serviceKey, "analytics_video_progress", "last_watched_at", 5000)
       ]);
+      const analyticsReady = visitorsRes.ready && videoRes.ready;
       return res.status(200).json({
         ok: true,
         configured: true,
         supabaseReady: true,
         telegramReady,
+        analyticsReady,
         reports: Array.isArray(reports) ? reports : [],
-        requests: Array.isArray(requests) ? requests : []
+        requests: Array.isArray(requests) ? requests : [],
+        analytics: analyticsReady ? buildAnalyticsSnapshot(visitorsRes.rows, videoRes.rows) : null
       });
     } catch (err) {
       return res.status(502).json({
@@ -171,8 +374,32 @@ export default async function handler(req, res) {
       }
     }
     const table = String(body?.table || "").trim();
-    const id = String(body?.id || "").trim();
 
+    // حذف سجل جهاز المشرف نفسه من الإحصائيات منعاً لتلويث عداد الطلاب
+    if (table === "analytics_self") {
+      const visitorId = String(body?.visitor_id || "").trim();
+      const userId = String(body?.user_id || "").trim();
+      const keys = [];
+      if (visitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(visitorId)) keys.push(`v:${visitorId}`);
+      if (userId && /^[0-9a-f-]{36}$/i.test(userId)) keys.push(`u:${userId}`);
+      if (keys.length === 0) {
+        return res.status(400).json({ ok: false, error: "معرّف الجهاز غير صالح." });
+      }
+      const inList = keys.map((k) => `"${k}"`).join(",");
+      await Promise.all([
+        fetch(
+          `${supabaseUrl}/rest/v1/analytics_video_progress?person_key=in.(${encodeURIComponent(inList)})`,
+          { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+        ),
+        fetch(
+          `${supabaseUrl}/rest/v1/analytics_visitors?person_key=in.(${encodeURIComponent(inList)})`,
+          { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+        )
+      ]);
+      return res.status(200).json({ ok: true, purgedKeys: keys });
+    }
+
+    const id = String(body?.id || "").trim();
     if (!VALID_TABLES[table] || !id) {
       return res.status(400).json({ ok: false, error: "معاملات الحذف غير صالحة." });
     }

@@ -97,10 +97,22 @@ let cachedManifest: VideoExplainerManifest | null = null;
 let manifestPromise: Promise<VideoExplainerManifest | null> | null = null;
 const captionsCache = new Map<string, KineticCaptionTrack>();
 
-export function resolveVideoUrl(url?: string): string {
+export function getVideoVersionToken(video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null): string {
+  if (!video) return "";
+  const dur = Math.round(Number(video.duration_sec || 0));
+  const sz = Number(video.size_mb || 0).toFixed(2);
+  return dur > 0 || Number(sz) > 0 ? `${dur}-${sz}` : "";
+}
+
+export function resolveVideoUrl(
+  url?: string,
+  video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null
+): string {
   if (!url) return "";
-  if (/^(https?:|\/\/|data:|blob:)/i.test(url)) return url;
-  return resolveLocalAssetUrl(url);
+  const base = /^(https?:|\/\/|data:|blob:)/i.test(url) ? url : resolveLocalAssetUrl(url);
+  const ver = getVideoVersionToken(video);
+  if (!ver || /^(data:|blob:)/i.test(base) || /[?&]v=/.test(base)) return base;
+  return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(ver)}`;
 }
 
 export function loadVideoExplainerManifest(

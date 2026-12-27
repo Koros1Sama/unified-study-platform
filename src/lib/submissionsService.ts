@@ -85,13 +85,17 @@ export interface SubjectRequestRecord {
   updated_at: string;
 }
 
+import type { AdminAnalyticsSnapshot } from "./analyticsService";
+
 export interface AdminFetchResult {
   ok: boolean;
   configured?: boolean;
   supabaseReady?: boolean;
   telegramReady?: boolean;
+  analyticsReady?: boolean;
   reports: ContentReportRecord[];
   requests: SubjectRequestRecord[];
+  analytics?: AdminAnalyticsSnapshot | null;
   error?: string;
 }
 
@@ -246,8 +250,10 @@ export async function fetchAdminSubmissions(secret: string): Promise<AdminFetchR
       configured: data.configured,
       supabaseReady: data.supabaseReady,
       telegramReady: data.telegramReady,
+      analyticsReady: data.analyticsReady,
       reports: Array.isArray(data.reports) ? data.reports : [],
       requests: Array.isArray(data.requests) ? data.requests : [],
+      analytics: data.analytics ?? null,
       error: data.error
     };
   } catch {
@@ -305,6 +311,31 @@ export async function deleteAdminSubmission(
     return { ok: Boolean(res.ok && data.ok), error: data.error };
   } catch {
     return { ok: false, error: "تعذر حذف السجل." };
+  }
+}
+
+export async function purgeSelfAdminAnalytics(
+  secret: string,
+  visitorId: string,
+  userId?: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch("/api/admin", {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-secret": secret
+      },
+      body: JSON.stringify({
+        table: "analytics_self",
+        visitor_id: visitorId,
+        user_id: userId || ""
+      })
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    return { ok: Boolean(res.ok && data.ok), error: data.error };
+  } catch {
+    return { ok: false, error: "تعذر حذف سجل جهازك." };
   }
 }
 

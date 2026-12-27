@@ -12,10 +12,19 @@ import {
   saveGradesStore,
   type GradesStoreState
 } from "./gradesStore";
+import {
+  getAllVideoResumePositions,
+  mergeVideoResumeMaps,
+  writeAllVideoResumePositions,
+  type LocalVideoResumeEntry
+} from "./analyticsService";
+import { getWatchedVideos, markVideoWatched } from "./videoExplainers";
 import type { UserStudyProgress } from "../types";
 
 export interface CloudSyncPayload extends FullProgressBackup {
   grades_store?: GradesStoreState;
+  watched_videos?: string[];
+  video_resume?: Record<string, LocalVideoResumeEntry>;
 }
 
 export type CloudSyncStatus = "idle" | "syncing" | "synced" | "offline" | "error";
@@ -191,14 +200,18 @@ function mergeCloudPayloads(
 
   const localGrades = local.grades_store || loadGradesStore();
   const mergedGrades = mergeGradesStore(localGrades, remote.grades_store);
+  const mergedWatchedVideos = mergeStringArrays(local.watched_videos, remote.watched_videos);
+  const mergedVideoResume = mergeVideoResumeMaps(local.video_resume, remote.video_resume);
 
   return {
-    backup_version: 4,
+    backup_version: 5,
     exported_at: new Date().toISOString(),
     subjects,
     seen_slides: seenSlides,
     preferences,
-    grades_store: mergedGrades
+    grades_store: mergedGrades,
+    watched_videos: mergedWatchedVideos,
+    video_resume: mergedVideoResume
   };
 }
 
@@ -226,20 +239,34 @@ export function computeSyncSummary(payload: CloudSyncPayload, syncedAt: string):
   };
 }
 
+let lastPushedFingerprint = "";
+
+function computePayloadFingerprint(snapshot: CloudSyncPayload): string {
+  const { exported_at: _ignore, ...rest } = snapshot;
+  return JSON.stringify(rest);
+}
+
 export const AuthSyncService = {
   async buildLocalSnapshot(): Promise<CloudSyncPayload> {
     const base = await DataService.exportAllProgress();
     const gradesStore = loadGradesStore();
     return {
       ...base,
-      backup_version: 4,
-      grades_store: gradesStore
+      backup_version: 5,
+      grades_store: gradesStore,
+      watched_videos: Array.from(getWatchedVideos()),
+      video_resume: getAllVideoResumePositions()
     };
   },
 
-  async pushLocalSnapshot(user: User): Promise<CloudSyncSummary> {
+  async pushLocalSnapshot(user: User, force = false): Promise<CloudSyncSummary | null> {
     if (!supabase) throw new Error("المزامنة السحابية غير مفعّلة في هذا البناء.");
     const snapshot = await this.buildLocalSnapshot();
+    const fp = computePayloadFingerprint(snapshot);
+    if (!force && fp === lastPushedFingerprint) {
+      // Zero redundant bandwidth on metered connections when nothing actually changed!
+      return null;
+    }
     const nowIso = new Date().toISOString();
     const { error } = await supabase.from("user_cloud_sync").upsert(
       {
@@ -251,6 +278,7 @@ export const AuthSyncService = {
       { onConflict: "user_id" }
     );
     if (error) throw error;
+    lastPushedFingerprint = fp;
     return computeSyncSummary(snapshot, nowIso);
   },
 
@@ -301,6 +329,12 @@ export const AuthSyncService = {
     if (merged.grades_store) {
       saveGradesStore(merged.grades_store, false);
     }
+    if (Array.isArray(merged.watched_videos)) {
+      for (const slug of merged.watched_videos) markVideoWatched(slug);
+    }
+    if (merged.video_resume) {
+      writeAllVideoResumePositions(merged.video_resume);
+    }
 
     // رفع النسخة المدمجة للسحابة لضمان تطابق جميع الأجهزة
     const nowIso = new Date().toISOString();
@@ -314,6 +348,7 @@ export const AuthSyncService = {
       { onConflict: "user_id" }
     );
     if (upsertErr) throw upsertErr;
+    lastPushedFingerprint = computePayloadFingerprint(merged);
 
     return {
       summary: computeSyncSummary(merged, nowIso),

@@ -1,6 +1,6 @@
 // ==============================================================================
 // المنصة التعليمية الموحدة — قسم شروحات Pip بالفيديو (Pip Video Explainers Hub)
-// Zero-CPU Static Pip Triggers + Natural Standard Play Buttons · Offline Status
+// Zero-CPU Static Pip Triggers · Unified Shared 256KB Offline Cache & Resume Badges
 // 100% Logical RTL · Accessible Keyboard Navigation · Theme-Native Tokens
 // ==============================================================================
 
@@ -16,7 +16,18 @@ import {
   type SlideVideoEntry,
   type VideoExplainerManifest,
 } from "../../lib/videoExplainers";
-import { getVideoCacheMeta } from "../../lib/videoDownloadCache";
+import {
+  assembleCachedVideoBlob,
+  deleteCachedVideo,
+  downloadVideoResumable,
+  formatBytesCompact,
+  getVideoCacheMeta,
+  triggerBlobFileSave,
+} from "../../lib/videoDownloadCache";
+import {
+  getAllVideoResumePositions,
+  type LocalVideoResumeEntry,
+} from "../../lib/analyticsService";
 import { VideoExplainerModal } from "./VideoExplainerModal";
 import type { Lecture } from "../../types";
 
@@ -26,6 +37,13 @@ interface PipVideosViewProps {
   lectures: Lecture[];
   manifest: VideoExplainerManifest | null;
   onJumpToSlide?: (slideRef: string) => void;
+}
+
+interface CardCacheState {
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  complete: boolean;
 }
 
 const PIP_DARK_SRC = resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg");
@@ -39,8 +57,14 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   onJumpToSlide,
 }) => {
   const [selectedLec, setSelectedLec] = useState<string>("all");
-  const [cachedSlugs, setCachedSlugs] = useState<Record<string, number>>({});
+  const [cachedBySlug, setCachedBySlug] = useState<Record<string, CardCacheState>>({});
+  const [resumeBySlug, setResumeBySlug] = useState<Record<string, LocalVideoResumeEntry>>(() =>
+    getAllVideoResumePositions()
+  );
   const [watchedSlugs, setWatchedSlugs] = useState<Set<string>>(() => getWatchedVideos());
+  const [downloadingSlug, setDownloadingSlug] = useState<string | null>(null);
+  const [downloadSpeedKBps, setDownloadSpeedKBps] = useState<number | null>(null);
+  const cardAbortRef = useRef<AbortController | null>(null);
   const [activeModal, setActiveModal] = useState<{
     video: SlideVideoEntry;
     slideRef: string;
@@ -82,27 +106,35 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
 
   const refreshCacheBadges = useCallback(() => {
     let alive = true;
+    setResumeBySlug(getAllVideoResumePositions());
+    setWatchedSlugs(getWatchedVideos());
     Promise.all(
       groups.map(async (g) => {
-        const url = resolveVideoUrl(g.video.video_url);
+        const url = resolveVideoUrl(g.video.video_url, g.video);
         const meta = url ? await getVideoCacheMeta(url) : null;
-        if (!meta) return [g.video.slug, 0] as const;
-        if (meta.complete) return [g.video.slug, 100] as const;
-        if (meta.totalBytes > 0 && meta.downloadedBytes > 0) {
-          return [
-            g.video.slug,
-            Math.min(99, Math.round((meta.downloadedBytes / meta.totalBytes) * 100)),
-          ] as const;
-        }
-        return [g.video.slug, 0] as const;
+        if (!meta || meta.downloadedBytes <= 0) return [g.video.slug, null] as const;
+        const pct = meta.complete
+          ? 100
+          : meta.totalBytes > 0
+            ? Math.min(99, Math.round((meta.downloadedBytes / meta.totalBytes) * 100))
+            : 0;
+        return [
+          g.video.slug,
+          {
+            percent: pct,
+            downloadedBytes: meta.downloadedBytes,
+            totalBytes: meta.totalBytes,
+            complete: meta.complete
+          }
+        ] as const;
       })
     ).then((entries) => {
       if (!alive) return;
-      const next: Record<string, number> = {};
-      for (const [slug, pct] of entries) {
-        if (pct > 0) next[slug] = pct;
+      const next: Record<string, CardCacheState> = {};
+      for (const [slug, state] of entries) {
+        if (state && state.percent > 0) next[slug] = state;
       }
-      setCachedSlugs(next);
+      setCachedBySlug(next);
     });
     return () => {
       alive = false;
@@ -113,8 +145,22 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
     return refreshCacheBadges();
   }, [refreshCacheBadges]);
 
+  useEffect(() => {
+    return () => {
+      cardAbortRef.current?.abort();
+      cardAbortRef.current = null;
+    };
+  }, []);
+
   const handleOpenVideo = useCallback(
     (video: SlideVideoEntry, slideRef: string, btn?: HTMLButtonElement | null) => {
+      // Pause any active card download before opening player so stream + player never compete!
+      if (cardAbortRef.current) {
+        cardAbortRef.current.abort();
+        cardAbortRef.current = null;
+        setDownloadingSlug(null);
+        setDownloadSpeedKBps(null);
+      }
       triggerRef.current = btn ?? null;
       setActiveModal({ video, slideRef });
     },
@@ -129,6 +175,89 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
     }, 20);
   }, [refreshCacheBadges]);
 
+  const handleCardDownload = useCallback(
+    async (video: SlideVideoEntry) => {
+      const url = resolveVideoUrl(video.video_url, video);
+      if (!url) return;
+
+      // Pause if currently downloading this same card
+      if (downloadingSlug === video.slug && cardAbortRef.current) {
+        cardAbortRef.current.abort();
+        cardAbortRef.current = null;
+        setDownloadingSlug(null);
+        setDownloadSpeedKBps(null);
+        return;
+      }
+
+      // If already 100% cached -> save MP4 file directly (0 network bytes!)
+      const existingState = cachedBySlug[video.slug];
+      if (existingState?.complete) {
+        const blob = await assembleCachedVideoBlob(url);
+        if (blob) {
+          triggerBlobFileSave(blob, `${video.slug}.mp4`);
+          return;
+        }
+      }
+
+      // Pause any other active card download (single-stream for slow internet!)
+      if (cardAbortRef.current) {
+        cardAbortRef.current.abort();
+      }
+      const ctrl = new AbortController();
+      cardAbortRef.current = ctrl;
+      setDownloadingSlug(video.slug);
+      setDownloadSpeedKBps(null);
+
+      try {
+        await downloadVideoResumable({
+          url,
+          expectedBytes: Math.round((video.size_mb || 0) * 1024 * 1024),
+          signal: ctrl.signal,
+          onProgress: (p) => {
+            setDownloadSpeedKBps(p.speedKBps ?? null);
+            setCachedBySlug((prev) => ({
+              ...prev,
+              [video.slug]: {
+                percent: p.percent,
+                downloadedBytes: p.downloadedBytes,
+                totalBytes: p.totalBytes,
+                complete: p.complete
+              }
+            }));
+          }
+        });
+      } catch {
+        // Pause or transient error keeps all saved 256KB chunks intact in IndexedDB
+      } finally {
+        if (cardAbortRef.current === ctrl) {
+          cardAbortRef.current = null;
+          setDownloadingSlug(null);
+          setDownloadSpeedKBps(null);
+        }
+      }
+    },
+    [downloadingSlug, cachedBySlug]
+  );
+
+  const handleDeleteCardCache = useCallback(
+    async (video: SlideVideoEntry) => {
+      const url = resolveVideoUrl(video.video_url, video);
+      if (!url) return;
+      if (downloadingSlug === video.slug && cardAbortRef.current) {
+        cardAbortRef.current.abort();
+        cardAbortRef.current = null;
+        setDownloadingSlug(null);
+      }
+      await deleteCachedVideo(url);
+      setCachedBySlug((prev) => {
+        const next = { ...prev };
+        delete next[video.slug];
+        return next;
+      });
+    },
+    [downloadingSlug]
+  );
+
   const totalSec = useMemo(
     () => groups.reduce((acc, g) => acc + (g.video.duration_sec || 0), 0),
     [groups]
@@ -136,6 +265,10 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   const totalMb = useMemo(
     () => groups.reduce((acc, g) => acc + (g.video.size_mb || 0), 0),
     [groups]
+  );
+  const cachedTotalBytes = useMemo(
+    () => Object.values(cachedBySlug).reduce((acc, s) => acc + (s.downloadedBytes || 0), 0),
+    [cachedBySlug]
   );
 
   return (
@@ -150,7 +283,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
           <div className="pv-head-copy">
             <h1 className="pv-title">فيديوهات شرح Pip</h1>
             <p className="pv-sub">
-              شروحات بصرية مركّزة لأصعب مفاهيم {subjectName}، بصوت صافي وترجمة اختيارية وتحميل استئنافي.
+              شروحات بصرية مركّزة لأصعب مفاهيم {subjectName}، بحفظ مشترك تلقائي أثناء المشاهدة بدون أي استهلاك مكرر للإنترنت.
             </p>
           </div>
         </div>
@@ -169,6 +302,12 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
               <Icons.Download size={13} />
               <bdi dir="ltr">{totalMb.toFixed(1)} MB</bdi>
             </span>
+            {cachedTotalBytes > 0 && (
+              <span className="pv-stat-chip is-cached">
+                <Icons.Check size={13} />
+                <span>محفوظ محلياً: <bdi dir="ltr">{formatBytesCompact(cachedTotalBytes)}</bdi></span>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -213,8 +352,20 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
         <div className={`pv-grid ${isConnectedSeries ? "is-series-spine" : ""}`}>
           {filteredGroups.map((group) => {
             const { video, slideRefs, primaryRef, lectureId } = group;
-            const cachePct = cachedSlugs[video.slug] ?? 0;
+            const cacheState = cachedBySlug[video.slug];
+            const cachePct = cacheState?.percent ?? 0;
+            const isDlActive = downloadingSlug === video.slug;
             const isWatched = watchedSlugs.has(video.slug);
+            const resumeInfo = resumeBySlug[video.slug];
+            const resumePct =
+              resumeInfo && video.duration_sec > 0
+                ? Math.min(100, Math.round((resumeInfo.maxSec / video.duration_sec) * 100))
+                : 0;
+            const hasResume =
+              !isWatched &&
+              resumeInfo &&
+              resumeInfo.lastSec >= 6 &&
+              resumeInfo.lastSec < (video.duration_sec || 9999) - 8;
             const durLabel = formatDurationCompact(video.duration_sec);
             const sizeLabel = `${video.size_mb.toFixed(1)} MB`;
             const refSummary =
@@ -231,7 +382,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
             return (
               <article key={video.slug} className={`pv-card ${isWatched ? "is-watched" : ""}`}>
                 <div className="pv-card-top">
-                  {/* Clickable Static Tilted Pip — for users who naturally tap Pip directly! */}
+                  {/* Clickable Static Tilted Pip */}
                   <button
                     type="button"
                     className="pv-pip-btn"
@@ -282,6 +433,14 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                           <span>تمت المشاهدة</span>
                         </span>
                       )}
+                      {hasResume && (
+                        <span className="pv-cache-chip is-resume">
+                          <Icons.Clock size={11} />
+                          <span>
+                            وصلت <bdi dir="ltr">{formatDurationCompact(resumeInfo.lastSec)}</bdi> ({resumePct}%)
+                          </span>
+                        </span>
+                      )}
                       {cachePct >= 100 ? (
                         <span className="pv-cache-chip is-ready">
                           <Icons.Check size={11} />
@@ -289,7 +448,9 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                         </span>
                       ) : cachePct > 0 ? (
                         <span className="pv-cache-chip is-partial">
-                          <span>محفوظ {cachePct}%</span>
+                          <span>
+                            محفوظ {cachePct}% ({formatBytesCompact(cacheState.downloadedBytes)})
+                          </span>
                         </span>
                       ) : null}
                     </div>
@@ -309,14 +470,14 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                             >
                               <span>
                                 يبني على: {hit?.video.episode_code || hit?.primaryRef}
-                                {pWatched ? " ✓" : ""}
+                                {pWatched ? " · مكتمل" : ""}
                               </span>
                             </button>
                           );
                         })}
                         {refCount > 0 && (
                           <span className="pv-ref-count-chip">
-                            ↩ {refCount === 1 ? "مرجع واحد داخل الحلقة" : `${refCount} مراجع داخل الحلقة`}
+                            {refCount === 1 ? "مرجع واحد داخل الحلقة" : `${refCount} مراجع داخل الحلقة`}
                           </span>
                         )}
                       </div>
@@ -338,14 +499,14 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                       {video.captions_url && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>ترجمة تفاعلية اختيارية</span>
+                          <span>ترجمة تفاعلية</span>
                         </>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Clear Natural Standard Action Buttons (for users who look for a regular Play button!) */}
+                {/* Standard Play + Unified Resumable Offline Download + Slide Jump */}
                 <div className="pv-card-actions">
                   <button
                     type="button"
@@ -353,8 +514,71 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                     onClick={(e) => handleOpenVideo(video, primaryRef, e.currentTarget)}
                   >
                     <Icons.Play size={15} />
-                    <span>تشغيل الفيديو</span>
+                    <span>
+                      {hasResume
+                        ? `متابعة من ${formatDurationCompact(resumeInfo.lastSec)}`
+                        : "تشغيل الفيديو"}
+                    </span>
                   </button>
+
+                  <button
+                    type="button"
+                    className={`pv-dl-btn vexp-dl-btn ${
+                      cachePct >= 100
+                        ? "is-ready"
+                        : isDlActive
+                          ? "is-downloading"
+                          : cachePct > 0
+                            ? "is-paused"
+                            : ""
+                    }`}
+                    onClick={() => handleCardDownload(video)}
+                    title={
+                      cachePct >= 100
+                        ? "محفوظ أوفلاين 100% — انقر لتنزيل ملف MP4 بدون استهلاك إنترنت"
+                        : isDlActive
+                          ? "انقر لإيقاف التحميل مؤقتاً (يُستأنف لاحقاً بدون إعادة)"
+                          : "تحميل أوفلاين استئنافي (يشارك نفس الأجزاء مع المشاهدة أونلاين)"
+                    }
+                  >
+                    <span
+                      className="vexp-dl-fill"
+                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, cachePct / 100))})` }}
+                      aria-hidden="true"
+                    />
+                    <span className="vexp-dl-content">
+                      {cachePct >= 100 ? (
+                        <Icons.Check size={14} />
+                      ) : isDlActive ? (
+                        <Icons.Pause size={13} />
+                      ) : (
+                        <Icons.Download size={14} />
+                      )}
+                      <span>
+                        {isDlActive
+                          ? downloadSpeedKBps
+                            ? `${cachePct}% · ${downloadSpeedKBps} KB/s`
+                            : `جارٍ ${cachePct}%`
+                          : cachePct >= 100
+                            ? "حفظ MP4"
+                            : cachePct > 0
+                              ? `استئناف ${cachePct}%`
+                              : "حفظ أوفلاين"}
+                      </span>
+                    </span>
+                  </button>
+
+                  {cachePct > 0 && !isDlActive && (
+                    <button
+                      type="button"
+                      className="pv-slide-btn pv-clear-cache-btn"
+                      onClick={() => handleDeleteCardCache(video)}
+                      title="حذف النسخة المخزنة لهذا الفيديو لتحرير مساحة الجهاز"
+                      aria-label={`حذف كاش فيديو ${video.title_ar}`}
+                    >
+                      <Icons.Trash size={14} />
+                    </button>
+                  )}
 
                   {onJumpToSlide && (
                     <button
@@ -364,7 +588,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                       title={`الانتقال إلى الشريحة ${primaryRef}`}
                     >
                       <Icons.Slides size={14} />
-                      <span>فتح الشريحة (<bdi dir="ltr">{primaryRef}</bdi>)</span>
+                      <span>الشريحة (<bdi dir="ltr">{primaryRef}</bdi>)</span>
                     </button>
                   )}
                 </div>
@@ -380,7 +604,10 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
         slideRef={activeModal?.slideRef ?? ""}
         manifest={manifest}
         subjectCode={subjectCode}
-        onWatched={() => setWatchedSlugs(getWatchedVideos())}
+        onWatched={() => {
+          setWatchedSlugs(getWatchedVideos());
+          setResumeBySlug(getAllVideoResumePositions());
+        }}
         onClose={handleCloseModal}
       />
     </section>

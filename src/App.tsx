@@ -57,6 +57,7 @@ import {
   loadVideoExplainerManifest,
   type VideoExplainerManifest
 } from "./lib/videoExplainers";
+import { trackSiteVisit } from "./lib/analyticsService";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
 import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
 import { ExplanatoryTablesView } from "./components/tables/ExplanatoryTablesView";
@@ -257,7 +258,7 @@ export const App: React.FC = () => {
     [currentSubjectCode]
   );
 
-  // جدولة رفع سحابي خفيف متأخر (2.5 ثانية) عند أي تغيّر محلي للمستخدم المسجّل
+  // جدولة رفع سحابي خفيف متأخر (مع تخطي النسخ المتطابقة وإطالة التأخير على النت البطيء لتوفير البيانات)
   const scheduleCloudPush = useCallback(() => {
     if (!authUser || isApplyingCloudRef.current) return;
     if (!navigator.onLine) {
@@ -265,18 +266,33 @@ export const App: React.FC = () => {
       return;
     }
     if (cloudSyncTimerRef.current) window.clearTimeout(cloudSyncTimerRef.current);
+    const conn = (
+      navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }
+    ).connection;
+    const isSlowNet = Boolean(
+      conn?.saveData || (conn?.effectiveType && ["slow-2g", "2g", "3g"].includes(conn.effectiveType))
+    );
     cloudSyncTimerRef.current = window.setTimeout(async () => {
       if (!authUser || !navigator.onLine) return;
       setCloudSyncStatus("syncing");
       try {
         const summary = await AuthSyncService.pushLocalSnapshot(authUser);
-        setCloudSyncSummary(summary);
+        if (summary) setCloudSyncSummary(summary);
         setCloudSyncStatus("synced");
       } catch {
         setCloudSyncStatus("error");
       }
-    }, 2500);
+    }, isSlowNet ? 4800 : 2500);
   }, [authUser]);
+
+  // تسجيل زيارة فريدة واحدة للموقع بدون تكرار (ويدمج الزائر المجهول تلقائياً عند تسجيل الدخول)
+  useEffect(() => {
+    void trackSiteVisit({
+      subjectCode: currentSubjectCode,
+      view: activeView,
+      user: authUser
+    });
+  }, [authUser, currentSubjectCode, activeView]);
 
   // تهيئة جلسة Supabase Auth الاختيارية والاستماع لتغيّرات الدخول والخروج
   useEffect(() => {
@@ -2213,6 +2229,8 @@ export const App: React.FC = () => {
                 } catch {}
               }
             }}
+            manifest={videoManifest}
+            authUserId={authUser?.id ?? null}
             onJumpToReportedItem={handleJumpToReportedItem}
           />
         </Suspense>

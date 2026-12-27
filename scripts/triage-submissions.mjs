@@ -334,8 +334,81 @@ async function main() {
     return;
   }
 
+  if (command === "analytics") {
+    const [visitors, videoRows] = await Promise.all([
+      client.select("analytics_visitors", "select=*&order=last_seen_at.desc&limit=5000"),
+      client.select("analytics_video_progress", "select=*&order=last_watched_at.desc&limit=5000")
+    ]);
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const activeToday = visitors.filter(
+      (v) => String(v.last_visit_date || "").slice(0, 10) === todayUtc
+    ).length;
+    const uniqueVideoViewers = new Set(videoRows.map((r) => r.person_key)).size;
+
+    const bySlug = new Map();
+    for (const r of videoRows) {
+      let g = bySlug.get(r.video_slug);
+      if (!g) {
+        g = {
+          slug: r.video_slug,
+          subject: r.subject_code,
+          duration_sec: Math.round(r.duration_sec || 0),
+          unique_viewers: 0,
+          completed: 0,
+          downloaded: 0,
+          sum_pct: 0,
+          sum_max_sec: 0
+        };
+        bySlug.set(r.video_slug, g);
+      }
+      g.unique_viewers++;
+      if (r.completed) g.completed++;
+      if (r.downloaded) g.downloaded++;
+      g.sum_pct += Number(r.max_pct || 0);
+      g.sum_max_sec += Number(r.max_sec || 0);
+    }
+    const videos = Array.from(bySlug.values())
+      .map((g) => ({
+        slug: g.slug,
+        subject: g.subject,
+        duration_sec: g.duration_sec,
+        unique_viewers: g.unique_viewers,
+        completed: g.completed,
+        downloaded: g.downloaded,
+        avg_max_pct: Math.round(g.sum_pct / Math.max(1, g.unique_viewers)),
+        avg_max_sec: Math.round(g.sum_max_sec / Math.max(1, g.unique_viewers))
+      }))
+      .sort((a, b) => b.unique_viewers - a.unique_viewers);
+
+    const out = {
+      project_ref: client.ref,
+      unique_visitors: visitors.length,
+      active_today: activeToday,
+      unique_video_viewers: uniqueVideoViewers,
+      total_unique_video_watches: videoRows.length,
+      videos
+    };
+    if (asJson) {
+      console.log(JSON.stringify(out, null, 2));
+    } else {
+      console.log(`=== Unified Study Platform Analytics (${client.ref}) ===`);
+      console.log(
+        `Unique Visitors: ${out.unique_visitors} | Active Today: ${out.active_today} | Unique Video Viewers: ${out.unique_video_viewers}`
+      );
+      for (const v of videos) {
+        const m = Math.floor(v.avg_max_sec / 60);
+        const s = String(v.avg_max_sec % 60).padStart(2, "0");
+        console.log(
+          `  [${v.subject.toUpperCase()}] ${v.slug} -> viewers=${v.unique_viewers}, avg_reach=${v.avg_max_pct}% (${m}:${s}), completed=${v.completed}, downloaded=${v.downloaded}`
+        );
+      }
+    }
+    return;
+  }
+
   console.log(`Usage:
   node scripts/triage-submissions.mjs stats [--json]
+  node scripts/triage-submissions.mjs analytics [--json]
   node scripts/triage-submissions.mjs list [--type reports|requests|all] [--status pending|all|...] [--subject sec] [--json]
   node scripts/triage-submissions.mjs show <id-prefix>
   node scripts/triage-submissions.mjs update <id-prefix> --status <status> [--note "..."]
