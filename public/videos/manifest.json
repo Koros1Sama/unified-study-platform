@@ -351,7 +351,7 @@
       "size_mb": 16.71,
       "video_url": "/videos/cg/cg-l3-fill-colors.mp4",
       "captions_url": "/videos/cg/cg-l3-fill-colors.captions.json",
-      "series_order": 3,
+      "series_order": 4,
       "episode_code": "ح4",
       "prerequisites": [
         "cg-l2-dda-bresenham"
@@ -374,7 +374,7 @@
           "kind": "cue"
         }
       ],
-      "next_slug": "cg-l4-basic-2d-matrices"
+      "next_slug": "cg-l3-scanline-deep"
     },
     "cg-l4-basic-2d-matrices": {
       "slug": "cg-l4-basic-2d-matrices",
@@ -384,7 +384,7 @@
       "size_mb": 16.31,
       "video_url": "/videos/cg/cg-l4-basic-2d-matrices.mp4",
       "captions_url": "/videos/cg/cg-l4-basic-2d-matrices.captions.json",
-      "series_order": 5,
+      "series_order": 6,
       "episode_code": "ح5",
       "prerequisites": [
         "cg-l2-coords-primitives"
@@ -409,7 +409,7 @@
       "size_mb": 15.89,
       "video_url": "/videos/cg/cg-l4-composite-fixed-point.mp4",
       "captions_url": "/videos/cg/cg-l4-composite-fixed-point.captions.json",
-      "series_order": 6,
+      "series_order": 7,
       "episode_code": "ح6",
       "prerequisites": [
         "cg-l4-basic-2d-matrices"
@@ -442,8 +442,8 @@
       "size_mb": 7.04,
       "video_url": "/videos/cg/cg-l3-scanline-deep.mp4",
       "captions_url": "/videos/cg/cg-l3-scanline-deep.captions.json",
-      "series_order": 2,
-      "episode_code": "ح1-ب",
+      "series_order": 5,
+      "episode_code": "ح4-ب",
       "prerequisites": [],
       "references": [],
       "next_slug": "cg-l4-basic-2d-matrices"
@@ -456,8 +456,8 @@
       "size_mb": 13.28,
       "video_url": "/videos/cg/cg-l2-dda-bresenham.mp4",
       "captions_url": "/videos/cg/cg-l2-dda-bresenham.captions.json",
-      "series_order": 0,
-      "episode_code": "ح0",
+      "series_order": 3,
+      "episode_code": "ح3",
       "prerequisites": [],
       "references": [],
       "next_slug": "cg-l3-fill-colors"
@@ -470,8 +470,8 @@
       "size_mb": 18.8,
       "video_url": "/videos/cg/cg-l5-3d-transformations.mp4",
       "captions_url": "/videos/cg/cg-l5-3d-transformations.captions.json",
-      "series_order": 5,
-      "episode_code": "ح4",
+      "series_order": 8,
+      "episode_code": "ح7",
       "prerequisites": [
         "cg-l4-basic-2d-matrices",
         "cg-l4-composite-fixed-point"
@@ -486,7 +486,7 @@
           "kind": "recap"
         }
       ],
-      "next_slug": null
+      "next_slug": "cg-midterm-q2-q3"
     },
     "cg-l2-coords-primitives": {
       "slug": "cg-l2-coords-primitives",
@@ -496,8 +496,8 @@
       "size_mb": 14.03,
       "video_url": "/videos/cg/cg-l2-coords-primitives.mp4",
       "captions_url": "/videos/cg/cg-l2-coords-primitives.captions.json",
-      "series_order": 6,
-      "episode_code": "ح5",
+      "series_order": 2,
+      "episode_code": "ح2",
       "prerequisites": [],
       "references": [
         {
@@ -527,7 +527,7 @@
       "size_mb": 16.28,
       "video_url": "/videos/cg/cg-l1-foundations-hardware.mp4",
       "captions_url": "/videos/cg/cg-l1-foundations-hardware.captions.json",
-      "series_order": 0,
+      "series_order": 1,
       "episode_code": "ح1",
       "prerequisites": [],
       "references": [
@@ -541,6 +541,49 @@
         }
       ],
       "next_slug": "cg-l2-coords-primitives"
+    },
+    "cg-midterm-q2-q3": {
+      "slug": "cg-midterm-q2-q3",
+      "title_ar": "حل نموذج الاختبار النصفي: صح وخطأ (Q2) وتحويل الإحداثيات الأسطوانية (Q3)",
+      "subtitle_ar": "حل تفصيلي خطوة بخطوة لكل فقرة على السبورة مع إثبات الشرائح وكتابة الإجابات فوق الورقة الأصلية",
+      "duration_sec": 370,
+      "size_mb": 15.17,
+      "video_url": "/videos/cg/cg-midterm-q2-q3.mp4",
+      "captions_url": "/videos/cg/cg-midterm-q2-q3.captions.json",
+      "series_order": 9,
+      "episode_code": "ن1",
+      "prerequisites": [
+        "cg-l1-foundations-hardware",
+        "cg-l2-coords-primitives",
+        "cg-l3-fill-colors"
+      ],
+      "references": [
+        {
+          "slug": "cg-l1-foundations-hardware",
+          "at_sec": 88.63,
+          "duration_sec": 6.5,
+          "target_sec": 195,
+          "label_ar": "شرح Raster و Vector بالتفصيل (ح1)",
+          "kind": "recap"
+        },
+        {
+          "slug": "cg-l3-fill-colors",
+          "at_sec": 229.76,
+          "duration_sec": 6.5,
+          "target_sec": 35,
+          "label_ar": "المضلع المحدب والمقعر بالتفصيل (ح4)",
+          "kind": "recap"
+        },
+        {
+          "slug": "cg-l2-coords-primitives",
+          "at_sec": 261.1,
+          "duration_sec": 6.5,
+          "target_sec": 245,
+          "label_ar": "شرح الإحداثيات الأسطوانية والكروية (ح2)",
+          "kind": "recap"
+        }
+      ],
+      "next_slug": null
     }
   },
   "subjects": {
@@ -1356,7 +1399,10 @@
       "L3-S008": "cg-l3-fill-colors",
       "L3-S015": "cg-l3-fill-colors",
       "L3-S020": "cg-l3-fill-colors",
-      "L3-S021": "cg-l3-fill-colors"
+      "L3-S021": "cg-l3-fill-colors",
+      "L2-S023": "cg-l2-dda-bresenham",
+      "L2-S028": "cg-l2-dda-bresenham",
+      "EXAM-01": "cg-midterm-q2-q3"
     }
   }
 }
