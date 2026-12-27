@@ -6,8 +6,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v81";
-const RUNTIME = "usp-runtime-v81";
+const CORE = "usp-core-v82";
+const RUNTIME = "usp-runtime-v82";
 
 const VIDEO_DB_NAME = "usp_video_cache_v2";
 const VIDEO_DB_VERSION = 1;
@@ -30,6 +30,7 @@ const CORE_ASSETS = [
 
 const inFlightVideoChunks = new Map();
 let videoDbPromise = null;
+let sharedBroadcastChannel = null;
 
 function isHtmlResponse(res) {
   const ct = (res.headers.get("content-type") || "").toLowerCase();
@@ -46,6 +47,18 @@ function isAllowedR2SlideUrl(url) {
 
 function getScopedIndexUrl() {
   return new URL("./index.html", self.registration.scope).href;
+}
+
+function getBroadcastChannel() {
+  if (typeof BroadcastChannel === "undefined") return null;
+  if (!sharedBroadcastChannel) {
+    try {
+      sharedBroadcastChannel = new BroadcastChannel("usp-video-cache");
+    } catch {
+      return null;
+    }
+  }
+  return sharedBroadcastChannel;
 }
 
 // ==============================================================================
@@ -66,10 +79,30 @@ function openVideoDb() {
           db.createObjectStore(VIDEO_CHUNK_STORE, { keyPath: "k" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Reset cached promise whenever WebKit/Android closes or upgrades an idle IDB connection
+        db.onclose = () => {
+          videoDbPromise = null;
+        };
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {}
+          videoDbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        videoDbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        videoDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      videoDbPromise = null;
       resolve(null);
     }
   });
@@ -95,6 +128,7 @@ async function getVideoMeta(key) {
     const tx = db.transaction(VIDEO_META_STORE, "readonly");
     return (await idbGet(tx.objectStore(VIDEO_META_STORE), key)) || null;
   } catch {
+    videoDbPromise = null;
     return null;
   }
 }
@@ -107,29 +141,29 @@ async function getVideoChunk(key, index) {
     const rec = await idbGet(tx.objectStore(VIDEO_CHUNK_STORE), `${key}::${index}`);
     return rec && rec.data ? rec.data : null;
   } catch {
+    videoDbPromise = null;
     return null;
   }
+}
+
+function chunkKeyRangeFor(key) {
+  return IDBKeyRange.bound(`${key}::`, `${key}::\uffff`);
 }
 
 async function clearVideoKey(key) {
   const db = await openVideoDb();
   if (!db) return;
   try {
-    const oldMeta = await getVideoMeta(key);
     const tx = db.transaction([VIDEO_META_STORE, VIDEO_CHUNK_STORE], "readwrite");
     tx.objectStore(VIDEO_META_STORE).delete(key);
-    const chunkStore = tx.objectStore(VIDEO_CHUNK_STORE);
-    const toDel = Array.isArray(oldMeta?.storedChunks) ? oldMeta.storedChunks : [];
-    for (const idx of toDel) {
-      chunkStore.delete(`${key}::${idx}`);
-    }
+    tx.objectStore(VIDEO_CHUNK_STORE).delete(chunkKeyRangeFor(key));
     await new Promise((resolve) => {
       tx.oncomplete = resolve;
       tx.onerror = resolve;
       tx.onabort = resolve;
     });
   } catch {
-    // ignore cleanup failure
+    videoDbPromise = null;
   }
 }
 
@@ -154,14 +188,6 @@ async function saveVideoChunkAtomic(key, version, index, data, totalBytes, mimeT
       const metaStore = tx.objectStore(VIDEO_META_STORE);
       const chunkStore = tx.objectStore(VIDEO_CHUNK_STORE);
 
-      chunkStore.put({
-        k: `${key}::${index}`,
-        key,
-        index,
-        data,
-        size: data.byteLength
-      });
-
       const getReq = metaStore.get(key);
       let updatedMeta = null;
       getReq.onsuccess = () => {
@@ -170,6 +196,20 @@ async function saveVideoChunkAtomic(key, version, index, data, totalBytes, mimeT
           prev &&
           prev.totalBytes === totalBytes &&
           (!version || !prev.version || prev.version === version);
+
+        // If totalBytes or version changed, atomically purge all stale chunks before writing new one!
+        if (prev && !sameFile) {
+          chunkStore.delete(chunkKeyRangeFor(key));
+        }
+
+        chunkStore.put({
+          k: `${key}::${index}`,
+          key,
+          index,
+          data,
+          size: data.byteLength
+        });
+
         const set = new Set(sameFile && Array.isArray(prev.storedChunks) ? prev.storedChunks : []);
         set.add(index);
         const storedChunks = Array.from(set).sort((a, b) => a - b);
@@ -198,6 +238,7 @@ async function saveVideoChunkAtomic(key, version, index, data, totalBytes, mimeT
       tx.onerror = () => resolve(null);
       tx.onabort = () => resolve(null);
     } catch {
+      videoDbPromise = null;
       resolve(null);
     }
   });
@@ -216,14 +257,14 @@ function broadcastVideoProgress(meta) {
     percent,
     complete: meta.complete
   };
-  try {
-    if (typeof BroadcastChannel !== "undefined") {
-      const ch = new BroadcastChannel("usp-video-cache");
+  const ch = getBroadcastChannel();
+  if (ch) {
+    try {
       ch.postMessage(msg);
-      ch.close();
+      return;
+    } catch {
+      sharedBroadcastChannel = null;
     }
-  } catch {
-    // ignore
   }
   self.clients
     .matchAll({ type: "window", includeUncontrolled: true })
@@ -231,25 +272,35 @@ function broadcastVideoProgress(meta) {
       for (const client of list) {
         try {
           client.postMessage(msg);
-        } catch {
-          // ignore
-        }
+        } catch {}
       }
     })
     .catch(() => {});
 }
 
-function parseContentRangeTotal(val) {
-  if (!val) return 0;
-  const m = val.match(/\/(\d+)\s*$/);
-  return m ? Number(m[1]) : 0;
+function parseContentRange(val) {
+  if (!val) return null;
+  const m = val.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+  if (!m) return null;
+  return { start: Number(m[1]), end: Number(m[2]), total: Number(m[3]) };
+}
+
+class NetworkChunkError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "NetworkChunkError";
+  }
 }
 
 async function fetchRangeWithRetry(url, rangeStart, rangeEnd, retries = 2) {
   let lastErr = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (self.navigator && self.navigator.onLine === false) {
+      throw new NetworkChunkError("Offline");
+    }
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 22000);
+    // Generous 40s timeout for 256 KB chunk so congested 10-20 KB/s Yemen links never waste partial bytes!
+    const timer = setTimeout(() => ctrl.abort(), 40000);
     try {
       const res = await fetch(url, {
         headers: { Range: `bytes=${rangeStart}-${rangeEnd}` },
@@ -260,16 +311,16 @@ async function fetchRangeWithRetry(url, rangeStart, rangeEnd, retries = 2) {
       if (res.status === 206 || res.status === 200 || res.status === 416) {
         return res;
       }
-      lastErr = new Error(`HTTP ${res.status}`);
+      lastErr = new NetworkChunkError(`HTTP ${res.status}`);
     } catch (err) {
       clearTimeout(timer);
       lastErr = err;
     }
-    if (attempt < retries) {
-      await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+    if (attempt < retries && (!self.navigator || self.navigator.onLine !== false)) {
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
     }
   }
-  throw lastErr || new Error("Video chunk fetch failed");
+  throw new NetworkChunkError(lastErr?.message || "Video chunk fetch failed");
 }
 
 function getOrFetchChunk(fullUrl, key, version, chunkIndex, knownTotalBytes) {
@@ -278,11 +329,24 @@ function getOrFetchChunk(fullUrl, key, version, chunkIndex, knownTotalBytes) {
   if (existing) return existing;
 
   const task = (async () => {
-    const cached = await getVideoChunk(key, chunkIndex);
-    if (cached) {
-      const meta = await getVideoMeta(key);
-      if (meta && meta.totalBytes > 0 && (!version || !meta.version || meta.version === version)) {
-        return { data: cached, totalBytes: meta.totalBytes, mimeType: meta.mimeType, fromCache: true };
+    // Check meta membership BEFORE reading chunk bytes so orphaned stale chunks can NEVER be served!
+    const metaBefore = await getVideoMeta(key);
+    if (
+      metaBefore &&
+      metaBefore.totalBytes > 0 &&
+      (!version || !metaBefore.version || metaBefore.version === version) &&
+      Array.isArray(metaBefore.storedChunks) &&
+      metaBefore.storedChunks.includes(chunkIndex)
+    ) {
+      const cached = await getVideoChunk(key, chunkIndex);
+      if (cached && cached.byteLength > 0) {
+        return {
+          data: cached,
+          totalBytes: metaBefore.totalBytes,
+          mimeType: metaBefore.mimeType,
+          fromCache: true,
+          persisted: true
+        };
       }
     }
 
@@ -295,15 +359,30 @@ function getOrFetchChunk(fullUrl, key, version, chunkIndex, knownTotalBytes) {
     const res = await fetchRangeWithRetry(fullUrl, cStart, cEnd, 2);
     if (res.status === 206) {
       const mimeType = res.headers.get("content-type") || "video/mp4";
-      const totalBytes = parseContentRangeTotal(res.headers.get("content-range")) || knownTotalBytes;
+      const parsedCr = parseContentRange(res.headers.get("content-range"));
+      const totalBytes = parsedCr?.total || knownTotalBytes;
       const buf = await res.arrayBuffer();
-      if (totalBytes > 0 && buf.byteLength > 0) {
-        const meta = await saveVideoChunkAtomic(key, version, chunkIndex, buf, totalBytes, mimeType);
-        if (meta) broadcastVideoProgress(meta);
-        return { data: buf, totalBytes, mimeType, fromCache: false };
+      const expectedLen =
+        totalBytes > 0 ? Math.min(VIDEO_CHUNK_SIZE, Math.max(0, totalBytes - cStart)) : buf.byteLength;
+      const rangeMatches = !parsedCr || parsedCr.start === cStart;
+      const lenMatches = expectedLen > 0 && buf.byteLength === expectedLen;
+
+      if (totalBytes > 0 && buf.byteLength > 0 && rangeMatches && lenMatches) {
+        const savedMeta = await saveVideoChunkAtomic(key, version, chunkIndex, buf, totalBytes, mimeType);
+        if (savedMeta) broadcastVideoProgress(savedMeta);
+        return {
+          data: buf,
+          totalBytes,
+          mimeType,
+          fromCache: false,
+          persisted: Boolean(savedMeta)
+        };
+      }
+      if (buf.byteLength > 0 && totalBytes > 0 && rangeMatches) {
+        // Proxy returned a shorter/unexpected 206 — serve bytes without poisoning persistent cache
+        return { data: buf, totalBytes, mimeType, fromCache: false, persisted: false };
       }
     }
-    // Upstream did not support 206 (e.g. non-range proxy)
     return { fallbackResponse: res };
   })();
 
@@ -372,11 +451,15 @@ async function handleVideoStreamRequest(req, url) {
 
     const startChunk = Math.floor(reqStart / VIDEO_CHUNK_SIZE);
 
-    // If we don't know totalBytes yet, fetch the requested chunk (or chunk 0) once to learn exact size!
     let preloadedFirst = null;
     if (!meta || !meta.totalBytes) {
       const firstRes = await getOrFetchChunk(req.url, key, version, startChunk, 0);
-      if (firstRes.fallbackResponse) return firstRes.fallbackResponse;
+      if (firstRes.fallbackResponse) {
+        if (firstRes.fallbackResponse.status === 200 && reqStart > 0) {
+          return new Response(null, { status: 502 });
+        }
+        return firstRes.fallbackResponse.clone();
+      }
       preloadedFirst = { index: startChunk, ...firstRes };
       meta = await getVideoMeta(key);
       if (!meta || !meta.totalBytes) {
@@ -386,8 +469,8 @@ async function handleVideoStreamRequest(req, url) {
           totalBytes: firstRes.totalBytes,
           chunkSize: VIDEO_CHUNK_SIZE,
           totalChunks: Math.ceil(firstRes.totalBytes / VIDEO_CHUNK_SIZE),
-          storedChunks: [startChunk],
-          downloadedBytes: firstRes.data.byteLength,
+          storedChunks: firstRes.persisted ? [startChunk] : [],
+          downloadedBytes: firstRes.persisted ? firstRes.data.byteLength : 0,
           complete: false,
           mimeType: firstRes.mimeType
         };
@@ -410,7 +493,6 @@ async function handleVideoStreamRequest(req, url) {
     if (reqEnd !== null && Number.isFinite(reqEnd)) {
       const clampedEnd = Math.min(reqEnd, totalBytes - 1);
       if (clampedEnd - reqStart + 1 <= 2 * VIDEO_CHUNK_SIZE) {
-        // Small bounded probe (Safari bytes=0-1, moov header, or Downloader exact 256KB chunk)
         serveEnd = clampedEnd;
       } else if (startCached) {
         let lastCached = startChunk;
@@ -423,13 +505,9 @@ async function handleVideoStreamRequest(req, url) {
         }
         serveEnd = Math.min(clampedEnd, (lastCached + 1) * VIDEO_CHUNK_SIZE - 1, totalBytes - 1);
       } else {
-        // Uncached large bounded request -> cap to 1 single 256KB chunk to prevent slow-net waste!
         serveEnd = Math.min(clampedEnd, (startChunk + 1) * VIDEO_CHUNK_SIZE - 1, totalBytes - 1);
       }
     } else {
-      // Open-ended Range (e.g. <video> sending bytes=0-):
-      // - Local IDB HIT: serve up to 4 contiguous cached chunks (1 MB) in <3ms (0 network!)
-      // - Cache MISS: fetch ONLY 1 aligned 256 KB chunk (~2.5s on 100 KB/s, zero wasted read-ahead!)
       if (startCached) {
         let lastCached = startChunk;
         while (
@@ -452,17 +530,25 @@ async function handleVideoStreamRequest(req, url) {
     const outBytes = new Uint8Array(outLen);
     let outOffset = 0;
     let allFromCache = true;
+    let allPersisted = true;
 
     for (let c = startChunk; c <= endChunk; c++) {
       let chunkData;
       if (preloadedFirst && preloadedFirst.index === c) {
         chunkData = preloadedFirst.data;
         if (!preloadedFirst.fromCache) allFromCache = false;
+        if (!preloadedFirst.persisted) allPersisted = false;
       } else {
         const resChunk = await getOrFetchChunk(req.url, key, version, c, totalBytes);
-        if (resChunk.fallbackResponse) return resChunk.fallbackResponse;
+        if (resChunk.fallbackResponse) {
+          if (resChunk.fallbackResponse.status === 200 && reqStart > 0) {
+            return new Response(null, { status: 502 });
+          }
+          return resChunk.fallbackResponse.clone();
+        }
         chunkData = resChunk.data;
         if (!resChunk.fromCache) allFromCache = false;
+        if (!resChunk.persisted) allPersisted = false;
       }
 
       const chunkGlobalStart = c * VIDEO_CHUNK_SIZE;
@@ -475,7 +561,14 @@ async function handleVideoStreamRequest(req, url) {
     }
 
     const finalSlice = outOffset === outLen ? outBytes : outBytes.subarray(0, outOffset);
+    if (finalSlice.byteLength === 0) {
+      return new Response(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${totalBytes}` }
+      });
+    }
     const actualEnd = reqStart + finalSlice.byteLength - 1;
+    const cacheTag = allFromCache ? "hit" : allPersisted ? "stored" : "bypass";
 
     return new Response(finalSlice, {
       status: 206,
@@ -486,11 +579,15 @@ async function handleVideoStreamRequest(req, url) {
         "Content-Range": `bytes ${reqStart}-${actualEnd}/${totalBytes}`,
         "Content-Length": String(finalSlice.byteLength),
         "Cache-Control": "no-store",
-        "X-USP-Cache": allFromCache ? "hit" : "stored"
+        "X-USP-Cache": cacheTag
       }
     });
-  } catch {
-    // Bulletproof fallback: if IDB or Range proxy hits any unexpected error, let native fetch handle it
+  } catch (err) {
+    // If our chunk fetch already exhausted retries or device is offline, do NOT trigger a 4th raw uncached stream!
+    if (err && err.name === "NetworkChunkError") {
+      return new Response("", { status: 503, statusText: "Service Unavailable" });
+    }
+    // Unexpected non-network error (e.g. broken IDB env) -> let native fetch serve cleanly
     return fetch(req);
   }
 }
@@ -514,7 +611,6 @@ self.addEventListener("activate", (e) => {
       const keys = await caches.keys();
       const targetRuntime = await caches.open(RUNTIME);
 
-      // ترحيل الشرائح (المحلية و R2) والأيقونات وترجمات الفيديوهات من كاش التشغيل السابق
       for (const k of keys) {
         if (k.startsWith(RUNTIME_PREFIX) && k !== RUNTIME) {
           try {
@@ -526,7 +622,7 @@ self.addEventListener("activate", (e) => {
               return (
                 u.pathname.includes("/slides/") ||
                 u.pathname.includes("/icons/") ||
-                u.pathname.endsWith(".captions.json")
+                (u.pathname.endsWith(".captions.json") && u.searchParams.has("v"))
               );
             });
 
@@ -537,19 +633,14 @@ self.addEventListener("activate", (e) => {
                   try {
                     const res = await oldC.match(req);
                     if (res) await targetRuntime.put(req, res);
-                  } catch {
-                    // تجاهل الملف الفردي التالف أثناء الترحيل
-                  }
+                  } catch {}
                 })
               );
             }
-          } catch {
-            // تجاهل تعذر قراءة كاش قديم
-          }
+          } catch {}
         }
       }
 
-      // حذف الكاشات القديمة مع حماية كاشات حزم الأوفلاين الدائمة (usp-offline-*)
       await Promise.all(
         keys.map((k) => {
           if (k !== CORE && k !== RUNTIME && !k.startsWith(OFFLINE_PREFIX)) {
@@ -559,14 +650,11 @@ self.addEventListener("activate", (e) => {
         })
       );
 
-      // تنظيف قاعدة كاش الفيديو القديمة (v1) لمنع ازدواج التخزين على الجوال
       try {
         if (typeof indexedDB !== "undefined") {
           indexedDB.deleteDatabase("usp_video_cache_v1");
         }
-      } catch {
-        // ignore
-      }
+      } catch {}
 
       await self.clients.claim();
     })()
@@ -589,10 +677,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   const isR2Slide = isAllowedR2SlideUrl(url);
 
-  // عدم اعتراض الطلبات الخارجية عدا سلايدات Cloudflare R2 المعتمدة
   if (url.origin !== self.location.origin && !isR2Slide) return;
 
-  // عدم اعتراض واجهات الـ API أو وحدات التطوير
   if (
     url.origin === self.location.origin &&
     (url.pathname.startsWith("/api/") ||
@@ -609,10 +695,11 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 0-ب. ملفات الترجمة التفاعلية للفيديو (/videos/*.captions.json) — كاش أوفلاين
+  // 0-ب. ملفات الترجمة التفاعلية للفيديو (/videos/*.captions.json) — تراعي ?v= لتحديث النسخ الجديدة
   if (url.origin === self.location.origin && /\/videos\/.+\.captions\.json$/i.test(url.pathname)) {
+    const isVersionedCap = url.searchParams.has("v");
     e.respondWith(
-      matchAnyCache(req, true).then((cached) => {
+      caches.match(req, { ignoreSearch: !isVersionedCap }).then((cached) => {
         if (cached) return cached;
         return fetch(req)
           .then((res) => {
@@ -622,13 +709,15 @@ self.addEventListener("fetch", (e) => {
             }
             return res;
           })
-          .catch(() => new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } }));
+          .catch(async () => {
+            const fallback = await matchAnyCache(req, true);
+            return fallback || new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } });
+          });
       })
     );
     return;
   }
 
-  // عدم اعتراض أي طلب Range عشوائي آخر خارج /videos/*.mp4
   if (req.headers.has("range")) {
     return;
   }
@@ -695,7 +784,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 2. ملفات البيانات (/data/ و /videos/manifest.json): الشبكة أولاً مع fallback للكاش
+  // 2. ملفات البيانات (/data/ و /videos/manifest.json)
   if (url.pathname.includes("/data/") || url.pathname.endsWith("/videos/manifest.json")) {
     e.respondWith(
       fetch(req)
@@ -714,7 +803,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 3. السلايدات وصور السبورة وصفحات الكتب والوسائط (/slides/, /boards/, /assets/, webp, png, woff2)
+  // 3. السلايدات وصور السبورة وصفحات الكتب والوسائط
   if (
     url.pathname.includes("/slides/") ||
     url.pathname.includes("/boards/") ||

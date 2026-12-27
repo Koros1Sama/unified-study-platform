@@ -57,8 +57,12 @@ export function markVideoWatched(slug: string): void {
   if (!slug) return;
   try {
     const set = getWatchedVideos();
+    const had = set.has(slug);
     set.add(slug);
     localStorage.setItem(WATCHED_KEY, JSON.stringify(Array.from(set)));
+    if (!had && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("usp-cloud-sync-dirty", { detail: { source: "video-watched" } }));
+    }
   } catch {
     // ignore storage quota
   }
@@ -242,10 +246,11 @@ export function getSubjectVideoGroups(
  * the user turns captions ON — zero bandwidth overhead when captions remain off.
  */
 export async function loadKineticCaptions(
-  captionsUrl?: string
+  captionsUrl?: string,
+  video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null
 ): Promise<KineticCaptionTrack | null> {
   if (!captionsUrl) return null;
-  const resolved = resolveVideoUrl(captionsUrl);
+  const resolved = resolveVideoUrl(captionsUrl, video);
   if (!resolved) return null;
   const hit = captionsCache.get(resolved);
   if (hit) return hit;

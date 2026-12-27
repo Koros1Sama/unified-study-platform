@@ -1,8 +1,7 @@
 // ==============================================================================
 // المنصة التعليمية الموحدة — محرك التحميل الاستئنافي والتخزين المشترك للفيديو (v2)
 // Unified 256KB Sparse IndexedDB Chunk Store Shared 1:1 with Service Worker!
-// Zero Duplicate Bandwidth Between Online Streaming & Offline Downloads
-// Playback-Aware Priority Queue · Resilient Slow-Net Retries · Live KB/s Meter
+// Zero Duplicate Bandwidth · Quota-Safe Loop Guard · Playback-Aware Priority Queue
 // ==============================================================================
 
 const DB_NAME = "usp_video_cache_v2";
@@ -10,6 +9,7 @@ const DB_VERSION = 1;
 const META_STORE = "meta";
 const CHUNK_STORE = "chunks";
 export const VIDEO_CHUNK_SIZE = 256 * 1024; // 256 KB aligned chunks (~2.5s on 100 KB/s net!)
+const MAX_MEM_FALLBACK_BYTES = 45 * 1024 * 1024; // 45 MB RAM safety ceiling if IDB quota is 0
 
 export interface VideoCacheMeta {
   key: string;
@@ -35,11 +35,12 @@ export interface VideoDownloadProgress {
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 const progressListeners = new Map<string, Set<(p: VideoDownloadProgress) => void>>();
+let sharedChannel: BroadcastChannel | null = null;
 let channelBound = false;
 
 export function normalizeVideoCacheKey(url: string): { key: string; version: string } {
   try {
-    const base = typeof window !== "undefined" ? window.location.origin : "https://local.usp";
+    const base = typeof window !== "undefined" ? window.location.href : "https://local.usp/";
     const parsed = new URL(url, base);
     return {
       key: parsed.pathname,
@@ -60,14 +61,44 @@ export function formatBytesCompact(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function emitProgress(key: string, p: VideoDownloadProgress): void {
-  const subs = progressListeners.get(key);
-  if (!subs || subs.size === 0) return;
-  for (const cb of subs) {
+function getClientChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === "undefined") return null;
+  if (!sharedChannel) {
     try {
-      cb(p);
+      sharedChannel = new BroadcastChannel("usp-video-cache");
     } catch {
-      // ignore listener errors
+      return null;
+    }
+  }
+  return sharedChannel;
+}
+
+function emitProgress(key: string, p: VideoDownloadProgress, broadcastCrossTab = false): void {
+  const subs = progressListeners.get(key);
+  if (subs && subs.size > 0) {
+    for (const cb of subs) {
+      try {
+        cb(p);
+      } catch {
+        // ignore listener error
+      }
+    }
+  }
+  if (broadcastCrossTab) {
+    const ch = getClientChannel();
+    if (ch) {
+      try {
+        ch.postMessage({
+          type: "usp-video-cache-progress",
+          key,
+          downloadedBytes: p.downloadedBytes,
+          totalBytes: p.totalBytes,
+          percent: p.percent,
+          complete: p.complete
+        });
+      } catch {
+        sharedChannel = null;
+      }
     }
   }
 }
@@ -95,13 +126,9 @@ function ensureProgressBridge(): void {
     });
   };
 
-  try {
-    if (typeof BroadcastChannel !== "undefined") {
-      const ch = new BroadcastChannel("usp-video-cache");
-      ch.onmessage = (ev) => handleMsg(ev.data);
-    }
-  } catch {
-    // ignore
+  const ch = getClientChannel();
+  if (ch) {
+    ch.onmessage = (ev) => handleMsg(ev.data);
   }
 
   try {
@@ -111,10 +138,6 @@ function ensureProgressBridge(): void {
   }
 }
 
-/**
- * Subscribe to real-time chunk-cache progress updates for a video (from BOTH
- * online <video> streaming through SW AND resumable downloading!).
- */
 export function subscribeVideoCacheProgress(
   url: string,
   cb: (p: VideoDownloadProgress) => void
@@ -149,10 +172,29 @@ function openVideoDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(CHUNK_STORE, { keyPath: "k" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          dbPromise = null;
+        };
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {}
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        dbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch {
+      dbPromise = null;
       resolve(null);
     }
   });
@@ -171,6 +213,10 @@ function idbGet<T>(store: IDBObjectStore, key: IDBValidKey): Promise<T | undefin
   });
 }
 
+function chunkKeyRangeFor(key: string): IDBKeyRange {
+  return IDBKeyRange.bound(`${key}::`, `${key}::\uffff`);
+}
+
 export async function getVideoCacheMeta(url: string): Promise<VideoCacheMeta | null> {
   const db = await openVideoDb();
   if (!db) return null;
@@ -180,12 +226,12 @@ export async function getVideoCacheMeta(url: string): Promise<VideoCacheMeta | n
     const meta = await idbGet<VideoCacheMeta>(tx.objectStore(META_STORE), key);
     if (!meta) return null;
     if (version && meta.version && meta.version !== version) {
-      // Stale older render — auto-clear so student always gets fresh audio/video
       await deleteCachedVideo(url);
       return null;
     }
     return meta;
   } catch {
+    dbPromise = null;
     return null;
   }
 }
@@ -200,6 +246,7 @@ export async function listAllCachedVideos(): Promise<VideoCacheMeta[]> {
       req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as VideoCacheMeta[]) : []);
       req.onerror = () => resolve([]);
     } catch {
+      dbPromise = null;
       resolve([]);
     }
   });
@@ -210,28 +257,21 @@ export async function deleteCachedVideo(url: string): Promise<void> {
   if (!db) return;
   const { key } = normalizeVideoCacheKey(url);
   try {
-    const txRead = db.transaction(META_STORE, "readonly");
-    const oldMeta = await idbGet<VideoCacheMeta>(txRead.objectStore(META_STORE), key);
     const tx = db.transaction([META_STORE, CHUNK_STORE], "readwrite");
     tx.objectStore(META_STORE).delete(key);
-    const chunkStore = tx.objectStore(CHUNK_STORE);
-    const toDelete = Array.isArray(oldMeta?.storedChunks) ? oldMeta.storedChunks : [];
-    for (const idx of toDelete) {
-      chunkStore.delete(`${key}::${idx}`);
-    }
+    tx.objectStore(CHUNK_STORE).delete(chunkKeyRangeFor(key));
     await new Promise<void>((resolve) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
     });
-    emitProgress(key, {
-      downloadedBytes: 0,
-      totalBytes: oldMeta?.totalBytes || 0,
-      percent: 0,
-      complete: false
-    });
+    emitProgress(
+      key,
+      { downloadedBytes: 0, totalBytes: 0, percent: 0, complete: false },
+      true
+    );
   } catch {
-    // ignore
+    dbPromise = null;
   }
 }
 
@@ -249,15 +289,14 @@ export async function clearAllCachedVideos(): Promise<void> {
       tx.onabort = () => resolve();
     });
     for (const m of all) {
-      emitProgress(m.key, {
-        downloadedBytes: 0,
-        totalBytes: m.totalBytes || 0,
-        percent: 0,
-        complete: false
-      });
+      emitProgress(
+        m.key,
+        { downloadedBytes: 0, totalBytes: m.totalBytes || 0, percent: 0, complete: false },
+        true
+      );
     }
   } catch {
-    // ignore
+    dbPromise = null;
   }
 }
 
@@ -294,14 +333,6 @@ async function saveChunkAtomic(
       const chunkStore = tx.objectStore(CHUNK_STORE);
       const metaStore = tx.objectStore(META_STORE);
 
-      chunkStore.put({
-        k: `${key}::${chunkIndex}`,
-        key,
-        index: chunkIndex,
-        data,
-        size: data.byteLength
-      });
-
       const getReq = metaStore.get(key);
       let nextMeta: VideoCacheMeta | null = null;
       getReq.onsuccess = () => {
@@ -310,6 +341,18 @@ async function saveChunkAtomic(
           prev &&
           prev.totalBytes === totalBytes &&
           (!version || !prev.version || prev.version === version);
+        if (prev && !same) {
+          chunkStore.delete(chunkKeyRangeFor(key));
+        }
+
+        chunkStore.put({
+          k: `${key}::${chunkIndex}`,
+          key,
+          index: chunkIndex,
+          data,
+          size: data.byteLength
+        });
+
         const set = new Set<number>(same && Array.isArray(prev.storedChunks) ? prev.storedChunks : []);
         set.add(chunkIndex);
         const storedChunks = Array.from(set).sort((a, b) => a - b);
@@ -338,6 +381,7 @@ async function saveChunkAtomic(
       tx.onerror = () => resolve(null);
       tx.onabort = () => resolve(null);
     } catch {
+      dbPromise = null;
       resolve(null);
     }
   });
@@ -361,6 +405,7 @@ export async function assembleCachedVideoBlob(url: string): Promise<Blob | null>
     }
     return new Blob(parts, { type: meta.mimeType || "video/mp4" });
   } catch {
+    dbPromise = null;
     return null;
   }
 }
@@ -392,22 +437,28 @@ async function persistFullBufferAsChunks(
     const start = i * VIDEO_CHUNK_SIZE;
     const end = Math.min(totalBytes, start + VIDEO_CHUNK_SIZE);
     latest = await saveChunkAtomic(key, version, i, buf.slice(start, end), totalBytes, mimeType);
+    if (!latest) break;
   }
   if (latest) {
-    emitProgress(key, {
-      downloadedBytes: latest.downloadedBytes,
-      totalBytes: latest.totalBytes,
-      percent: 100,
-      complete: true
-    });
+    emitProgress(
+      key,
+      {
+        downloadedBytes: latest.downloadedBytes,
+        totalBytes: latest.totalBytes,
+        percent: 100,
+        complete: true
+      },
+      true
+    );
   }
   return latest;
 }
 
-function parseContentRangeTotal(headerVal: string | null): number {
-  if (!headerVal) return 0;
-  const m = headerVal.match(/\/(\d+)\s*$/);
-  return m ? Number(m[1]) : 0;
+function parseContentRange(headerVal: string | null): { start: number; end: number; total: number } | null {
+  if (!headerVal) return null;
+  const m = headerVal.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+  if (!m) return null;
+  return { start: Number(m[1]), end: Number(m[2]), total: Number(m[3]) };
 }
 
 function waitForOnlineOrAbort(signal?: AbortSignal): Promise<void> {
@@ -455,7 +506,7 @@ async function fetchChunkWithResilience(
     const reqCtrl = new AbortController();
     const onParentAbort = () => reqCtrl.abort();
     signal?.addEventListener("abort", onParentAbort, { once: true });
-    const timeoutId = window.setTimeout(() => reqCtrl.abort(), 25000);
+    const timeoutId = window.setTimeout(() => reqCtrl.abort(), 40000);
 
     try {
       const res = await fetch(url, {
@@ -506,11 +557,9 @@ function pickNextMissingChunk(
   priorityChunk: number
 ): number {
   const start = Math.max(0, Math.min(totalChunks - 1, priorityChunk));
-  // 1. Prioritize chunks at or ahead of the current playback position so watching never stalls!
   for (let i = start; i < totalChunks; i++) {
     if (!storedSet.has(i)) return i;
   }
-  // 2. Wrap around and fill any earlier skipped holes
   for (let i = 0; i < start; i++) {
     if (!storedSet.has(i)) return i;
   }
@@ -519,10 +568,9 @@ function pickNextMissingChunk(
 
 /**
  * Unified Zero-Double-Download Video Downloader:
- * - Shares the EXACT same `usp_video_cache_v2` 256 KB chunk store with Service Worker `<video>` streaming!
- * - Skips EVERY single chunk already fetched while watching online (even partial or sparse!).
- * - Prioritizes missing chunks right ahead of the playhead when downloading during playback!
- * - Single-stream concurrency (1 chunk at a time) + resilient exponential backoff for 100 KB/s Yemen net!
+ * - Shares `usp_video_cache_v2` 256 KB chunks 1:1 with Service Worker `<video>` streaming.
+ * - Quota-safe: never loops infinitely if IndexedDB is full/disabled (falls back cleanly to bounded RAM).
+ * - Prioritizes upcoming chunks ahead of the playhead so watching + downloading never compete.
  */
 export async function downloadVideoResumable(options: {
   url: string;
@@ -534,7 +582,6 @@ export async function downloadVideoResumable(options: {
   const { url, expectedBytes = 0, getPriorityByteOffset, signal, onProgress } = options;
   const { key, version } = normalizeVideoCacheKey(url);
 
-  // 1. Instant path: already 100% cached in IndexedDB (0 network bytes!)
   const existingBlob = await assembleCachedVideoBlob(url);
   if (existingBlob) {
     const doneProg: VideoDownloadProgress = {
@@ -552,7 +599,11 @@ export async function downloadVideoResumable(options: {
   let totalBytes = meta?.totalBytes || expectedBytes || 0;
   let mimeType = meta?.mimeType || "video/mp4";
   const memFallback = new Map<number, ArrayBuffer>();
+  let memFallbackBytes = 0;
   let smoothedKBps = 0;
+  let lastChunkAttempt = -1;
+  let sameChunkRepeatCount = 0;
+  let clearedStale416 = false;
 
   if (meta && meta.downloadedBytes > 0 && meta.totalBytes > 0) {
     const pct = Math.min(99, Math.round((meta.downloadedBytes / meta.totalBytes) * 100));
@@ -569,7 +620,6 @@ export async function downloadVideoResumable(options: {
       throw new DOMException("Download paused", "AbortError");
     }
 
-    // Re-read meta before EVERY chunk so any chunk streamed by <video> online is skipped immediately!
     meta = await getVideoCacheMeta(url);
     if (meta?.complete) break;
     if (meta?.totalBytes) totalBytes = meta.totalBytes;
@@ -580,10 +630,21 @@ export async function downloadVideoResumable(options: {
 
     const priorityByte = Math.max(0, getPriorityByteOffset?.() || 0);
     const priorityChunk = Math.floor(priorityByte / VIDEO_CHUNK_SIZE);
-    const nextIdx =
-      meta && meta.totalBytes > 0 ? pickNextMissingChunk(totalChunks, storedSet, priorityChunk) : 0;
+    const hasKnownSize = totalBytes > 0 && (Boolean(meta?.totalBytes) || memFallback.size > 0);
+    const nextIdx = hasKnownSize ? pickNextMissingChunk(totalChunks, storedSet, priorityChunk) : 0;
 
     if (nextIdx === -1) break;
+
+    // Hard anti-infinite-loop guard (protects metered mobile data under any unexpected storage/proxy fault!)
+    if (nextIdx === lastChunkAttempt) {
+      sameChunkRepeatCount++;
+      if (sameChunkRepeatCount >= 2) {
+        throw new Error("Download could not advance past chunk " + nextIdx);
+      }
+    } else {
+      lastChunkAttempt = nextIdx;
+      sameChunkRepeatCount = 0;
+    }
 
     const rangeStart = nextIdx * VIDEO_CHUNK_SIZE;
     const rangeEnd =
@@ -593,7 +654,7 @@ export async function downloadVideoResumable(options: {
 
     const t0 = performance.now();
     const res = await fetchChunkWithResilience(url, rangeStart, rangeEnd, signal, () => {
-      const curBytes = meta?.downloadedBytes || 0;
+      const curBytes = (meta?.downloadedBytes || 0) + memFallbackBytes;
       const pct = totalBytes > 0 ? Math.min(99, Math.round((curBytes / totalBytes) * 100)) : 0;
       onProgress?.({
         downloadedBytes: curBytes,
@@ -609,11 +670,20 @@ export async function downloadVideoResumable(options: {
 
     if (res.status === 206) {
       mimeType = res.headers.get("content-type") || mimeType;
-      const rangeTotal = parseContentRangeTotal(res.headers.get("content-range"));
-      if (rangeTotal > 0) totalBytes = rangeTotal;
+      const parsedCr = parseContentRange(res.headers.get("content-range"));
+      if (parsedCr?.total) totalBytes = parsedCr.total;
 
       const chunkBuf = await res.arrayBuffer();
       if (chunkBuf.byteLength === 0) break;
+
+      const expectedLen =
+        totalBytes > 0 ? Math.min(VIDEO_CHUNK_SIZE, Math.max(0, totalBytes - rangeStart)) : chunkBuf.byteLength;
+      if (parsedCr && parsedCr.start !== rangeStart) {
+        throw new Error("Mismatched Content-Range start");
+      }
+      if (expectedLen > 0 && chunkBuf.byteLength !== expectedLen) {
+        throw new Error("Truncated video chunk received");
+      }
 
       const elapsedSec = Math.max(0.05, (performance.now() - t0) / 1000);
       if (swCacheTag !== "hit") {
@@ -621,13 +691,16 @@ export async function downloadVideoResumable(options: {
         smoothedKBps = smoothedKBps > 0 ? smoothedKBps * 0.6 + instKBps * 0.4 : instKBps;
       }
 
-      // If SW already persisted this chunk ("hit" or "stored"), skip redundant IDB write!
+      // Verify chunk ACTUALLY persisted in IndexedDB (protects against QuotaExceededError loop!)
       let updatedMeta: VideoCacheMeta | null = null;
       if (swCacheTag === "hit" || swCacheTag === "stored") {
-        updatedMeta = await getVideoCacheMeta(url);
+        const candidate = await getVideoCacheMeta(url);
+        if (candidate && candidate.storedChunks.includes(nextIdx)) {
+          updatedMeta = candidate;
+        }
       }
       if (!updatedMeta) {
-        updatedMeta = await saveChunkAtomic(
+        const saved = await saveChunkAtomic(
           key,
           version,
           nextIdx,
@@ -635,17 +708,29 @@ export async function downloadVideoResumable(options: {
           totalBytes || rangeStart + chunkBuf.byteLength,
           mimeType
         );
-        if (!updatedMeta) {
-          memFallback.set(nextIdx, chunkBuf);
+        if (saved && saved.storedChunks.includes(nextIdx)) {
+          updatedMeta = saved;
+        } else {
+          // IDB unavailable / quota full -> store cleanly in bounded RAM fallback so download finishes once!
+          if (!memFallback.has(nextIdx)) {
+            if (memFallbackBytes + chunkBuf.byteLength > MAX_MEM_FALLBACK_BYTES) {
+              throw new Error("Insufficient device storage to save video");
+            }
+            memFallback.set(nextIdx, chunkBuf);
+            memFallbackBytes += chunkBuf.byteLength;
+          }
+          updatedMeta = await getVideoCacheMeta(url);
         }
       }
 
-      const downloadedBytes = updatedMeta
-        ? updatedMeta.downloadedBytes
-        : Array.from(memFallback.values()).reduce((s, b) => s + b.byteLength, 0);
-      const isDone = updatedMeta
-        ? updatedMeta.complete
-        : totalBytes > 0 && downloadedBytes >= totalBytes;
+      const combinedSet = new Set<number>(updatedMeta?.storedChunks || []);
+      for (const idx of memFallback.keys()) combinedSet.add(idx);
+      const effectiveTotalChunks = totalBytes > 0 ? Math.max(1, Math.ceil(totalBytes / VIDEO_CHUNK_SIZE)) : 1;
+      const downloadedBytes =
+        totalBytes > 0
+          ? computeDownloadedBytes(Array.from(combinedSet), totalBytes, VIDEO_CHUNK_SIZE, effectiveTotalChunks)
+          : memFallbackBytes;
+      const isDone = totalBytes > 0 && combinedSet.size >= effectiveTotalChunks;
       const pct =
         totalBytes > 0
           ? isDone
@@ -665,7 +750,6 @@ export async function downloadVideoResumable(options: {
 
       if (isDone) break;
     } else if (res.status === 200) {
-      // Upstream ignored Range -> read streamed body incrementally
       mimeType = res.headers.get("content-type") || mimeType;
       const cl = Number(res.headers.get("content-length") || 0);
       if (cl > 0) totalBytes = cl;
@@ -710,12 +794,21 @@ export async function downloadVideoResumable(options: {
         return new Blob([fullBuf], { type: mimeType });
       }
     } else if (res.status === 416) {
+      if (!clearedStale416) {
+        clearedStale416 = true;
+        await deleteCachedVideo(url);
+        totalBytes = expectedBytes || 0;
+        lastChunkAttempt = -1;
+        sameChunkRepeatCount = 0;
+        continue;
+      }
       break;
     } else {
       throw new Error(`HTTP ${res.status}`);
     }
   }
 
+  // Assemble from IndexedDB first, or merge IDB chunks + RAM fallback chunks seamlessly
   const finalBlob = await assembleCachedVideoBlob(url);
   if (finalBlob) {
     const doneProg: VideoDownloadProgress = {
@@ -729,11 +822,36 @@ export async function downloadVideoResumable(options: {
     return finalBlob;
   }
 
-  if (memFallback.size > 0) {
-    const ordered = Array.from(memFallback.entries())
-      .sort((a, b) => a[0] - b[0])
-      .map(([, buf]) => buf);
-    return new Blob(ordered, { type: mimeType });
+  if (memFallback.size > 0 && totalBytes > 0) {
+    const totalChunks = Math.max(1, Math.ceil(totalBytes / VIDEO_CHUNK_SIZE));
+    const db = await openVideoDb();
+    const parts: ArrayBuffer[] = [];
+    for (let i = 0; i < totalChunks; i++) {
+      const memPart = memFallback.get(i);
+      if (memPart) {
+        parts.push(memPart);
+        continue;
+      }
+      if (db) {
+        try {
+          const tx = db.transaction(CHUNK_STORE, "readonly");
+          const rec = await idbGet<{ data: ArrayBuffer }>(tx.objectStore(CHUNK_STORE), `${key}::${i}`);
+          if (rec?.data) {
+            parts.push(rec.data);
+            continue;
+          }
+        } catch {}
+      }
+      throw new Error("Could not assemble downloaded video");
+    }
+    const assembled = new Blob(parts, { type: mimeType });
+    onProgress?.({
+      downloadedBytes: assembled.size,
+      totalBytes: assembled.size,
+      percent: 100,
+      complete: true
+    });
+    return assembled;
   }
   throw new Error("Could not assemble downloaded video");
 }

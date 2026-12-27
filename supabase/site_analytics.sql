@@ -1,7 +1,7 @@
 -- ==============================================================================
 -- المنصة التعليمية الموحدة — نظام الإحصائيات الموحّد بدون تكرار + تتبّع تقدّم الفيديو
 -- Deduplicated Unique Visitors · Exact Per-Video Progress & 20-Slice Retention
--- Strict RLS (Zero Public SELECT) · Atomic SECURITY DEFINER Upsert RPCs
+-- Strict RLS (Zero Public SELECT) · Verified auth.uid() · Atomic Upsert RPCs
 -- Works seamlessly on BOTH Vercel (/api/analytics) AND GitHub Pages (Direct RPC)
 -- ==============================================================================
 
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.analytics_video_progress (
   watched_sec REAL NOT NULL DEFAULT 0,
   completed BOOLEAN NOT NULL DEFAULT FALSE,
   downloaded BOOLEAN NOT NULL DEFAULT FALSE,
-  play_sessions INT NOT NULL DEFAULT 1,
+  play_sessions INT NOT NULL DEFAULT 0,
   first_opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_watched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (person_key, video_slug)
@@ -70,7 +70,7 @@ AS $$
 $$;
 
 -- ------------------------------------------------------------------------------
--- 4. دالة ذرية لتسجيل زيارة الموقع بدون تكرار + دمج الزائر المجهول عند تسجيل الدخول
+-- 4. دالة ذرية لتسجيل زيارة الموقع بدون تكرار + دمج آمن وموثّق عبر auth.uid()
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.record_site_visit(
   p_visitor_id TEXT,
@@ -89,13 +89,19 @@ SET search_path = public
 AS $$
 DECLARE
   v_vid TEXT := left(btrim(COALESCE(p_visitor_id, '')), 64);
+  -- أمن حرج: لا نثق أبداً بـ p_user_id القادم من العميل؛ نقبله فقط لـ service_role، وإلا نأخذ auth.uid() الموثّق!
+  v_uid UUID := CASE
+    WHEN COALESCE(auth.role(), '') = 'service_role' THEN p_user_id
+    ELSE auth.uid()
+  END;
   v_key TEXT;
   v_anon_key TEXT;
   v_dev TEXT := CASE
     WHEN p_device_type IN ('mobile', 'tablet', 'desktop') THEN p_device_type
     ELSE 'unknown'
   END;
-  v_name TEXT := left(btrim(COALESCE(p_display_name, '')), 80);
+  -- لا نسمح للزوار المجهولين بحقن أسماء عشوائية؛ الاسم يُحفظ فقط للحسابات الموثّقة
+  v_name TEXT := CASE WHEN v_uid IS NOT NULL THEN left(btrim(COALESCE(p_display_name, '')), 80) ELSE '' END;
   v_sub TEXT := left(btrim(COALESCE(p_subject, '')), 32);
   v_view TEXT := left(btrim(COALESCE(p_view, '')), 32);
   v_host TEXT := left(btrim(COALESCE(p_origin_host, '')), 120);
@@ -106,19 +112,22 @@ BEGIN
   END IF;
 
   v_anon_key := 'v:' || v_vid;
-  v_key := CASE WHEN p_user_id IS NOT NULL THEN 'u:' || p_user_id::text ELSE v_anon_key END;
+  v_key := CASE WHEN v_uid IS NOT NULL THEN 'u:' || v_uid::text ELSE v_anon_key END;
 
-  -- عند تسجيل دخول طالب كان يتصفح مجهولاً، ندمج سجله المجهول في سجل حسابه منعاً لأي تكرار!
-  IF p_user_id IS NOT NULL THEN
-    SELECT * INTO v_old FROM public.analytics_visitors WHERE person_key = v_anon_key;
+  -- عند تسجيل دخول طالب كان يتصفح مجهولاً، ندمج سجله ذرياً عبر DELETE ... RETURNING منعاً لسباق التزامن!
+  IF v_uid IS NOT NULL THEN
+    DELETE FROM public.analytics_visitors
+    WHERE person_key = v_anon_key
+    RETURNING * INTO v_old;
+
     IF FOUND THEN
       INSERT INTO public.analytics_visitors (
         person_key, visitor_id, user_id, display_name, device_type, is_pwa, origin_host,
         last_subject, last_view, first_seen_at, last_seen_at, last_visit_date, visit_days
       ) VALUES (
-        v_key, v_vid, p_user_id, v_name, v_dev, COALESCE(p_is_pwa, FALSE), v_host,
+        v_key, v_vid, v_uid, v_name, v_dev, COALESCE(p_is_pwa, FALSE), v_host,
         v_sub, v_view, v_old.first_seen_at, NOW(), CURRENT_DATE,
-        GREATEST(1, v_old.visit_days)
+        GREATEST(1, v_old.visit_days) + CASE WHEN v_old.last_visit_date < CURRENT_DATE THEN 1 ELSE 0 END
       )
       ON CONFLICT (person_key) DO UPDATE SET
         visitor_id = EXCLUDED.visitor_id,
@@ -135,7 +144,12 @@ BEGIN
           + CASE WHEN public.analytics_visitors.last_visit_date < CURRENT_DATE THEN 1 ELSE 0 END,
         last_visit_date = CURRENT_DATE;
 
-      -- دمج سجلات مشاهدة الفيديوهات لنفس الشخص دون فقدان أي شريحة مشاهَدة
+      -- نقل ودمج سجلات الفيديو ذرياً عبر CTE DELETE ... RETURNING (مستحيل مضاعفة play_sessions!)
+      WITH moved AS (
+        DELETE FROM public.analytics_video_progress
+        WHERE person_key = v_anon_key
+        RETURNING *
+      )
       INSERT INTO public.analytics_video_progress (
         person_key, video_slug, subject_code, duration_sec, max_sec, last_sec, max_pct,
         segments_mask, watched_sec, completed, downloaded, play_sessions, first_opened_at, last_watched_at
@@ -143,31 +157,33 @@ BEGIN
       SELECT
         v_key, video_slug, subject_code, duration_sec, max_sec, last_sec, max_pct,
         segments_mask, watched_sec, completed, downloaded, play_sessions, first_opened_at, last_watched_at
-      FROM public.analytics_video_progress
-      WHERE person_key = v_anon_key
+      FROM moved
       ON CONFLICT (person_key, video_slug) DO UPDATE SET
         duration_sec = GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec),
         max_sec = GREATEST(public.analytics_video_progress.max_sec, EXCLUDED.max_sec),
         last_sec = CASE
-          WHEN EXCLUDED.last_watched_at >= public.analytics_video_progress.last_watched_at THEN EXCLUDED.last_sec
+          WHEN EXCLUDED.last_watched_at >= public.analytics_video_progress.last_watched_at AND EXCLUDED.last_sec > 0 THEN EXCLUDED.last_sec
           ELSE public.analytics_video_progress.last_sec
         END,
-        max_pct = GREATEST(public.analytics_video_progress.max_pct, EXCLUDED.max_pct),
+        max_pct = CASE
+          WHEN GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec) > 0 THEN
+            LEAST(100, GREATEST(0, ROUND((GREATEST(public.analytics_video_progress.max_sec, EXCLUDED.max_sec) / GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec)) * 100)::INT))::SMALLINT
+          ELSE GREATEST(public.analytics_video_progress.max_pct, EXCLUDED.max_pct)
+        END,
         segments_mask = (public.analytics_video_progress.segments_mask | EXCLUDED.segments_mask),
-        watched_sec = GREATEST(
-          public.analytics_video_progress.watched_sec,
-          EXCLUDED.watched_sec,
+        watched_sec = LEAST(
+          GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec, 1),
           (public.usp_popcount20(public.analytics_video_progress.segments_mask | EXCLUDED.segments_mask) / 20.0)
             * GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec)
         ),
-        completed = public.analytics_video_progress.completed OR EXCLUDED.completed,
+        completed = public.analytics_video_progress.completed
+          OR EXCLUDED.completed
+          OR (public.usp_popcount20(public.analytics_video_progress.segments_mask | EXCLUDED.segments_mask) >= 17),
         downloaded = public.analytics_video_progress.downloaded OR EXCLUDED.downloaded,
         play_sessions = public.analytics_video_progress.play_sessions + EXCLUDED.play_sessions,
         first_opened_at = LEAST(public.analytics_video_progress.first_opened_at, EXCLUDED.first_opened_at),
         last_watched_at = GREATEST(public.analytics_video_progress.last_watched_at, EXCLUDED.last_watched_at);
 
-      DELETE FROM public.analytics_video_progress WHERE person_key = v_anon_key;
-      DELETE FROM public.analytics_visitors WHERE person_key = v_anon_key;
       RETURN;
     END IF;
   END IF;
@@ -176,7 +192,7 @@ BEGIN
     person_key, visitor_id, user_id, display_name, device_type, is_pwa, origin_host,
     last_subject, last_view, first_seen_at, last_seen_at, last_visit_date, visit_days
   ) VALUES (
-    v_key, v_vid, p_user_id, v_name, v_dev, COALESCE(p_is_pwa, FALSE), v_host,
+    v_key, v_vid, v_uid, v_name, v_dev, COALESCE(p_is_pwa, FALSE), v_host,
     v_sub, v_view, NOW(), NOW(), CURRENT_DATE, 1
   )
   ON CONFLICT (person_key) DO UPDATE SET
@@ -196,7 +212,7 @@ END;
 $$;
 
 -- ------------------------------------------------------------------------------
--- 5. دالة ذرية لتحديث تقدّم الفيديو بدقة (أقصى نقطة + آخر نقطة + قناع 20 شريحة)
+-- 5. دالة ذرية لتحديث تقدّم الفيديو بدقة (منع التضخيم بالقفز + توثيق auth.uid())
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.record_video_progress(
   p_visitor_id TEXT,
@@ -217,16 +233,22 @@ SET search_path = public
 AS $$
 DECLARE
   v_vid TEXT := left(btrim(COALESCE(p_visitor_id, '')), 64);
+  v_uid UUID := CASE
+    WHEN COALESCE(auth.role(), '') = 'service_role' THEN p_user_id
+    ELSE auth.uid()
+  END;
   v_slug TEXT := left(btrim(COALESCE(p_video_slug, '')), 96);
   v_sub TEXT := left(btrim(COALESCE(p_subject_code, '')), 32);
   v_key TEXT;
   v_dur REAL := GREATEST(0, LEAST(14400, COALESCE(p_duration_sec, 0)));
   v_cur REAL := GREATEST(0, LEAST(14400, COALESCE(p_current_sec, 0)));
-  v_max REAL := GREATEST(v_cur, LEAST(14400, COALESCE(p_max_sec, 0)));
+  -- max_sec يعكس أقصى نقطة مشاهدة حقيقية فقط (لا نرفعه قسراً بقيمة القفز v_cur!)
+  v_max REAL := GREATEST(0, LEAST(14400, COALESCE(p_max_sec, 0)));
   v_mask INT := GREATEST(0, LEAST(1048575, COALESCE(p_segments_mask, 0)));
   v_pct SMALLINT;
   v_watched REAL;
   v_done BOOLEAN;
+  v_sessions INT := CASE WHEN p_is_new_open THEN 1 ELSE 0 END;
 BEGIN
   IF char_length(v_vid) < 8 OR char_length(v_slug) < 2 THEN
     RETURN;
@@ -242,14 +264,15 @@ BEGIN
     v_watched := 0;
   END IF;
 
-  v_done := (v_pct >= 90) OR (public.usp_popcount20(v_mask) >= 17);
-  v_key := CASE WHEN p_user_id IS NOT NULL THEN 'u:' || p_user_id::text ELSE 'v:' || v_vid END;
+  -- الاكتمال يُحتسب فقط بمشاهدة فعلية لـ >= 85% من شرائح الفيديو (17 من 20 شريحة) لمنع تضخيم القفز للنهاية
+  v_done := (public.usp_popcount20(v_mask) >= 17);
+  v_key := CASE WHEN v_uid IS NOT NULL THEN 'u:' || v_uid::text ELSE 'v:' || v_vid END;
 
   -- تأكد من وجود سجل الزائر أولاً
   INSERT INTO public.analytics_visitors (
     person_key, visitor_id, user_id, last_subject, last_view, first_seen_at, last_seen_at, last_visit_date, visit_days
   ) VALUES (
-    v_key, v_vid, p_user_id, v_sub, 'videos', NOW(), NOW(), CURRENT_DATE, 1
+    v_key, v_vid, v_uid, v_sub, 'videos', NOW(), NOW(), CURRENT_DATE, 1
   )
   ON CONFLICT (person_key) DO UPDATE SET
     last_seen_at = NOW(),
@@ -264,14 +287,22 @@ BEGIN
     segments_mask, watched_sec, completed, downloaded, play_sessions, first_opened_at, last_watched_at
   ) VALUES (
     v_key, v_slug, v_sub, v_dur, v_max, v_cur, v_pct,
-    v_mask, v_watched, v_done, COALESCE(p_downloaded, FALSE), 1, NOW(), NOW()
+    v_mask, v_watched, v_done, COALESCE(p_downloaded, FALSE), v_sessions, NOW(), NOW()
   )
   ON CONFLICT (person_key, video_slug) DO UPDATE SET
     subject_code = CASE WHEN EXCLUDED.subject_code <> '' THEN EXCLUDED.subject_code ELSE public.analytics_video_progress.subject_code END,
     duration_sec = GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec),
     max_sec = GREATEST(public.analytics_video_progress.max_sec, EXCLUDED.max_sec),
-    last_sec = EXCLUDED.last_sec,
-    max_pct = GREATEST(public.analytics_video_progress.max_pct, EXCLUDED.max_pct),
+    -- لا نصفر last_sec عند نبضة تحميل فقط (downloaded-only) بدون تشغيل!
+    last_sec = CASE
+      WHEN EXCLUDED.last_sec > 0 OR p_is_new_open OR NOT COALESCE(p_downloaded, FALSE) THEN EXCLUDED.last_sec
+      ELSE public.analytics_video_progress.last_sec
+    END,
+    max_pct = CASE
+      WHEN GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec) > 0 THEN
+        LEAST(100, GREATEST(0, ROUND((GREATEST(public.analytics_video_progress.max_sec, EXCLUDED.max_sec) / GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec)) * 100)::INT))::SMALLINT
+      ELSE GREATEST(public.analytics_video_progress.max_pct, EXCLUDED.max_pct)
+    END,
     segments_mask = (public.analytics_video_progress.segments_mask | EXCLUDED.segments_mask),
     watched_sec = LEAST(
       GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec, 1),
@@ -279,8 +310,6 @@ BEGIN
         * GREATEST(public.analytics_video_progress.duration_sec, EXCLUDED.duration_sec)
     ),
     completed = public.analytics_video_progress.completed
-      OR EXCLUDED.completed
-      OR (GREATEST(public.analytics_video_progress.max_pct, EXCLUDED.max_pct) >= 90)
       OR (public.usp_popcount20(public.analytics_video_progress.segments_mask | EXCLUDED.segments_mask) >= 17),
     downloaded = public.analytics_video_progress.downloaded OR EXCLUDED.downloaded,
     play_sessions = public.analytics_video_progress.play_sessions + CASE WHEN p_is_new_open THEN 1 ELSE 0 END,

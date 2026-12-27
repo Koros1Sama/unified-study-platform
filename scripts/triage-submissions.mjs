@@ -88,6 +88,22 @@ async function getSupabaseRestClient(envMap) {
 
   return {
     ref,
+    async selectAll(table, orderCol = "created_at", maxRows = 15000) {
+      const pageSize = 1000;
+      const all = [];
+      for (let offset = 0; offset < maxRows; offset += pageSize) {
+        const end = Math.min(maxRows - 1, offset + pageSize - 1);
+        const r = await fetch(`${baseUrl}/${table}?select=*&order=${orderCol}.desc`, {
+          headers: { ...headers, Range: `${offset}-${end}`, "Range-Unit": "items" }
+        });
+        if (!r.ok) throw new Error(`REST selectAll ${table} failed (${r.status}): ${(await r.text()).slice(0, 180)}`);
+        const batch = await r.json();
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      return all;
+    },
     async select(table, query = "select=*&order=created_at.desc&limit=200") {
       const r = await fetch(`${baseUrl}/${table}?${query}`, { headers });
       if (!r.ok) throw new Error(`REST select ${table} failed (${r.status}): ${(await r.text()).slice(0, 180)}`);
@@ -336,8 +352,8 @@ async function main() {
 
   if (command === "analytics") {
     const [visitors, videoRows] = await Promise.all([
-      client.select("analytics_visitors", "select=*&order=last_seen_at.desc&limit=5000"),
-      client.select("analytics_video_progress", "select=*&order=last_watched_at.desc&limit=5000")
+      client.selectAll("analytics_visitors", "last_seen_at", 15000),
+      client.selectAll("analytics_video_progress", "last_watched_at", 15000)
     ]);
     const todayUtc = new Date().toISOString().slice(0, 10);
     const activeToday = visitors.filter(

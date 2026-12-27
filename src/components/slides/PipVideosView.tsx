@@ -22,10 +22,12 @@ import {
   downloadVideoResumable,
   formatBytesCompact,
   getVideoCacheMeta,
+  subscribeVideoCacheProgress,
   triggerBlobFileSave,
 } from "../../lib/videoDownloadCache";
 import {
   getAllVideoResumePositions,
+  recordVideoDownloaded,
   type LocalVideoResumeEntry,
 } from "../../lib/analyticsService";
 import { VideoExplainerModal } from "./VideoExplainerModal";
@@ -142,8 +144,36 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   }, [groups]);
 
   useEffect(() => {
-    return refreshCacheBadges();
-  }, [refreshCacheBadges]);
+    const cancelRefresh = refreshCacheBadges();
+    // Subscribe live to SW / OfflineManager cache updates & deletions so cards NEVER display stale cache state!
+    const unsubs = groups.map((g) => {
+      const url = resolveVideoUrl(g.video.video_url, g.video);
+      if (!url) return () => {};
+      return subscribeVideoCacheProgress(url, (p) => {
+        setCachedBySlug((prev) => {
+          if (p.percent <= 0 && !p.complete) {
+            if (!(g.video.slug in prev)) return prev;
+            const next = { ...prev };
+            delete next[g.video.slug];
+            return next;
+          }
+          return {
+            ...prev,
+            [g.video.slug]: {
+              percent: p.percent,
+              downloadedBytes: p.downloadedBytes,
+              totalBytes: p.totalBytes,
+              complete: p.complete
+            }
+          };
+        });
+      });
+    });
+    return () => {
+      cancelRefresh();
+      for (const u of unsubs) u();
+    };
+  }, [groups, refreshCacheBadges]);
 
   useEffect(() => {
     return () => {
@@ -194,6 +224,11 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
       if (existingState?.complete) {
         const blob = await assembleCachedVideoBlob(url);
         if (blob) {
+          void recordVideoDownloaded({
+            slug: video.slug,
+            subjectCode,
+            durationSec: video.duration_sec || 0
+          });
           triggerBlobFileSave(blob, `${video.slug}.mp4`);
           return;
         }
@@ -226,6 +261,11 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
             }));
           }
         });
+        void recordVideoDownloaded({
+          slug: video.slug,
+          subjectCode,
+          durationSec: video.duration_sec || 0
+        });
       } catch {
         // Pause or transient error keeps all saved 256KB chunks intact in IndexedDB
       } finally {
@@ -247,6 +287,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
         cardAbortRef.current.abort();
         cardAbortRef.current = null;
         setDownloadingSlug(null);
+        setDownloadSpeedKBps(null);
       }
       await deleteCachedVideo(url);
       setCachedBySlug((prev) => {
@@ -362,8 +403,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
                 ? Math.min(100, Math.round((resumeInfo.maxSec / video.duration_sec) * 100))
                 : 0;
             const hasResume =
-              !isWatched &&
-              resumeInfo &&
+              Boolean(resumeInfo) &&
               resumeInfo.lastSec >= 6 &&
               resumeInfo.lastSec < (video.duration_sec || 9999) - 8;
             const durLabel = formatDurationCompact(video.duration_sec);

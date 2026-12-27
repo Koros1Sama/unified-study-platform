@@ -412,6 +412,7 @@ export const AuthSyncService = {
   },
 
   async signOut() {
+    lastPushedFingerprint = "";
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) throw error;

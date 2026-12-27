@@ -335,6 +335,28 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     };
   }, [tab, reports, requests]);
 
+  // فهرس موحّد لعناوين الفيديوهات يدعم كلاً من manifest.videos (v2) والمدخلات المدمجة (v1 مثل pm)!
+  const videoMetaBySlug = useMemo(() => {
+    const map = new Map<string, { title_ar?: string; episode_code?: string; duration_sec?: number }>();
+    if (!manifest) return map;
+    if (manifest.videos) {
+      for (const [slug, entry] of Object.entries(manifest.videos)) {
+        if (entry && typeof entry === "object") map.set(slug, entry);
+      }
+    }
+    if (manifest.subjects) {
+      for (const subMap of Object.values(manifest.subjects)) {
+        if (!subMap || typeof subMap !== "object") continue;
+        for (const raw of Object.values(subMap)) {
+          if (raw && typeof raw === "object" && raw.slug && !map.has(raw.slug)) {
+            map.set(raw.slug, raw);
+          }
+        }
+      }
+    }
+    return map;
+  }, [manifest]);
+
   const availableSubjects = useMemo(() => {
     const map = new Map<string, string>();
     reports.forEach((r) => {
@@ -342,10 +364,12 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     });
     requests.forEach((q) => {
       const key = q.target_subject_code || q.subject_name_ar;
-      if (key) map.set(key, q.subject_name_ar);
+      if (key && !map.has(key)) map.set(key, q.subject_name_ar);
     });
     analytics?.videos.forEach((v) => {
-      if (v.subject_code) map.set(v.subject_code, v.subject_code.toUpperCase());
+      if (v.subject_code && !map.has(v.subject_code)) {
+        map.set(v.subject_code, v.subject_code.toUpperCase());
+      }
     });
     return Array.from(map.entries());
   }, [reports, requests, analytics]);
@@ -358,13 +382,13 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
         return false;
       }
       if (q) {
-        const meta = manifest?.videos?.[v.slug];
+        const meta = videoMetaBySlug.get(v.slug);
         const hay = `${v.slug} ${v.subject_code} ${meta?.title_ar || ""} ${meta?.episode_code || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [analytics, subjectFilter, searchQuery, manifest]);
+  }, [analytics, subjectFilter, searchQuery, videoMetaBySlug]);
 
   const handleToggleExcludeMe = () => {
     const next = !excludeMe;
@@ -884,7 +908,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     ) : (
                       <div className="usp-an-video-list">
                         {visibleAnalyticsVideos.map((vid) => {
-                          const meta = manifest?.videos?.[vid.slug];
+                          const meta = videoMetaBySlug.get(vid.slug);
                           const dur = vid.duration_sec || meta?.duration_sec || 0;
                           const isExpanded = expandedVideoSlug === vid.slug;
                           const activeBucket =

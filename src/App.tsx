@@ -57,7 +57,7 @@ import {
   loadVideoExplainerManifest,
   type VideoExplainerManifest
 } from "./lib/videoExplainers";
-import { trackSiteVisit } from "./lib/analyticsService";
+import { syncAnalyticsAuthSession, trackSiteVisit } from "./lib/analyticsService";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
 import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
 import { ExplanatoryTablesView } from "./components/tables/ExplanatoryTablesView";
@@ -171,6 +171,7 @@ export const App: React.FC = () => {
 
   // الحساب الاختياري والمزامنة السحابية عبر Supabase
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authResolved, setAuthResolved] = useState<boolean>(() => !supabase);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const h = window.location.hash.toLowerCase();
@@ -285,30 +286,39 @@ export const App: React.FC = () => {
     }, isSlowNet ? 4800 : 2500);
   }, [authUser]);
 
-  // تسجيل زيارة فريدة واحدة للموقع بدون تكرار (ويدمج الزائر المجهول تلقائياً عند تسجيل الدخول)
+  // تسجيل زيارة فريدة واحدة للموقع بعد حسم حالة الجلسة (يمنع تماماً سباق v: مع u:!)
   useEffect(() => {
+    if (!authResolved) return;
     void trackSiteVisit({
       subjectCode: currentSubjectCode,
       view: activeView,
       user: authUser
     });
-  }, [authUser, currentSubjectCode, activeView]);
+  }, [authResolved, authUser, currentSubjectCode, activeView]);
 
   // تهيئة جلسة Supabase Auth الاختيارية والاستماع لتغيّرات الدخول والخروج
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthResolved(true);
+      return;
+    }
     let active = true;
     supabase.auth
       .getSession()
       .then(({ data }) => {
         if (!active) return;
         const u = data.session?.user ?? null;
+        syncAnalyticsAuthSession(u?.id ?? null, data.session?.access_token ?? "");
         setAuthUser(u);
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => {
+        if (active) setAuthResolved(true);
+      });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null;
+      syncAnalyticsAuthSession(u?.id ?? null, session?.access_token ?? "");
       setAuthUser(u);
       if (!u) {
         lastPulledUserRef.current = null;

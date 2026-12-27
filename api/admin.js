@@ -50,12 +50,35 @@ async function fetchTable(supabaseUrl, serviceKey, table, orderCol = "created_at
   return res.json();
 }
 
-async function fetchTableOptional(supabaseUrl, serviceKey, table, orderCol, limit = 5000) {
+async function fetchAllPaginated(supabaseUrl, serviceKey, table, orderCol, maxRows = 15000) {
+  const pageSize = 1000;
+  const all = [];
   try {
-    const rows = await fetchTable(supabaseUrl, serviceKey, table, orderCol, limit);
-    return { ready: true, rows: Array.isArray(rows) ? rows : [] };
+    for (let offset = 0; offset < maxRows; offset += pageSize) {
+      const end = Math.min(maxRows - 1, offset + pageSize - 1);
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/${table}?select=*&order=${orderCol}.desc`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            Range: `${offset}-${end}`,
+            "Range-Unit": "items"
+          }
+        }
+      );
+      if (!res.ok) {
+        if (offset === 0) return { ready: false, rows: [] };
+        break;
+      }
+      const batch = await res.json();
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      all.push(...batch);
+      if (batch.length < pageSize) break;
+    }
+    return { ready: true, rows: all };
   } catch {
-    return { ready: false, rows: [] };
+    return { ready: all.length > 0, rows: all };
   }
 }
 
@@ -287,8 +310,8 @@ export default async function handler(req, res) {
       const [reports, requests, visitorsRes, videoRes] = await Promise.all([
         fetchTable(supabaseUrl, serviceKey, "content_reports", "created_at", 120),
         fetchTable(supabaseUrl, serviceKey, "subject_requests", "created_at", 120),
-        fetchTableOptional(supabaseUrl, serviceKey, "analytics_visitors", "last_seen_at", 5000),
-        fetchTableOptional(supabaseUrl, serviceKey, "analytics_video_progress", "last_watched_at", 5000)
+        fetchAllPaginated(supabaseUrl, serviceKey, "analytics_visitors", "last_seen_at", 15000),
+        fetchAllPaginated(supabaseUrl, serviceKey, "analytics_video_progress", "last_watched_at", 15000)
       ]);
       const analyticsReady = visitorsRes.ready && videoRes.ready;
       return res.status(200).json({
@@ -331,37 +354,44 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: "معاملات التحديث غير صالحة." });
     }
 
-    const patchRes = await fetch(
-      `${supabaseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-          "Content-Type": "application/json",
-          Prefer: "return=representation"
-        },
-        body: JSON.stringify({
-          status,
-          admin_note: adminNote,
-          updated_at: new Date().toISOString()
-        })
-      }
-    );
+    try {
+      const patchRes = await fetch(
+        `${supabaseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation"
+          },
+          body: JSON.stringify({
+            status,
+            admin_note: adminNote,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
 
-    if (!patchRes.ok) {
-      const text = await patchRes.text().catch(() => "");
+      if (!patchRes.ok) {
+        const text = await patchRes.text().catch(() => "");
+        return res.status(502).json({
+          ok: false,
+          error: `تعذر تحديث الحالة (${patchRes.status}): ${text.slice(0, 160)}`
+        });
+      }
+
+      const updated = await patchRes.json().catch(() => []);
+      return res.status(200).json({
+        ok: true,
+        record: Array.isArray(updated) ? updated[0] : updated
+      });
+    } catch (err) {
       return res.status(502).json({
         ok: false,
-        error: `تعذر تحديث الحالة (${patchRes.status}): ${text.slice(0, 160)}`
+        error: err instanceof Error ? err.message : "تعذر الاتصال بقاعدة البيانات أثناء التحديث."
       });
     }
-
-    const updated = await patchRes.json().catch(() => []);
-    return res.status(200).json({
-      ok: true,
-      record: Array.isArray(updated) ? updated[0] : updated
-    });
   }
 
   if (req.method === "DELETE") {
@@ -375,28 +405,59 @@ export default async function handler(req, res) {
     }
     const table = String(body?.table || "").trim();
 
-    // حذف سجل جهاز المشرف نفسه من الإحصائيات منعاً لتلويث عداد الطلاب
+    // حذف سجل جهاز المشرف نفسه (سواء مجهولاً أو مدمجاً بحسابه!) والتحقق من نجاح الحذف فعلياً
     if (table === "analytics_self") {
       const visitorId = String(body?.visitor_id || "").trim();
       const userId = String(body?.user_id || "").trim();
-      const keys = [];
-      if (visitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(visitorId)) keys.push(`v:${visitorId}`);
-      if (userId && /^[0-9a-f-]{36}$/i.test(userId)) keys.push(`u:${userId}`);
-      if (keys.length === 0) {
+      const keySet = new Set();
+      if (visitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(visitorId)) keySet.add(`v:${visitorId}`);
+      if (userId && /^[0-9a-f-]{36}$/i.test(userId)) keySet.add(`u:${userId}`);
+      if (keySet.size === 0) {
         return res.status(400).json({ ok: false, error: "معرّف الجهاز غير صالح." });
       }
-      const inList = keys.map((k) => `"${k}"`).join(",");
-      await Promise.all([
-        fetch(
-          `${supabaseUrl}/rest/v1/analytics_video_progress?person_key=in.(${encodeURIComponent(inList)})`,
-          { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-        ),
-        fetch(
-          `${supabaseUrl}/rest/v1/analytics_visitors?person_key=in.(${encodeURIComponent(inList)})`,
-          { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-        )
-      ]);
-      return res.status(200).json({ ok: true, purgedKeys: keys });
+
+      try {
+        // ابحث أيضاً عن أي صفوف مدمجة تحمل نفس visitor_id حتى لو كان المشرف غير مسجّل الدخول حالياً
+        if (visitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(visitorId)) {
+          const findRes = await fetch(
+            `${supabaseUrl}/rest/v1/analytics_visitors?select=person_key&visitor_id=eq.${encodeURIComponent(visitorId)}`,
+            { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+          );
+          if (findRes.ok) {
+            const matched = await findRes.json().catch(() => []);
+            if (Array.isArray(matched)) {
+              for (const row of matched) {
+                if (row?.person_key) keySet.add(String(row.person_key));
+              }
+            }
+          }
+        }
+
+        const keys = Array.from(keySet);
+        const inList = keys.map((k) => `"${k.replace(/"/g, "")}"`).join(",");
+        const [delVid, delVis] = await Promise.all([
+          fetch(
+            `${supabaseUrl}/rest/v1/analytics_video_progress?person_key=in.(${encodeURIComponent(inList)})`,
+            { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+          ),
+          fetch(
+            `${supabaseUrl}/rest/v1/analytics_visitors?person_key=in.(${encodeURIComponent(inList)})`,
+            { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+          )
+        ]);
+        if (!delVid.ok || !delVis.ok) {
+          return res.status(502).json({
+            ok: false,
+            error: `تعذر حذف سجل جهازك بالكامل (${delVid.status}/${delVis.status}).`
+          });
+        }
+        return res.status(200).json({ ok: true, purgedKeys: keys });
+      } catch (err) {
+        return res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : "تعذر الاتصال بقاعدة البيانات أثناء حذف سجل جهازك."
+        });
+      }
     }
 
     const id = String(body?.id || "").trim();
@@ -404,26 +465,33 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: "معاملات الحذف غير صالحة." });
     }
 
-    const delRes = await fetch(
-      `${supabaseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: "DELETE",
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`
+    try {
+      const delRes = await fetch(
+        `${supabaseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`
+          }
         }
-      }
-    );
+      );
 
-    if (!delRes.ok) {
-      const text = await delRes.text().catch(() => "");
+      if (!delRes.ok) {
+        const text = await delRes.text().catch(() => "");
+        return res.status(502).json({
+          ok: false,
+          error: `تعذر حذف السجل (${delRes.status}): ${text.slice(0, 160)}`
+        });
+      }
+
+      return res.status(200).json({ ok: true, deletedId: id });
+    } catch (err) {
       return res.status(502).json({
         ok: false,
-        error: `تعذر حذف السجل (${delRes.status}): ${text.slice(0, 160)}`
+        error: err instanceof Error ? err.message : "تعذر الاتصال بقاعدة البيانات أثناء الحذف."
       });
     }
-
-    return res.status(200).json({ ok: true, deletedId: id });
   }
 
   return res.status(405).json({ ok: false, error: "Method not allowed" });
