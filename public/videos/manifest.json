@@ -384,25 +384,33 @@
     },
     "cg-l4-composite-fixed-point": {
       "slug": "cg-l4-composite-fixed-point",
-      "title_ar": "التحويلات المركبة والدوران حول نقطة ثابتة",
-      "subtitle_ar": "ترتيب ضرب المصفوفات، التحويلات المتتابعة والعكسية، وحل مسائل الدوران والتحجيم حول (xf, yf) للكويز",
-      "duration_sec": 244,
-      "size_mb": 3.89,
+      "title_ar": "التحويلات المركبة، المتتابعة والمعكوسات، والدوران والتحجيم حول نقطة ثابتة",
+      "subtitle_ar": "الشرح المفصل للجزء الثاني من المحاضرة الرابعة (L4-S015..S018, S027..S037): التسلسل خطوة بخطوة، قاعدة الضرب يمين لليسار وعدم التبديل، مثال S028 كاملاً، المتتابعة والمعكوسات، الدوران والتحجيم حول (xf, yf)، وتصحيح 6 أخطاء مطبعية في الشرائح",
+      "duration_sec": 446,
+      "size_mb": 15.89,
       "video_url": "/videos/cg/cg-l4-composite-fixed-point.mp4",
       "captions_url": "/videos/cg/cg-l4-composite-fixed-point.captions.json",
-      "series_order": 4,
-      "episode_code": "ح3",
+      "series_order": 6,
+      "episode_code": "ح6",
       "prerequisites": [
         "cg-l4-basic-2d-matrices"
       ],
       "references": [
         {
           "slug": "cg-l4-basic-2d-matrices",
-          "at_sec": 0.25,
-          "duration_sec": 6.5,
-          "target_sec": 73,
-          "label_ar": "مصفوفات التحويل الخمس (ح2)",
+          "at_sec": 1.25,
+          "duration_sec": 5.5,
+          "target_sec": 12,
+          "label_ar": "أساسيات المصفوفات 3x3 (ح5)",
           "kind": "recap"
+        },
+        {
+          "slug": "cg-l5-3d-transformations",
+          "at_sec": 381.5,
+          "duration_sec": 6,
+          "target_sec": 10,
+          "label_ar": "الخطوة التالية: التحويلات ثلاثية الأبعاد 4x4 (ح7)",
+          "kind": "cue"
         }
       ],
       "next_slug": "cg-l5-3d-transformations"
