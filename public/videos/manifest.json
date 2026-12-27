@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-26",
+  "updated_at": "2026-12-27",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -359,18 +359,27 @@
     },
     "cg-l4-basic-2d-matrices": {
       "slug": "cg-l4-basic-2d-matrices",
-      "title_ar": "التحويلات الهندسية 2D ومصفوفات 3x3",
-      "subtitle_ar": "الإزاحة والدوران (CCW/CW) والتحجيم والانعكاس والقص 3x3 مع كشف أخطاء السلايد 13 و22",
-      "duration_sec": 237,
-      "size_mb": 3.78,
+      "title_ar": "التحويلات الهندسية 2D، مصفوفات 3x3، الانعكاس y=x والقص حول نقطة ثابتة",
+      "subtitle_ar": "الشرح المفصل للجزء الأول من المحاضرة الرابعة (L4-S001..S014, S019..S026, S038..S043): النمذجة الهرمية، تصنيف التحويلات، لماذا 3x3 و [0 0 1]، الإزاحة والدوران (فخ CW/CCW) والتحجيم والانعكاسات الأربعة (بما فيها y=x)، والقص X/Y حول الأصل وحول نقطة ثابتة مع تصحيح الأخطاء المطبعية",
+      "duration_sec": 454,
+      "size_mb": 16.31,
       "video_url": "/videos/cg/cg-l4-basic-2d-matrices.mp4",
       "captions_url": "/videos/cg/cg-l4-basic-2d-matrices.captions.json",
-      "series_order": 3,
-      "episode_code": "ح2",
+      "series_order": 5,
+      "episode_code": "ح5",
       "prerequisites": [
-        "cg-l3-fill-colors"
+        "cg-l2-coords-primitives"
       ],
-      "references": [],
+      "references": [
+        {
+          "slug": "cg-l4-composite-fixed-point",
+          "at_sec": 429.68,
+          "duration_sec": 6,
+          "target_sec": 8,
+          "label_ar": "تتمة المحاضرة 4: التركيب والنقطة الثابتة (ح6)",
+          "kind": "cue"
+        }
+      ],
       "next_slug": "cg-l4-composite-fixed-point"
     },
     "cg-l4-composite-fixed-point": {
@@ -1302,7 +1311,16 @@
       "L1-S043": "cg-l1-foundations-hardware",
       "L1-S044": "cg-l1-foundations-hardware",
       "L1-S045": "cg-l1-foundations-hardware",
-      "L1-S046": "cg-l1-foundations-hardware"
+      "L1-S046": "cg-l1-foundations-hardware",
+      "L4-S001": "cg-l4-basic-2d-matrices",
+      "L4-S002": "cg-l4-basic-2d-matrices",
+      "L4-S004": "cg-l4-basic-2d-matrices",
+      "L4-S005": "cg-l4-basic-2d-matrices",
+      "L4-S007": "cg-l4-basic-2d-matrices",
+      "L4-S039": "cg-l4-basic-2d-matrices",
+      "L4-S041": "cg-l4-basic-2d-matrices",
+      "L4-S042": "cg-l4-basic-2d-matrices",
+      "L4-S043": "cg-l4-basic-2d-matrices"
     }
   }
 }
