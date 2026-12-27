@@ -345,17 +345,36 @@
     },
     "cg-l3-fill-colors": {
       "slug": "cg-l3-fill-colors",
-      "title_ar": "ملء المضلعات ونماذج الألوان (L3)",
-      "subtitle_ar": "التثليث، Scan-Line وحالة الرأس الخاص، Boundary-Fill 4/8، ومقارنة RGB وCMY وHSV للكويز",
-      "duration_sec": 265,
-      "size_mb": 4.53,
+      "title_ar": "ملء المضلعات (Scan-Line و Boundary-Fill)، سمات الخطوط، ونماذج الألوان",
+      "subtitle_ar": "الشرح الكامل للمحاضرة الثالثة (L3-S001..S026): تعريف المضلع والمحدب والمقعر والتثليث، Scan-Line وقاعدة Odd-Even ورتابة الرؤوس، Boundary-Fill 4 و 8 بالكود العودي، سمات الخطوط (Caps & Joins)، ومكعبات RGB و CMY ومخروط HSV",
+      "duration_sec": 469,
+      "size_mb": 16.71,
       "video_url": "/videos/cg/cg-l3-fill-colors.mp4",
       "captions_url": "/videos/cg/cg-l3-fill-colors.captions.json",
-      "series_order": 1,
-      "episode_code": "ح1",
-      "prerequisites": [],
-      "references": [],
-      "next_slug": "cg-l3-scanline-deep"
+      "series_order": 3,
+      "episode_code": "ح4",
+      "prerequisites": [
+        "cg-l2-dda-bresenham"
+      ],
+      "references": [
+        {
+          "slug": "cg-l2-dda-bresenham",
+          "at_sec": 1.25,
+          "duration_sec": 6,
+          "target_sec": 15,
+          "label_ar": "رسم الخطوط: DDA و Bresenham (ح3)",
+          "kind": "recap"
+        },
+        {
+          "slug": "cg-l3-scanline-deep",
+          "at_sec": 178.81,
+          "duration_sec": 5.5,
+          "target_sec": 10,
+          "label_ar": "تدريب إضافي مخصص على فخ الرأس المشترك",
+          "kind": "cue"
+        }
+      ],
+      "next_slug": "cg-l4-basic-2d-matrices"
     },
     "cg-l4-basic-2d-matrices": {
       "slug": "cg-l4-basic-2d-matrices",
@@ -1185,8 +1204,8 @@
       "L3-S009": "cg-l3-fill-colors",
       "L3-S010": "cg-l3-fill-colors",
       "L3-S011": "cg-l3-fill-colors",
-      "L3-S012": "cg-l3-scanline-deep",
-      "L3-S013": "cg-l3-scanline-deep",
+      "L3-S012": "cg-l3-fill-colors",
+      "L3-S013": "cg-l3-fill-colors",
       "L3-S014": "cg-l3-fill-colors",
       "L3-S016": "cg-l3-fill-colors",
       "L3-S017": "cg-l3-fill-colors",
@@ -1328,7 +1347,16 @@
       "L4-S039": "cg-l4-basic-2d-matrices",
       "L4-S041": "cg-l4-basic-2d-matrices",
       "L4-S042": "cg-l4-basic-2d-matrices",
-      "L4-S043": "cg-l4-basic-2d-matrices"
+      "L4-S043": "cg-l4-basic-2d-matrices",
+      "L3-S001": "cg-l3-fill-colors",
+      "L3-S002": "cg-l3-fill-colors",
+      "L3-S003": "cg-l3-fill-colors",
+      "L3-S004": "cg-l3-fill-colors",
+      "L3-S007": "cg-l3-fill-colors",
+      "L3-S008": "cg-l3-fill-colors",
+      "L3-S015": "cg-l3-fill-colors",
+      "L3-S020": "cg-l3-fill-colors",
+      "L3-S021": "cg-l3-fill-colors"
     }
   }
 }
