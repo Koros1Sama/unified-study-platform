@@ -492,8 +492,8 @@
       "slug": "cg-l2-coords-primitives",
       "title_ar": "أنظمة الإحداثيات (القطبية والأسطوانية والكروية) وذاكرة الإطار",
       "subtitle_ar": "شرح بصري تأسيسي للشرائح L2-S001..S020: الإسناد الديكارتي وإطارات العالم والكائن، التحول للنظام القطبي ومثال (12,5)، سباق الدائرة، الفضاء الثلاثي والأسطواني والكروي، وذاكرة الإطار و setPixel مع تصحيح 3 أخطاء مطبعية",
-      "duration_sec": 444,
-      "size_mb": 15.35,
+      "duration_sec": 388,
+      "size_mb": 14.03,
       "video_url": "/videos/cg/cg-l2-coords-primitives.mp4",
       "captions_url": "/videos/cg/cg-l2-coords-primitives.captions.json",
       "series_order": 6,
@@ -502,7 +502,7 @@
       "references": [
         {
           "slug": "cg-l5-3d-transformations",
-          "at_sec": 245.25,
+          "at_sec": 211.33,
           "duration_sec": 6,
           "target_sec": 18,
           "label_ar": "نظام اليد اليمنى ومصفوفات 4x4 (ح4)",
@@ -510,7 +510,7 @@
         },
         {
           "slug": "cg-l2-dda-bresenham",
-          "at_sec": 380.07,
+          "at_sec": 321.23,
           "duration_sec": 6,
           "target_sec": 12,
           "label_ar": "تتمة المحاضرة: DDA و Bresenham (ح0)",
