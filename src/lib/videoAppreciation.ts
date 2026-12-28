@@ -142,6 +142,13 @@ export function writeAppreciationSeenSubjects(codes: string[]): void {
   } catch {}
 }
 
+export function clearAppreciationSeenForSubject(subjectCode: string): void {
+  if (!subjectCode) return;
+  const code = subjectCode.toLowerCase();
+  const next = getAppreciationSeenSubjects().filter((c) => c !== code);
+  writeAppreciationSeenSubjects(next);
+}
+
 export function buildOwnerFeedbackLinks(subjectName: string, genuinePct: number): {
   telegramUrl: string;
   whatsappUrl: string;

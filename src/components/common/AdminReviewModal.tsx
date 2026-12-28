@@ -29,11 +29,15 @@ import {
   type VideoExplainerManifest
 } from "../../lib/videoExplainers";
 import { popcount20 } from "../../lib/videoAppreciation";
+import { AdminTestsPanel } from "./AdminTestsPanel";
+import type { SubjectMeta } from "../../types";
 
 interface AdminReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   manifest?: VideoExplainerManifest | null;
+  subjects?: SubjectMeta[];
+  currentSubjectCode?: string;
   authUserId?: string | null;
   onJumpToReportedItem?: (subjectCode: string, viewType: string, itemRef?: string) => void;
 }
@@ -109,6 +113,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
   isOpen,
   onClose,
   manifest = null,
+  subjects = [],
+  currentSubjectCode = "cg",
   authUserId = null,
   onJumpToReportedItem
 }) => {
@@ -123,7 +129,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     analyticsReady?: boolean;
   }>({});
 
-  const [tab, setTab] = useState<"analytics" | "reports" | "requests">("analytics");
+  const [tab, setTab] = useState<"analytics" | "reports" | "requests" | "tests">("analytics");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -600,6 +606,14 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                     <span className="usp-num">{requests.length}</span>)
                   </span>
                 </button>
+                <button
+                  type="button"
+                  className={`usp-kind-tab ${tab === "tests" ? "active" : ""}`}
+                  onClick={() => setTab("tests")}
+                >
+                  <Icons.Interactive size={14} />
+                  <span>الاختبارات (Tests)</span>
+                </button>
               </div>
 
               <div className="usp-admin-health-actions">
@@ -635,7 +649,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
             </div>
 
             {/* بطاقات إحصائيات تفاعلية تعمل كفلاتر سريعة (لبلاغات الأخطاء والطلبات) */}
-            {tab !== "analytics" && (
+            {(tab === "reports" || tab === "requests") && (
               <div className="usp-admin-kpis">
                 <button
                   type="button"
@@ -681,6 +695,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
             )}
 
             {/* شريط البحث والفلترة ونسخ الدفعة كبرومبت للوكيل */}
+            {tab !== "tests" && (
             <div className="usp-admin-controls">
               <div className="usp-admin-search">
                 <Icons.Search size={14} />
@@ -722,7 +737,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 </select>
               )}
 
-              {tab !== "analytics" && currentVisibleIds.length > 0 && (
+              {(tab === "reports" || tab === "requests") && currentVisibleIds.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -752,6 +767,7 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                 </>
               )}
             </div>
+            )}
 
             {errorMsg && (
               <div className="usp-sub-error" role="alert">
@@ -760,8 +776,15 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
               </div>
             )}
 
-            {/* تبويب الإحصائيات بدون تكرار + تتبع الفيديوهات الدقيق */}
-            {tab === "analytics" ? (
+            {/* تبويب الاختبارات والمعاينة الحية (Tests) */}
+            {tab === "tests" ? (
+              <AdminTestsPanel
+                manifest={manifest}
+                subjects={subjects}
+                currentSubjectCode={currentSubjectCode}
+                authUserId={authUserId}
+              />
+            ) : tab === "analytics" ? (
               <div className="usp-analytics-panel">
                 {/* شريط حماية دقة العداد (استثناء جهاز المشرف) */}
                 <div className="usp-analytics-guard">

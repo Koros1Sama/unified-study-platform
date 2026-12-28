@@ -2276,6 +2276,8 @@ export const App: React.FC = () => {
               }
             }}
             manifest={videoManifest}
+            subjects={subjects}
+            currentSubjectCode={currentSubjectCode}
             authUserId={authUser?.id ?? null}
             onJumpToReportedItem={handleJumpToReportedItem}
           />

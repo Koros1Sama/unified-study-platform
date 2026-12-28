@@ -10385,3 +10385,126 @@ html[data-mode="light"] .pv-vip-link.is-tg {
 html[data-mode="light"] .pv-vip-link.is-wa {
   color: #15803d;
 }
+
+/* Admin Tests & Live Preview Panel */
+.usp-tests-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.usp-test-card {
+  background: var(--sf2);
+  border: 1px solid var(--ln);
+  border-radius: var(--r-m);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.usp-test-card.is-featured {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--ln));
+  background: color-mix(in srgb, var(--ok) 5%, var(--sf2));
+}
+.usp-test-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.usp-test-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.usp-test-title-wrap h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.usp-test-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-m);
+  line-height: 1.6;
+}
+.usp-test-rules {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-m);
+  line-height: 1.68;
+}
+.usp-test-rules b {
+  color: var(--ink);
+}
+.usp-test-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  background: var(--sf);
+  border: 1px solid var(--ln);
+}
+.usp-test-select-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.usp-test-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.usp-test-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.usp-test-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .usp-test-diag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.usp-test-diag-item {
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: var(--r-s);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.usp-test-diag-item span {
+  font-size: 0.7rem;
+  color: var(--ink-m);
+  font-weight: 700;
+}
+.usp-test-diag-item b {
+  font-size: 0.82rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+.usp-test-diag-item b.is-ok {
+  color: var(--ok);
+}
+.usp-test-diag-item b.is-warn {
+  color: var(--warn);
+}

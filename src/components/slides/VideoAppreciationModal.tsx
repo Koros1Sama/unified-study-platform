@@ -49,7 +49,9 @@ export const VideoAppreciationModal: React.FC<VideoAppreciationModalProps> = ({
       window.clearTimeout(t);
       window.removeEventListener("keydown", onKey, true);
       document.body.style.overflow =
-        prevOverflow === "hidden" && !document.querySelector(".vexp-backdrop") ? "" : prevOverflow;
+        prevOverflow === "hidden" && !document.querySelector(".vexp-backdrop, .usp-modal-overlay:not(.usp-vip-overlay)")
+          ? ""
+          : prevOverflow;
     };
   }, [isOpen, onClose]);
 
