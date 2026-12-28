@@ -22,7 +22,6 @@ import {
   saveDisplaySizing,
   type DisplaySizingPrefs
 } from "./lib/displayPrefs";
-import "./styles/display-sizing.css";
 import {
   restoreScrollPosition,
   restoreScrollToElement,

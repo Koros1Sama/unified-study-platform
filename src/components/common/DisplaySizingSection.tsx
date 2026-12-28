@@ -1,9 +1,10 @@
 // ==============================================================================
 // المنصة التعليمية الموحدة — قسم التحكم الحر بحجم الخط وأبعاد وكثافة الصفحة
 // Reusable controls inside Settings Panel · Zero Emojis · Western Digits
+// Supports temporary transparent live-preview mode while dragging any slider.
 // ==============================================================================
 
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
 import {
   FONT_SCALE_MAX,
@@ -24,9 +25,14 @@ interface DisplaySizingSectionProps {
   sizing: DisplaySizingPrefs;
   onChange?: (patch: Partial<DisplaySizingPrefs>) => void;
   onReset?: () => void;
+  onSliderPeekChange?: (peeking: boolean) => void;
 }
 
+type SliderId = "font" | "width" | "slide";
+
 interface SizeSliderRowProps {
+  id: SliderId;
+  isPeeking: boolean;
   icon: React.ReactNode;
   label: string;
   badge: string;
@@ -41,10 +47,14 @@ interface SizeSliderRowProps {
   onDec: () => void;
   onInc: () => void;
   onSlide: (val: number) => void;
+  onPeekStart: (id: SliderId) => void;
+  onPeekEnd: () => void;
   presets: Array<{ label: string; active: boolean; onClick: () => void }>;
 }
 
 const SizeSliderControl: React.FC<SizeSliderRowProps> = ({
+  id,
+  isPeeking,
   icon,
   label,
   badge,
@@ -59,45 +69,54 @@ const SizeSliderControl: React.FC<SizeSliderRowProps> = ({
   onDec,
   onInc,
   onSlide,
+  onPeekStart,
+  onPeekEnd,
   presets
 }) => (
-  <div className="setgroup size-control">
-    <div className="size-label-row">
-      <div className="setlabel" style={{ marginBottom: 0 }}>
-        {icon}
-        <span>{label}</span>
+  <div className={`setgroup size-control ${isPeeking ? "is-peeking-active" : ""}`}>
+    <div className="size-slider-capsule">
+      <div className="size-label-row">
+        <div className="setlabel" style={{ marginBottom: 0 }}>
+          {icon}
+          <span>{label}</span>
+        </div>
+        <span className="size-val-badge">{badge}</span>
       </div>
-      <span className="size-val-badge">{badge}</span>
-    </div>
-    <div className="size-slider-row">
-      <button
-        type="button"
-        className="size-step-btn"
-        aria-label={decLabel}
-        disabled={decDisabled}
-        onClick={onDec}
-      >
-        -
-      </button>
-      <input
-        type="range"
-        className="size-range"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onSlide(Number(e.target.value))}
-      />
-      <button
-        type="button"
-        className="size-step-btn"
-        aria-label={incLabel}
-        disabled={incDisabled}
-        onClick={onInc}
-      >
-        +
-      </button>
+      <div className="size-slider-row">
+        <button
+          type="button"
+          className="size-step-btn"
+          aria-label={decLabel}
+          disabled={decDisabled}
+          onClick={onDec}
+        >
+          -
+        </button>
+        <input
+          type="range"
+          className="size-range"
+          aria-label={label}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onPointerDown={() => onPeekStart(id)}
+          onTouchStart={() => onPeekStart(id)}
+          onPointerUp={onPeekEnd}
+          onTouchEnd={onPeekEnd}
+          onBlur={onPeekEnd}
+          onChange={(e) => onSlide(Number(e.target.value))}
+        />
+        <button
+          type="button"
+          className="size-step-btn"
+          aria-label={incLabel}
+          disabled={incDisabled}
+          onClick={onInc}
+        >
+          +
+        </button>
+      </div>
     </div>
     <div className="setopts">
       {presets.map((p) => (
@@ -123,11 +142,52 @@ const DENSITY_OPTIONS: Array<{ id: PageDensity; label: string }> = [
 export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
   sizing,
   onChange,
-  onReset
+  onReset,
+  onSliderPeekChange
 }) => {
+  const [peekingId, setPeekingId] = useState<SliderId | null>(null);
+
+  const startPeek = useCallback(
+    (id: SliderId) => {
+      setPeekingId(id);
+      onSliderPeekChange?.(true);
+    },
+    [onSliderPeekChange]
+  );
+
+  const endPeek = useCallback(() => {
+    setPeekingId((prev) => {
+      if (prev !== null) onSliderPeekChange?.(false);
+      return null;
+    });
+  }, [onSliderPeekChange]);
+
+  // Always release live-preview transparency even if thumb/mouse leaves the slider track
+  useEffect(() => {
+    if (!peekingId) return;
+    window.addEventListener("pointerup", endPeek);
+    window.addEventListener("pointercancel", endPeek);
+    window.addEventListener("touchend", endPeek, { passive: true });
+    window.addEventListener("touchcancel", endPeek, { passive: true });
+    window.addEventListener("blur", endPeek);
+    return () => {
+      window.removeEventListener("pointerup", endPeek);
+      window.removeEventListener("pointercancel", endPeek);
+      window.removeEventListener("touchend", endPeek);
+      window.removeEventListener("touchcancel", endPeek);
+      window.removeEventListener("blur", endPeek);
+    };
+  }, [peekingId, endPeek]);
+
+  useEffect(() => {
+    return () => onSliderPeekChange?.(false);
+  }, [onSliderPeekChange]);
+
   return (
     <>
       <SizeSliderControl
+        id="font"
+        isPeeking={peekingId === "font"}
         icon={<Icons.Pen size={16} />}
         label="حجم الخط"
         badge={`${sizing.fontScale}%`}
@@ -142,6 +202,8 @@ export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
         onDec={() => onChange?.({ fontScale: clampFontScale(sizing.fontScale - 5) })}
         onInc={() => onChange?.({ fontScale: clampFontScale(sizing.fontScale + 5) })}
         onSlide={(v) => onChange?.({ fontScale: clampFontScale(v) })}
+        onPeekStart={startPeek}
+        onPeekEnd={endPeek}
         presets={[
           { val: 85, label: "85%" },
           { val: 100, label: "100% (افتراضي)" },
@@ -155,6 +217,8 @@ export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
       />
 
       <SizeSliderControl
+        id="width"
+        isPeeking={peekingId === "width"}
         icon={<Icons.Columns size={16} />}
         label="عرض الصفحة والمحتوى"
         badge={sizing.pageFullWidth ? "100% (كامل)" : `${sizing.pageWidth}px`}
@@ -183,6 +247,8 @@ export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
           }
         }}
         onSlide={(v) => onChange?.({ pageFullWidth: false, pageWidth: clampPageWidth(v) })}
+        onPeekStart={startPeek}
+        onPeekEnd={endPeek}
         presets={[
           { w: 860, full: false, label: "ضيق (860px)" },
           { w: 1120, full: false, label: "افتراضي (1120px)" },
@@ -196,6 +262,8 @@ export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
       />
 
       <SizeSliderControl
+        id="slide"
+        isPeeking={peekingId === "slide"}
         icon={<Icons.Slides size={16} />}
         label="حجم عرض السلايدات"
         badge={`${sizing.slideScale}%`}
@@ -210,6 +278,8 @@ export const DisplaySizingSection: React.FC<DisplaySizingSectionProps> = ({
         onDec={() => onChange?.({ slideScale: clampSlideScale(sizing.slideScale - 5) })}
         onInc={() => onChange?.({ slideScale: clampSlideScale(sizing.slideScale + 5) })}
         onSlide={(v) => onChange?.({ slideScale: clampSlideScale(v) })}
+        onPeekStart={startPeek}
+        onPeekEnd={endPeek}
         presets={[
           { val: 75, label: "75% (مدمج)" },
           { val: 85, label: "85% (متوسط)" },

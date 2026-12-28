@@ -144,6 +144,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   const [isHidden, setIsHidden] = useState(false);
   const [isSetOpen, setIsSetOpen] = useState(false);
   const [openSettingGroup, setOpenSettingGroup] = useState<string | null>(null);
+  const [isSliderPeeking, setIsSliderPeeking] = useState(false);
   const [pipPrefs] = usePipPrefs();
   const pipQualityShort =
     pipPrefs.quality === "auto"
@@ -931,13 +932,13 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
       {isSetOpen && (
         <div
           ref={setPanelRef}
-          className="setwrap"
+          className={`setwrap ${isSliderPeeking ? "is-slider-peeking" : ""}`}
           id="setPanel"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="set-acc-list">
             {/* 1. المظهر والثيمات والخطوط */}
-            <div className={`set-acc-item ${openSettingGroup === "appearance" ? "is-open" : ""}`}>
+            <div className={`set-acc-item ${openSettingGroup === "appearance" ? "is-open" : ""} ${isSliderPeeking && openSettingGroup === "appearance" ? "has-peeking-slider" : ""}`}>
               <button
                 type="button"
                 className="set-acc-head"
@@ -1026,6 +1027,7 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                     sizing={displaySizing}
                     onChange={onChangeDisplaySizing}
                     onReset={onResetDisplaySizing}
+                    onSliderPeekChange={setIsSliderPeeking}
                   />
                 </div>
               )}

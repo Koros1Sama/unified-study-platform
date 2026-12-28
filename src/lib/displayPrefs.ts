@@ -118,9 +118,35 @@ export function applyDisplaySizingToDom(prefs: DisplaySizingPrefs): void {
     ? "1240px"
     : `${Math.max(580, Math.round(prefs.pageWidth * 0.74))}px`;
 
+  // Mobile-responsive width & horizontal padding so the Page Width slider has clear visual effect on phones too
+  const defaultRatio =
+    (DEFAULT_DISPLAY_SIZING.pageWidth - PAGE_WIDTH_MIN) / (PAGE_WIDTH_MAX - PAGE_WIDTH_MIN);
+  const ratio = prefs.pageFullWidth
+    ? 1
+    : Math.max(0, Math.min(1, (prefs.pageWidth - PAGE_WIDTH_MIN) / (PAGE_WIDTH_MAX - PAGE_WIDTH_MIN)));
+
+  const mobileWidthPct =
+    ratio < defaultRatio
+      ? Math.round(82 + (ratio / defaultRatio) * 18)
+      : 100;
+  const mobilePadPx =
+    ratio > defaultRatio
+      ? Math.round(12 - ((ratio - defaultRatio) / (1 - defaultRatio)) * 10)
+      : 12;
+
   root.style.setProperty("--usp-page-max-width", layoutMaxWidth);
   root.style.setProperty("--usp-book-max-width", bookMaxWidth);
   root.style.setProperty("--usp-slide-width", `${prefs.slideScale}%`);
+  root.style.setProperty("--usp-mobile-page-width", `${mobileWidthPct}%`);
+  root.style.setProperty("--usp-mobile-pad-x", `${mobilePadPx}px`);
+
+  const hasCustomWidth =
+    prefs.pageFullWidth || prefs.pageWidth !== DEFAULT_DISPLAY_SIZING.pageWidth;
+  if (hasCustomWidth) {
+    root.setAttribute("data-page-width-custom", "true");
+  } else {
+    root.removeAttribute("data-page-width-custom");
+  }
 
   if (prefs.density === "normal") {
     root.removeAttribute("data-density");

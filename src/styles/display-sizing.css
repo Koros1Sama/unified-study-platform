@@ -1,5 +1,6 @@
 /* ==============================================================================
  * المنصة التعليمية الموحدة — التحكم الحر بأحجام الصفحة والخطوط والكثافة
+ * Loaded LAST in src/main.tsx so custom sizing overrides legacy defaults cleanly.
  * Controlled via CSS variables set on :root by src/lib/displayPrefs.ts
  * ============================================================================== */
 
@@ -11,6 +12,15 @@ body {
 /* 2. عرض الصفحة والمحتوى (افتراضي 1120px، قابل للتوسيع حتى 1600px أو 100%) */
 .layout {
   max-width: var(--usp-page-max-width, 1120px);
+  transition: max-width 0.22s var(--ease), width 0.22s var(--ease), padding 0.22s var(--ease);
+}
+
+.footer {
+  max-width: var(--usp-page-max-width, 1120px);
+}
+
+.usp-hub-shell.is-full-page {
+  width: min(var(--usp-page-max-width, 1160px), 100%);
 }
 
 .book-cards-continuous .book-card {
@@ -26,6 +36,28 @@ body {
   body.zen-focus .main,
   body.zen-focus .footer {
     max-width: min(100%, var(--usp-page-max-width, 980px)) !important;
+  }
+}
+
+body.zen-full .layout,
+body.zen-full .footer,
+body.zen-full .main {
+  max-width: none !important;
+}
+
+/* تفعيل تأثير عرض الصفحة بوضوح على شاشات الهاتف أيضاً (تضييق مريح أو توسعة لحواف الشاشة) */
+@media (max-width: 980px) {
+  html[data-page-width-custom="true"] .layout {
+    max-width: var(--usp-mobile-page-width, 100%);
+    width: var(--usp-mobile-page-width, 100%);
+    margin-inline: auto;
+  }
+  html[data-page-width-custom="true"] .main {
+    padding-inline: var(--usp-mobile-pad-x, 12px);
+  }
+  html[data-page-width-custom="true"] .footer {
+    max-width: var(--usp-mobile-page-width, 100%);
+    padding-inline: var(--usp-mobile-pad-x, 12px);
   }
 }
 
@@ -47,6 +79,7 @@ html[data-density="compact"] .qlist {
 }
 
 html[data-density="compact"] .qcard,
+html[data-density="compact"] .q-card,
 html[data-density="compact"] .slide-card,
 html[data-density="compact"] .sum-card,
 html[data-density="compact"] .tcard {
@@ -65,6 +98,7 @@ html[data-density="compact"] .sc-head {
     padding: 4px 6px 100px;
   }
   html[data-density="compact"] .qcard,
+  html[data-density="compact"] .q-card,
   html[data-density="compact"] .slide-card {
     padding: 8px 9px;
   }
@@ -84,6 +118,7 @@ html[data-density="spacious"] .qlist {
 }
 
 html[data-density="spacious"] .qcard,
+html[data-density="spacious"] .q-card,
 html[data-density="spacious"] .slide-card,
 html[data-density="spacious"] .sum-card,
 html[data-density="spacious"] .tcard {
@@ -95,6 +130,7 @@ html[data-density="spacious"] .tcard {
     padding: 20px 16px 124px;
   }
   html[data-density="spacious"] .qcard,
+  html[data-density="spacious"] .q-card,
   html[data-density="spacious"] .slide-card {
     padding: 14px 14px;
   }
@@ -105,6 +141,14 @@ html[data-density="spacious"] .tcard {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.size-slider-capsule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 14px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .size-label-row {
@@ -195,4 +239,68 @@ html[data-density="spacious"] .tcard {
 .size-reset-btn:hover {
   border-color: var(--acc);
   color: var(--ink);
+}
+
+/* 6. معاينة شفافة لحظية أثناء سحب أي شريط تحجيم (مثالية للهاتف والحاسوب) */
+.setwrap {
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.setwrap .set-acc-item,
+.setwrap .set-acc-head,
+.setwrap .set-acc-body,
+.setwrap .set-acc-body > * {
+  transition: opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.setwrap.is-slider-peeking {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.setwrap.is-slider-peeking .set-acc-item {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.setwrap.is-slider-peeking .set-acc-item:not(.has-peeking-slider) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.setwrap.is-slider-peeking .set-acc-item.has-peeking-slider .set-acc-head {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.setwrap.is-slider-peeking .set-acc-body {
+  background: transparent !important;
+  border-top-color: transparent !important;
+}
+
+.setwrap.is-slider-peeking .set-acc-body > :not(.is-peeking-active) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.setwrap.is-slider-peeking .size-control.is-peeking-active .size-slider-capsule {
+  position: relative;
+  z-index: 5;
+  margin: -10px -12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--sf) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 58%, var(--ln));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.setwrap.is-slider-peeking .size-control.is-peeking-active .setopts {
+  opacity: 0;
+  pointer-events: none;
 }
