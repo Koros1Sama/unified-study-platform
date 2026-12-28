@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
 import type { GlossaryData, ImportanceTier } from "../../types";
 
@@ -291,7 +292,8 @@ export const GlossaryView: React.FC<GlossaryViewProps> = ({ data, subjectName })
 
   return (
     <div id="glossaryView" className="gloss-view">
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="curious" />
         <div className="kicker">
           <span className="dot" />
           <span>المعجم الأكاديمي ثنائي اللغة — {subjectName || "المادة"}</span>

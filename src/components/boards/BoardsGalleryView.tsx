@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
 import type { BoardGalleryData, BoardPhotoItem, Lecture } from "../../types";
 import "../../styles/boards.css";
@@ -302,7 +303,8 @@ export const BoardsGalleryView: React.FC<BoardsGalleryViewProps> = ({
   return (
     <section id="boardsGalleryView" className="bg-view" dir="rtl" lang="ar">
       {/* Header */}
-      <div className="headline bg-headline">
+      <div className="headline bg-headline pip-has-free-stage">
+        <PipHeadlineStage size={78} initialState="greet" />
         <div className="bg-head-row">
           <span className="bg-head-icon" aria-hidden="true">
             <Icons.BoardImage size={26} />

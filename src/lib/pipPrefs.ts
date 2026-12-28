@@ -69,6 +69,7 @@ export type PipStudyEventKind =
   | "slide-unreviewed"
   | "video-open"
   | "answer-correct"
+  | "answer-streak"
   | "answer-wrong"
   | "grade-updated"
   | "download-complete"
@@ -85,7 +86,31 @@ const PIP_PREFS_EVENT = "usp-pip-prefs-changed";
 const PIP_STATUS_EVENT = "usp-pip-status-changed";
 const PIP_STUDY_EVENT = "usp-pip-study-event";
 const PIP_RETEST_EVENT = "usp-pip-retest";
+const PIP_BG_PAUSE_EVENT = "usp-pip-bg-pause";
 const PIP_PERF_CACHE_KEY = "flx_pip_perf_tier_v1";
+
+let pipBackgroundPaused = false;
+
+export function setPipBackgroundPaused(paused: boolean): void {
+  if (pipBackgroundPaused === paused) return;
+  pipBackgroundPaused = paused;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<boolean>(PIP_BG_PAUSE_EVENT, { detail: paused }));
+  }
+}
+
+export function usePipBackgroundPaused(): boolean {
+  const [paused, setPaused] = useState<boolean>(() => pipBackgroundPaused);
+  useEffect(() => {
+    const onChange = (ev: Event) => {
+      const custom = ev as CustomEvent<boolean>;
+      setPaused(typeof custom.detail === "boolean" ? custom.detail : pipBackgroundPaused);
+    };
+    window.addEventListener(PIP_BG_PAUSE_EVENT, onChange);
+    return () => window.removeEventListener(PIP_BG_PAUSE_EVENT, onChange);
+  }, []);
+  return paused;
+}
 
 export const DEFAULT_PIP_PREFS: PipPrefs = {
   quality: "auto",

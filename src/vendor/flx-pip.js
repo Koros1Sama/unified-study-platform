@@ -3386,6 +3386,254 @@ function triggerPipHaptic(pattern) {
 }
 
 // ============================================================================
+// 11.6. PROFESSOR PIP GRADUATION CAP ACCESSORY & PENDULUM TASSEL PHYSICS
+// Opt-in accessory ('grad-cap') — zero WebGL2 SDF shader cost, 1:1 3D-projected
+// onto both WebGL2 and 2.5D renderers, with true 0% CPU settle!
+// ============================================================================
+class PipGradCapPhysics {
+  constructor() {
+    this.tasselAng = 0;
+    this.tasselVel = 0;
+    this.capHop = 0;
+    this.capVel = 0;
+    this._prevRoll = 0;
+    this._prevYaw = 0;
+    this._prevHovY = 0;
+    this._hasPrev = false;
+  }
+
+  feedAccel(ax = 0, ay = 0) {
+    this.tasselVel = clamp(this.tasselVel - ax * 0.00145, -7.5, 7.5);
+    if (ay > 420) {
+      this.triggerHop(clamp(ay / 1400, 0.35, 1.35));
+    }
+  }
+
+  triggerHop(strength = 1.0) {
+    const s = clamp(strength, 0.2, 1.6);
+    this.capVel = Math.max(this.capVel, 145 * s);
+    this.tasselVel = clamp(this.tasselVel + (this.tasselAng >= 0 ? 1.8 : -1.8) * s, -7.5, 7.5);
+  }
+
+  step(dtRaw, f) {
+    const dt = clamp(dtRaw, 0.001, 0.05);
+    if (this._hasPrev) {
+      const dRoll = (f.roll - this._prevRoll) / dt;
+      const dYaw = (f.yaw - this._prevYaw) / dt;
+      const dHovY = (f.hovY - this._prevHovY) / dt;
+      this.tasselVel += clamp(dRoll * 0.38 - dYaw * 0.16, -9, 9) * dt * 6;
+      if (dHovY < -1.25 && this.capHop < 2) {
+        this.capVel = Math.max(this.capVel, clamp(-dHovY * 32, 30, 110));
+      }
+    }
+    this._prevRoll = f.roll;
+    this._prevYaw = f.yaw;
+    this._prevHovY = f.hovY;
+    this._hasPrev = true;
+
+    // Target equilibrium subtly compensates Pip's head roll so gravity keeps tassel vertical
+    const targetAng = clamp(f.roll * 0.82, -0.52, 0.52);
+    const accAng = -34.0 * Math.sin(this.tasselAng - targetAng) - 5.2 * this.tasselVel;
+    this.tasselVel = clamp(this.tasselVel + accAng * dt, -8.5, 8.5);
+    this.tasselAng = clamp(this.tasselAng + this.tasselVel * dt, -0.78, 0.78);
+
+    // Cap-hop damped spring (bounces briefly on wall impact / jump and settles flush on crown)
+    if (this.capHop > 0.01 || Math.abs(this.capVel) > 0.2) {
+      const capAcc = -240.0 * this.capHop - 16.5 * this.capVel;
+      this.capVel += capAcc * dt;
+      this.capHop += this.capVel * dt;
+      if (this.capHop < 0) {
+        this.capHop = 0;
+        this.capVel = Math.abs(this.capVel) > 22 ? -this.capVel * 0.22 : 0;
+      }
+      if (this.capHop > 28) {
+        this.capHop = 28;
+        this.capVel = Math.min(0, this.capVel);
+      }
+    } else {
+      this.capHop = 0;
+      this.capVel = 0;
+    }
+  }
+
+  isSettled(f) {
+    const targetAng = clamp((f ? f.roll : 0) * 0.82, -0.52, 0.52);
+    return (
+      Math.abs(this.tasselAng - targetAng) < 0.005 &&
+      Math.abs(this.tasselVel) < 0.015 &&
+      this.capHop < 0.08 &&
+      Math.abs(this.capVel) < 0.4
+    );
+  }
+}
+
+function drawPipGradCap2D(ctx, W, H, f, skin, isDark, {
+  capHopPx = 0,
+  tasselAng = 0,
+  hoistZero = false,
+  lodPx = 120,
+} = {}) {
+  const s = skin.srgb;
+  const u = W / 512;
+  const yawS = Math.sin(clamp(f.yaw || 0, -0.75, 0.75));
+  const pitS = Math.sin(clamp(f.pitch || 0, -0.45, 0.45));
+  const roll = -(f.roll || 0);
+  const cx = W * 0.5 + (hoistZero ? 0 : (f.hovX || 0) * W * 0.45);
+  const cy = H * 0.5 - (hoistZero ? 0 : (f.hovY || 0) * H * 0.45);
+  const sqX = f.sqX || 1;
+  const sqY = f.sqY || 1;
+  const compact = lodPx < 54;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(roll);
+  ctx.scale(sqX, sqY);
+
+  // Anchor smoothly on Pip's upper titanium dome (tracks yaw/pitch/hop)
+  const crownX = yawS * 12 * u;
+  const crownY = -92 * u - pitS * 14 * u;
+  const hopU = capHopPx * u;
+
+  // Soft contact shadow sitting directly on Pip's head (fades gracefully while cap pops up)
+  const shAlpha = clamp(0.62 - capHopPx * 0.022, 0.12, 0.62);
+  ctx.fillStyle = `rgba(4, 7, 16, ${shAlpha.toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(crownX, crownY + 5 * u, 68 * u, 12 * u, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.translate(crownX, crownY - hopU);
+
+  // Perspective scale of mortarboard diamond reacts subtly to head pitch
+  const boardDepth = (32 + pitS * 10) * u;
+  const boardW = 104 * u;
+  const shiftX = yawS * 10 * u;
+
+  // 1. Cylindrical skullcap hugging Pip's dome
+  const baseGrad = ctx.createLinearGradient(-56 * u, -36 * u, 56 * u, 4 * u);
+  baseGrad.addColorStop(0, isDark ? '#0f172a' : '#1e293b');
+  baseGrad.addColorStop(0.35, isDark ? '#27344f' : '#334155');
+  baseGrad.addColorStop(0.8, isDark ? '#111827' : '#1e293b');
+  baseGrad.addColorStop(1, '#080b14');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.moveTo(-50 * u, -34 * u);
+  ctx.lineTo(-55 * u, -2 * u);
+  ctx.bezierCurveTo(-30 * u, 11 * u, 30 * u, 11 * u, 55 * u, -2 * u);
+  ctx.lineTo(50 * u, -34 * u);
+  ctx.closePath();
+  ctx.fill();
+
+  // Luminous trim band synced to Pip's active theme LED accent
+  ctx.strokeStyle = s.ledMid;
+  ctx.lineWidth = Math.max(1.4, 4.0 * u);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-53 * u, -5 * u);
+  ctx.bezierCurveTo(-29 * u, 7 * u, 29 * u, 7 * u, 53 * u, -5 * u);
+  ctx.stroke();
+
+  // 2. Mortarboard underside lip (gives true 3D thickness)
+  const midY = -48 * u;
+  ctx.fillStyle = '#090e1c';
+  ctx.beginPath();
+  ctx.moveTo(shiftX, midY - boardDepth);
+  ctx.lineTo(shiftX + boardW, midY);
+  ctx.lineTo(shiftX + boardW, midY + 6 * u);
+  ctx.lineTo(shiftX, midY + boardDepth + 6 * u);
+  ctx.lineTo(shiftX - boardW, midY + 6 * u);
+  ctx.lineTo(shiftX - boardW, midY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Mortarboard top beveled face
+  const topGrad = ctx.createLinearGradient(-boardW, midY - boardDepth, boardW, midY + boardDepth);
+  topGrad.addColorStop(0, isDark ? '#3b4a68' : '#475569');
+  topGrad.addColorStop(0.5, isDark ? '#182238' : '#1e293b');
+  topGrad.addColorStop(1, '#0c1220');
+  ctx.fillStyle = topGrad;
+  ctx.beginPath();
+  ctx.moveTo(shiftX, midY - boardDepth);
+  ctx.lineTo(shiftX + boardW, midY);
+  ctx.lineTo(shiftX, midY + boardDepth);
+  ctx.lineTo(shiftX - boardW, midY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Specular front V-bevel edge
+  ctx.strokeStyle = s.cursorHi;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = Math.max(1.0, 2.4 * u);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(shiftX - boardW, midY);
+  ctx.lineTo(shiftX, midY + boardDepth);
+  ctx.lineTo(shiftX + boardW, midY);
+  ctx.stroke();
+  ctx.globalAlpha = 1.0;
+
+  // 4. Center cap button + anchored cord + real swinging pendulum tassel
+  const btnX = shiftX;
+  const btnY = midY - 1 * u;
+  const rimAnchorX = shiftX + boardW * 0.72;
+  const rimAnchorY = midY + boardDepth * 0.28;
+
+  // Cord anchored from center button to cap right edge (never drifts off cap!)
+  ctx.strokeStyle = s.ledMid;
+  ctx.lineWidth = Math.max(1.2, 4.0 * u);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(btnX, btnY);
+  ctx.quadraticCurveTo(btnX + boardW * 0.42, btnY + boardDepth * 0.04, rimAnchorX, rimAnchorY);
+  ctx.stroke();
+
+  // Pendulum hanging portion pivoting cleanly around (rimAnchorX, rimAnchorY)
+  if (!compact) {
+    ctx.save();
+    ctx.translate(rimAnchorX, rimAnchorY);
+    ctx.rotate(tasselAng);
+
+    const dropLen = 34 * u;
+    ctx.strokeStyle = s.cursorHi;
+    ctx.lineWidth = Math.max(1.2, 3.6 * u);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(Math.sin(tasselAng) * -8 * u, dropLen * 0.5, 0, dropLen);
+    ctx.stroke();
+
+    // Tassel knot bead
+    ctx.fillStyle = s.cursorHi;
+    ctx.beginPath();
+    ctx.arc(0, dropLen, 4.6 * u, 0, TAU);
+    ctx.fill();
+
+    // Flared luminous tassel plume
+    const plGrad = ctx.createLinearGradient(0, dropLen, 0, dropLen + 24 * u);
+    plGrad.addColorStop(0, s.cursorHi);
+    plGrad.addColorStop(1, s.ledMid);
+    ctx.fillStyle = plGrad;
+    ctx.beginPath();
+    ctx.moveTo(-3.6 * u, dropLen + 2 * u);
+    ctx.lineTo(3.6 * u, dropLen + 2 * u);
+    ctx.lineTo(8.5 * u, dropLen + 22 * u);
+    ctx.quadraticCurveTo(0, dropLen + 27 * u, -8.5 * u, dropLen + 22 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Center button sits cleanly on top of cord start
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = s.cursorHi;
+  ctx.lineWidth = Math.max(1.0, 2.0 * u);
+  ctx.beginPath();
+  ctx.ellipse(btnX, btnY, 8 * u, 5 * u, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ============================================================================
 // 12. <flx-pip> SHADOW-DOM WEB COMPONENT v3.1 (Adaptive 3D/2.5D + Battery + Touch!)
 // ============================================================================
 const SKIN_MAP = {
@@ -3407,7 +3655,7 @@ export class FlxPipElement extends BaseHTMLElement {
     return [
       'state', 'skin', 'theme', 'size', 'fps', 'mode', 'primary', 'secondary',
       'interactive', 'sound', 'telemetry', 'renderer', 'reduced-motion',
-      'look-around', 'battery-saver', 'touch-mode'
+      'look-around', 'battery-saver', 'touch-mode', 'accessory'
     ];
   }
 
@@ -3434,6 +3682,10 @@ export class FlxPipElement extends BaseHTMLElement {
     this._lastDrawT = 0;
     this._glRenderer = null;
     this._canvas2d = null;
+    this._accCanvas = null;
+    this._accCtx = null;
+    this._lastAccHash = -1;
+    this._capPhys = new PipGradCapPhysics();
     this._last2dHash = -1;
     this._skinKey = '';
     this._cachedSkin = null;
@@ -3462,6 +3714,10 @@ export class FlxPipElement extends BaseHTMLElement {
   get _touchMode() {
     const m = (this.getAttribute('touch-mode') || 'scroll-safe').toLowerCase();
     return m === 'free' ? 'free' : 'scroll-safe';
+  }
+  get _accessory() {
+    const a = (this.getAttribute('accessory') || 'none').toLowerCase();
+    return a === 'grad-cap' ? 'grad-cap' : 'none';
   }
   get _fpsCap()   {
     if (!this.hasAttribute('fps')) {
@@ -3583,6 +3839,8 @@ export class FlxPipElement extends BaseHTMLElement {
     if (this._io) { this._io.disconnect(); this._io = null; }
     if (this._glRenderer) { this._glRenderer.destroy(); this._glRenderer = null; }
     this._canvas2d = null;
+    this._accCanvas = null;
+    this._accCtx = null;
   }
 
   _syncBatterySubscription() {
@@ -3614,6 +3872,9 @@ export class FlxPipElement extends BaseHTMLElement {
     if (name === 'touch-mode' && this._wrap) {
       this._wrap.style.touchAction = this._touchMode === 'free' ? 'none' : 'pan-y';
     }
+    if (name === 'accessory' && this._wrap) {
+      this._syncAccessoryLayer();
+    }
     this._syncAttrs();
     this.wake();
   }
@@ -3635,6 +3896,7 @@ export class FlxPipElement extends BaseHTMLElement {
     if (this._glRenderer) { this._glRenderer.destroy(); this._glRenderer = null; }
     this._wrap.innerHTML = '';
     this._canvas2d = null; this._last2dHash = -1;
+    this._accCanvas = null; this._accCtx = null; this._lastAccHash = -1;
     this._watchdogFrames = 0;
     this._lastActiveDrawT = 0;
     if (wantGL) {
@@ -3642,6 +3904,7 @@ export class FlxPipElement extends BaseHTMLElement {
       glr.setCssSize(this._cssSize, this._cssSize);
       if (glr.ok) {
         this._glRenderer = glr;
+        this._syncAccessoryLayer();
         return;
       }
       glr.destroy();
@@ -3655,6 +3918,35 @@ export class FlxPipElement extends BaseHTMLElement {
     c.height = Math.max(32, Math.round(this._cssSize * dpr));
     this._wrap.appendChild(c);
     this._canvas2d = c;
+    this._syncAccessoryLayer();
+  }
+
+  _syncAccessoryLayer() {
+    if (!this._wrap) return;
+    if (this._accessory === 'none') {
+      if (this._accCanvas) {
+        this._accCanvas.remove();
+        this._accCanvas = null;
+        this._accCtx = null;
+        this._lastAccHash = -1;
+      }
+      return;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const px = Math.max(64, Math.round(this._cssSize * dpr));
+    if (!this._accCanvas) {
+      const ac = document.createElement('canvas');
+      ac.className = 'acc-layer';
+      ac.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;';
+      this._wrap.appendChild(ac);
+      this._accCanvas = ac;
+      this._accCtx = ac.getContext('2d');
+    }
+    if (this._accCanvas.width !== px || this._accCanvas.height !== px) {
+      this._accCanvas.width = px;
+      this._accCanvas.height = px;
+      this._lastAccHash = -1;
+    }
   }
 
   _syncAttrs() {
@@ -3699,6 +3991,7 @@ export class FlxPipElement extends BaseHTMLElement {
           const px = Math.max(32, Math.round(w * Math.min(window.devicePixelRatio || 1, 1.5)));
           if (this._canvas2d.width !== px) { this._canvas2d.width = px; this._canvas2d.height = px; this._last2dHash = -1; }
         }
+        this._syncAccessoryLayer();
         this.wake();
       });
       this._ro.observe(this);
@@ -3919,6 +4212,7 @@ export class FlxPipElement extends BaseHTMLElement {
       this.rig.wake();
       if (isDouble) {
         this.rig.setState(2); // celebrate!
+        this._capPhys.triggerHop(1.1);
         triggerPipHaptic([10, 40, 16]);
         this.dispatchEvent(new CustomEvent('pip-double-tap', { bubbles: true, composed: true }));
       } else {
@@ -3926,6 +4220,7 @@ export class FlxPipElement extends BaseHTMLElement {
         this.rig.hopY.impulse(0.95);
         this.rig.sqX.impulse(0.9);
         this.rig.sqY.impulse(-0.7);
+        this._capPhys.triggerHop(0.75);
         triggerPipHaptic(10);
         this.dispatchEvent(new CustomEvent('pip-tap', { bubbles: true, composed: true }));
         this.dispatchEvent(new CustomEvent('pip-poke', { bubbles: true, composed: true }));
@@ -3986,10 +4281,16 @@ export class FlxPipElement extends BaseHTMLElement {
     }
   }
   sleep() { this.setState('sleep'); }
-  triggerBonk(nx = -1, ny = 0) { this.rig.triggerBonk(nx, ny); this.wake(); }
-  triggerDizzy() { this.rig.triggerDizzy(); this.wake(); }
-  triggerGiggle() { this.rig.triggerGiggle(); this.wake(); }
-  triggerCelebrate() { this.setState('celebrate'); }
+  triggerBonk(nx = -1, ny = 0) { this.rig.triggerBonk(nx, ny); this._capPhys.triggerHop(1.25); this.wake(); }
+  triggerDizzy() { this.rig.triggerDizzy(); this._capPhys.triggerHop(0.9); this.wake(); }
+  triggerGiggle() { this.rig.triggerGiggle(); this._capPhys.triggerHop(0.65); this.wake(); }
+  triggerCelebrate() { this.setState('celebrate'); this._capPhys.triggerHop(1.0); }
+  triggerCapHop(strength = 1.0) { this._capPhys.triggerHop(strength); this.wake(); }
+  feedAccel(ax = 0, ay = 0) {
+    if (this._accessory === 'none' || this.rig.maxFps <= 0) return;
+    this._capPhys.feedAccel(ax, ay);
+    this.wake();
+  }
   retestCapability() {
     clearCachedPipWatchdogTier();
     this._watchdogFrames = 0;
@@ -4013,6 +4314,7 @@ export class FlxPipElement extends BaseHTMLElement {
     if (this.rig.maxFps <= 0 || this.rig.reducedMotion) return;
     this.rig.wake();
     this.rig.extraRollRad = clamp(-vx * 0.00024 + vy * 0.00010, -0.26, 0.26);
+    this._capPhys.feedAccel(vx * 1.4, vy * 0.5);
     if (Math.abs(vy) > 40 || Math.abs(vx) > 40) {
       this.rig.onPointer(clamp(vx * 0.45, -240, 240), clamp(vy * 0.45, -220, 220), true);
     }
@@ -4094,8 +4396,9 @@ export class FlxPipElement extends BaseHTMLElement {
     }
   }
 
-  _scheduleNext(now) {
-    if (this.rig.isFullyIdle()) return;
+  _scheduleNext(now, lastFrame = null) {
+    const capSettled = this._accessory === 'none' || this._capPhys.isSettled(lastFrame);
+    if (this.rig.isFullyIdle() && capSettled) return;
     let targetFps = this.rig.maxFps <= 0 ? 15 : this.rig.maxFps;
     if (this.rig.powerStage === 1 && !this.rig.drag.active && this.rig.drag.rejectStage === 0) {
       targetFps = Math.min(targetFps, 20);
@@ -4148,18 +4451,40 @@ export class FlxPipElement extends BaseHTMLElement {
     const skin = this._getSkin();
     const isDark = this._isDark;
     let bobX = 0, bobY = 0;
+    let hoistZero = false;
     if (this._glRenderer) {
       const dens = (this.rig.drag.active || this.rig.drag.rejectStage === 1) ? 0.80 : 1.0;
       const tDraw0 = performance.now();
       const res = this._glRenderer.draw(f, skin, isDark, { densityScale: dens, hoistHover: true });
       const drawElapsed = performance.now() - tDraw0;
       bobX = res.bobPxX; bobY = res.bobPxY;
+      hoistZero = Math.abs(f.hovX) < 0.10 && Math.abs(f.hovY) < 0.10;
       if (res.drawn) this._checkWatchdog(now, drawElapsed, capFps);
     } else if (this._canvas2d) {
       const h2d = hashPip3DPose(f, skin, isDark, this._canvas2d.width);
       if (h2d !== this._last2dHash) {
         this._last2dHash = h2d;
         drawPipTier1_25D(this._canvas2d, f, skin, isDark, this._cssSize, this.rig.state === 9 || this._cssSize <= 40);
+      }
+    }
+
+    if (this._accessory === 'grad-cap' && this._accCanvas && this._accCtx) {
+      if (this.rig.maxFps > 0 && !this.rig.reducedMotion) {
+        this._capPhys.step(dt, f);
+      }
+      const qHop = Math.round(this._capPhys.capHop * 4);
+      const qTas = Math.round(this._capPhys.tasselAng * 120);
+      const accHash = hashPip3DPose(f, skin, isDark, this._accCanvas.width) ^ (qHop * 2654435761) ^ (qTas * 1597334677);
+      if (accHash !== this._lastAccHash) {
+        this._lastAccHash = accHash;
+        const ac = this._accCanvas;
+        this._accCtx.clearRect(0, 0, ac.width, ac.height);
+        drawPipGradCap2D(this._accCtx, ac.width, ac.height, f, skin, isDark, {
+          capHopPx: this._capPhys.capHop,
+          tasselAng: this._capPhys.tasselAng,
+          hoistZero,
+          lodPx: this._cssSize,
+        });
       }
     }
 
@@ -4190,7 +4515,7 @@ export class FlxPipElement extends BaseHTMLElement {
       }
     }
 
-    this._scheduleNext(now);
+    this._scheduleNext(now, f);
   }
 }
 
@@ -4202,7 +4527,7 @@ export {
   PipExactSpring, PipRigController, PipWebGL2Renderer, PipPlaygroundController,
   PipAudioEngine, resolveSkin, hashPip3DPose, drawPipTier1_25D, drawCursorVector2D,
   drawPipHoloSketch2D, getPipCursorRoleLayout, drawPipRoleBackProps2D, drawPipRoleFrontProps2D,
-  generatePipBrandSvg, renderPipBrandPng,
+  generatePipBrandSvg, renderPipBrandPng, PipGradCapPhysics, drawPipGradCap2D,
   probePipWebGLSupport, detectPipDeviceCapability, subscribePipBattery, clearCachedPipWatchdogTier,
   EYE_PRESETS, EYE_PRESET_NAMES, STATE_NAMES, SKIN_NAMES, PIP_CURSOR_ROLES
 };

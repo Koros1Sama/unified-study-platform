@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { QuestionCard } from "./QuestionCard";
 import { SmartTranslateTooltip } from "../common/SmartTranslateTooltip";
 import { LightboxModal } from "../slides/LightboxModal";
@@ -382,7 +383,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     return (
       <div id="examView">
         {/* الترويسة الأكاديمية الكانونية (.headline) المتناغمة مع باقي المنصة */}
-        <div className="headline">
+        <div className="headline pip-has-free-stage">
+          <PipHeadlineStage size={76} initialState="greet" />
           <div className="kicker">
             <span className="dot"></span>
             <span>محاكي الاختبار النهائي</span>
@@ -724,7 +726,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
 
   return (
     <div id="examResultsView">
-      <div className="exam-result-card">
+      <div className="exam-result-card pip-has-free-stage">
+        <PipHeadlineStage size={80} initialState={percent >= 65 ? "celebrate" : "think"} />
         <div className="exam-result-score">
           <div className={`score-circle ${grade.cls}`}>
             <b>{percent}%</b>

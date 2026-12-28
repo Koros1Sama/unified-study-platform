@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { useFitTables } from "../../lib/useFitTables";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
 import type { QuestionPatternsData, PatternCase } from "../../types";
@@ -110,7 +111,8 @@ export const PatternsLabView: React.FC<PatternsLabViewProps> = ({
 
   return (
     <div id="patternsView" className="pat-view" ref={containerRef}>
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="greet" />
         <div className="kicker">
           <span className="dot" />
           <span>قواعد الحسم السريع المستخرجة من البنك الرسمي</span>

@@ -58,6 +58,7 @@ import {
   type VideoExplainerManifest
 } from "./lib/videoExplainers";
 import { syncAnalyticsAuthSession, trackSiteVisit } from "./lib/analyticsService";
+import { emitPipStudyEvent, setPipBackgroundPaused } from "./lib/pipPrefs";
 import {
   evaluateSubjectGenuineWatch,
   hasSeenAppreciationForSubject,
@@ -173,11 +174,17 @@ export const App: React.FC = () => {
   );
 
   const [zenLevel, setZenLevel] = useState<ZenZoomLevel>(0);
-  const [isPortalOpen, setIsPortalOpen] = useState<boolean>(() => {
+  const [isPortalOpen, setIsPortalOpen] = useState<boolean>(false);
+  const [isFullHubPage, setIsFullHubPage] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const h = window.location.hash.toLowerCase();
-    return h === "#hub" || h === "#portal";
+    if (h === "#hub" || h === "#portal" || h === "#home") return true;
+    // Brand-new visitor (no saved subject & no direct link) lands cleanly on the full Hub page
+    const hasExplicitRoute = Boolean(initialHash.subject || initialHash.view || initialHash.ref || initialHash.qId);
+    const hasSavedSubject = Boolean(localStorage.getItem("unified_active_subject"));
+    return !hasExplicitRoute && !hasSavedSubject;
   });
+  const answerStreakRef = useRef<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
 
   // الحساب الاختياري والمزامنة السحابية عبر Supabase
@@ -847,6 +854,13 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handlePopState = (e: PopStateEvent) => {
       const state = e.state;
+      const lowerHash = window.location.hash.toLowerCase();
+      if (lowerHash === "#hub" || lowerHash === "#portal" || lowerHash === "#home" || state?.hub) {
+        setIsPortalOpen(false);
+        setIsFullHubPage(true);
+        return;
+      }
+      setIsFullHubPage(false);
       const parsed = parseLocationHash();
       lastHandledHashRef.current = { hash: window.location.hash, at: Date.now() };
       setJumpReturn(null);
@@ -902,8 +916,9 @@ export const App: React.FC = () => {
         setIsAuthModalOpen(true);
         return;
       }
-      if (lowerHash === "#hub" || lowerHash === "#portal") {
-        setIsPortalOpen(true);
+      if (lowerHash === "#hub" || lowerHash === "#portal" || lowerHash === "#home") {
+        setIsPortalOpen(false);
+        setIsFullHubPage(true);
         return;
       }
       const now = Date.now();
@@ -916,6 +931,9 @@ export const App: React.FC = () => {
       lastHandledHashRef.current = { hash: currentHash, at: now };
 
       const parsed = parseLocationHash();
+      if (parsed.subject || parsed.view || parsed.ref || parsed.qId) {
+        setIsFullHubPage(false);
+      }
       if (parsed.subject && parsed.subject !== currentSubjectCode && subjects.some((s) => s.code === parsed.subject)) {
         setCurrentSubjectCode(parsed.subject);
       }
@@ -1431,7 +1449,7 @@ export const App: React.FC = () => {
     restoreScrollToElement(`[id="q-${questionId}"]`, 100);
   }, [activeView]);
 
-  // حفظ الإجابة (مع مزامنة التوائم اختيارياً عند تفعيلها من الإعدادات)
+  // حفظ الإجابة (مع مزامنة التوائم اختيارياً وتفاعل الأستاذ Pip الحي مع الإجابات والـ Streak!)
   const handleAnswerQuestion = useCallback(
     async (qId: string, ansIdx: number, isOk: boolean, twinGroupId?: string) => {
       const updated = await DataService.saveAnswer(
@@ -1442,6 +1460,15 @@ export const App: React.FC = () => {
         syncTwins ? twinGroupId : undefined
       );
       setUserProgress({ ...updated });
+      if (isOk) {
+        answerStreakRef.current += 1;
+        emitPipStudyEvent({
+          kind: answerStreakRef.current >= 5 && answerStreakRef.current % 5 === 0 ? "answer-streak" : "answer-correct",
+        });
+      } else {
+        answerStreakRef.current = 0;
+        emitPipStudyEvent({ kind: "answer-wrong" });
+      }
     },
     [currentSubjectCode, syncTwins]
   );
@@ -1654,15 +1681,61 @@ export const App: React.FC = () => {
     );
   }, [subjects, currentSubjectMeta]);
 
+  const hasAnyForegroundModal =
+    isPortalOpen ||
+    Boolean(appreciationPrompt) ||
+    isOfflineModalOpen ||
+    isGlobalSearchOpen ||
+    isShortcutsOpen ||
+    isAuthModalOpen ||
+    isAdminReviewOpen ||
+    isBmModalOpen ||
+    isRequestSubjectOpen ||
+    showGuideModal ||
+    Boolean(reportContext) ||
+    Boolean(askAiContext);
+
+  useEffect(() => {
+    setPipBackgroundPaused(hasAnyForegroundModal);
+  }, [hasAnyForegroundModal]);
+
+  const openFullHubPage = useCallback(() => {
+    setIsPortalOpen(false);
+    setIsFullHubPage(true);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    try {
+      if (window.location.hash.toLowerCase() !== "#hub") {
+        history.pushState({ hub: true }, "", `${window.location.pathname}#hub`);
+      }
+    } catch {}
+  }, []);
+
+  const closeFullHubPage = useCallback((nextSubjectCode?: string) => {
+    const code = nextSubjectCode || currentSubjectCode;
+    setIsFullHubPage(false);
+    try {
+      const h = window.location.hash.toLowerCase();
+      if (h === "#hub" || h === "#portal" || h === "#home" || !h) {
+        history.replaceState(null, "", `${window.location.pathname}#subject=${encodeURIComponent(code)}&view=${activeView}`);
+      }
+    } catch {}
+  }, [currentSubjectCode, activeView]);
+
   return (
     <div className="app-shell">
       {/* التوبار الحركي الممتد المطابق للقالب الأصلي */}
       <UnifiedAppHeader
         currentSubject={currentSubjectMeta}
         linkedTrackSubject={linkedTrackSubject}
-        onSwitchSubject={(code) => setCurrentSubjectCode(code)}
+        onSwitchSubject={(code) => {
+          setCurrentSubjectCode(code);
+          setIsFullHubPage(false);
+        }}
         activeView={activeView}
-        onSelectView={handleSelectView}
+        onSelectView={(v) => {
+          if (isFullHubPage) closeFullHubPage();
+          handleSelectView(v);
+        }}
         onOpenPortal={() => setIsPortalOpen(true)}
         zenLevel={zenLevel}
         onZenChange={handleZenChange}
@@ -1712,7 +1785,35 @@ export const App: React.FC = () => {
         onOpenAdmin={() => setIsAdminReviewOpen(true)}
       />
 
-      {/* التخطيط الكانوني الأصيل (.layout) */}
+      {/* إما صفحة البوابة الرئيسية الكاملة (#hub) أو التخطيط الكانوني للمقرر (.layout) */}
+      {isFullHubPage ? (
+        <PortalModal
+          isOpen={true}
+          layout="page"
+          onClose={() => closeFullHubPage()}
+          subjects={subjects}
+          currentSubjectCode={currentSubjectCode}
+          onSelectSubject={(code) => {
+            setCurrentSubjectCode(code);
+            closeFullHubPage(code);
+          }}
+          onContinueVideo={(code) => {
+            setCurrentSubjectCode(code);
+            setActiveView("videos");
+            closeFullHubPage(code);
+          }}
+          onRequestSubject={() => setIsRequestSubjectOpen(true)}
+          onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
+          mode={mode}
+          onChangeMode={setMode}
+          theme={theme}
+          onChangeTheme={setTheme}
+          user={authUser}
+          syncStatus={cloudSyncStatus}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onToast={showToast}
+        />
+      ) : (
       <div className="layout">
         {/* السايدبار المكتبي (.side) */}
         <CompanionNavigation
@@ -2153,6 +2254,7 @@ export const App: React.FC = () => {
           </footer>
         </main>
       </div>
+      )}
 
       {/* إشعارات التحديث والتنبيهات المؤقتة */}
       {(swUpdateReady || toastMessage) && (
@@ -2252,21 +2354,18 @@ export const App: React.FC = () => {
         bundle={bundle}
       />
 
-      {/* البوابة الشاملة للمقررات وحاسبة الدرجات والمعدل وأرشيف الترم الأول */}
+      {/* نافذة التبديل السريعة العائمة بين المقررات (مع زر فتح البوابة كاملة #hub) */}
       <PortalModal
         isOpen={isPortalOpen}
-        onClose={() => {
-          setIsPortalOpen(false);
-          const h = window.location.hash.toLowerCase();
-          if (h === "#hub" || h === "#portal") {
-            try {
-              history.replaceState(null, "", window.location.pathname);
-            } catch {}
-          }
-        }}
+        layout="modal"
+        onClose={() => setIsPortalOpen(false)}
+        onOpenFullHub={openFullHubPage}
         subjects={subjects}
         currentSubjectCode={currentSubjectCode}
-        onSelectSubject={(code) => setCurrentSubjectCode(code)}
+        onSelectSubject={(code) => {
+          setCurrentSubjectCode(code);
+          setIsFullHubPage(false);
+        }}
         onRequestSubject={() => setIsRequestSubjectOpen(true)}
         user={authUser}
         syncStatus={cloudSyncStatus}

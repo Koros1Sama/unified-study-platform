@@ -6,8 +6,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v88";
-const RUNTIME = "usp-runtime-v88";
+const CORE = "usp-core-v89";
+const RUNTIME = "usp-runtime-v89";
 
 const VIDEO_DB_NAME = "usp_video_cache_v2";
 const VIDEO_DB_VERSION = 1;

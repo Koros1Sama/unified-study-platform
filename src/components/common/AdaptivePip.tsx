@@ -47,6 +47,7 @@ export interface AdaptivePipProps {
   size: number;
   state?: string;
   skin?: "carbon-indigo" | "ceramic-pearl" | "ceramic-indigo" | "adaptive-carbon" | "adaptive-ceramic";
+  accessory?: "grad-cap" | "none";
   interactive?: boolean;
   paused?: boolean;
   touchMode?: "scroll-safe" | "free";
@@ -62,6 +63,7 @@ export const AdaptivePip: React.FC<AdaptivePipProps> = ({
   size,
   state = "idle",
   skin,
+  accessory = "grad-cap",
   interactive = true,
   paused = false,
   touchMode = "scroll-safe",
@@ -168,6 +170,7 @@ export const AdaptivePip: React.FC<AdaptivePipProps> = ({
     el.setAttribute("battery-saver", prefs.batterySaver ? "true" : "false");
     el.setAttribute("sound", prefs.sound ? "true" : "false");
     el.setAttribute("touch-mode", touchMode);
+    el.setAttribute("accessory", accessory);
     el.setAttribute("interactive", interactive ? "true" : "false");
     if (state) el.setAttribute("state", state);
 
@@ -205,7 +208,7 @@ export const AdaptivePip: React.FC<AdaptivePipProps> = ({
       el?.removeEventListener("pip-double-tap", onDoubleTapEv);
       el?.removeEventListener("pip-pet", onPetEv);
     };
-  }, [stayStatic, sdkReady, size, skin, isLight, siteTheme, prefs.quality, prefs.batterySaver, prefs.sound, prefs.matchTheme, touchMode, interactive, state]);
+  }, [stayStatic, sdkReady, size, skin, accessory, isLight, siteTheme, prefs.quality, prefs.batterySaver, prefs.sound, prefs.matchTheme, touchMode, interactive, state]);
 
   // Clean unmount teardown
   useEffect(() => {

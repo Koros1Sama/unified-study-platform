@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { MidtermDiagram } from "./MidtermDiagram";
 import { highlightSearchText, matchesNormalizedTerms } from "../../lib/textUtils";
 import type { UnifiedQuestion } from "../../types";
@@ -67,7 +68,8 @@ export const QuestionBankExplorer: React.FC<QuestionBankExplorerProps> = ({
   return (
     <div id="explorerView">
       {/* الترويسة الأكاديمية الأصيلة المطابقة للسلايدات والملخص (.headline) */}
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="curious" reactToStudyEvents={true} />
         <div className="kicker">
           <span className="dot"></span>
           <span>مستكشف وباحث بنك الأسئلة المتقدم</span>

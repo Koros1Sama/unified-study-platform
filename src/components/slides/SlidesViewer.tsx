@@ -23,6 +23,7 @@ import {
 } from "../../lib/pipPrefs";
 import {
   getSlideVideoEntry,
+  getWatchedVideos,
   loadVideoExplainerManifest,
   type SlideVideoEntry,
   type VideoExplainerManifest
@@ -876,8 +877,8 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
 
   return (
     <div id="slidesView" ref={slidesViewRef} className={isBookMode ? "book-reader-view" : undefined}>
-      {/* الترويسة */}
-      <div className="headline">
+      {/* الترويسة — ساحة الأستاذ Pip الحرة قبل النزول للسلايدات */}
+      <div className="headline pip-has-free-stage" data-pip-slides-headline="true">
         <div className="kicker">
           <span className="dot"></span>
           <span>
@@ -1528,13 +1529,22 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         }}
       />
 
-      {/* شخصية Pip الحية الواحدة التي تطير وتتنقل بين محطات السلايدات المتتالية بسلاسة */}
+      {/* شخصية Pip الحية الواحدة التي تبدأ حرة في الترويسة وتطير وتتنقل بين محطات السلايدات */}
       <TravelingSlidePip
         containerRef={slidesViewRef}
         paused={Boolean(activeVideoModal || lightboxOpen || externalModalOpen)}
         requestedDockRef={hoveredPipDockRef}
         onActiveDockChange={setActivePipDockRef}
         onActivateDockedSlide={handleActivateDockedSlide}
+        hasUnwatchedVideoInLecture={(() => {
+          if (!videoManifest) return false;
+          const watched = getWatchedVideos();
+          return currentSlides.some((s) => {
+            const v = getSlideVideoEntry(videoManifest, subjectCode, s.ref);
+            return Boolean(v && !watched.has(v.slug));
+          });
+        })()}
+        lectureKey={`${subjectCode}:${activeLectureId}`}
         layoutVersion={`${subjectCode}:${activeLectureId}:${visibleLimit}:${seenFilter}:${slideSearchQuery}:${Boolean(videoManifest)}`}
       />
 

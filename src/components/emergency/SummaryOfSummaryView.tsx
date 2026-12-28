@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { LectureSourceBar } from "../common/LectureSourceBar";
 import { CramInteractiveWidget } from "./CramInteractiveWidget";
 import { useFitTables } from "../../lib/useFitTables";
@@ -142,7 +143,8 @@ export const SummaryOfSummaryView: React.FC<SummaryOfSummaryViewProps> = ({
 
   return (
     <div id="emergencyView" ref={containerRef}>
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="greet" />
         <div className="kicker">
           <span className="dot" />
           <span>الزبدة قبل الاختبار بساعة · مراجعة الـ 80/20 الذهبية</span>

@@ -6,9 +6,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
-import { AdaptivePip } from "../common/AdaptivePip";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
+import { emitPipStudyEvent } from "../../lib/pipPrefs";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
-import type { FlxPipElementHandle } from "../../vendor/flx-pip";
 import {
   formatDurationCompact,
   getSubjectVideoGroups,
@@ -67,7 +67,6 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   onJumpToSlide,
   externalModalOpen = false,
 }) => {
-  const heroPipRef = useRef<FlxPipElementHandle | null>(null);
   const [selectedLec, setSelectedLec] = useState<string>("all");
   const [cachedBySlug, setCachedBySlug] = useState<Record<string, CardCacheState>>({});
   const [resumeBySlug, setResumeBySlug] = useState<Record<string, LocalVideoResumeEntry>>(() =>
@@ -276,7 +275,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
           subjectCode,
           durationSec: video.duration_sec || 0
         });
-        heroPipRef.current?.triggerCelebrate();
+        emitPipStudyEvent({ kind: "download-complete" });
       } catch {
         // Pause or transient error keeps all saved 256KB chunks intact in IndexedDB
       } finally {
@@ -333,21 +332,15 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
 
   return (
     <section id="pipVideosView" className="pv-view" dir="rtl" lang="ar">
-      {/* Native Studio Section Header */}
-      <div className="headline pv-headline">
+      {/* Native Studio Section Header with Free-Hover Professor Pip */}
+      <div className="headline pv-headline pip-has-free-stage">
+        <PipHeadlineStage
+          size={80}
+          initialState={downloadingSlug ? "curious" : "greet"}
+          paused={Boolean(activeModal || externalModalOpen)}
+          reactToStudyEvents={true}
+        />
         <div className="pv-head-row">
-          <div className="pv-head-pip pv-head-pip-live">
-            <AdaptivePip
-              size={76}
-              state={downloadingSlug ? "curious" : "greet"}
-              interactive={true}
-              paused={Boolean(activeModal || externalModalOpen)}
-              ariaLabel="شخصية Pip الترحيبية لقسم الفيديوهات"
-              onPipRef={(el) => {
-                heroPipRef.current = el;
-              }}
-            />
-          </div>
           <div className="pv-head-copy">
             <h1 className="pv-title">فيديوهات شرح Pip</h1>
             <p className="pv-sub">
@@ -486,7 +479,18 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
             ).length;
 
             return (
-              <article key={video.slug} className={`pv-card ${isWatched ? "is-watched" : ""}`}>
+              <article
+                key={video.slug}
+                className={`pv-card ${isWatched ? "is-watched" : ""}`}
+                onMouseEnter={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  emitPipStudyEvent({
+                    kind: "glance",
+                    dx: (r.left + r.width * 0.5) - window.innerWidth * 0.25,
+                    dy: Math.min(220, Math.max(80, r.top - 120)),
+                  });
+                }}
+              >
                 <div className="pv-card-top">
                   {/* Clickable Static Tilted Pip */}
                   <button

@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { LightboxModal } from "../slides/LightboxModal";
 import { resolveAssetUrl } from "../../lib/dataService";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
@@ -81,7 +82,8 @@ export const LabAppendixView: React.FC<LabAppendixViewProps> = ({
 
   return (
     <div id="labView" className="lab-view">
-      <div className="def-hero lab-hero">
+      <div className="def-hero lab-hero pip-has-free-stage">
+        <PipHeadlineStage size={78} initialState="greet" />
         <div className="def-kicker">
           <span className="dot" />
           <span>ملحق معملي معزول تماماً عن النظري</span>

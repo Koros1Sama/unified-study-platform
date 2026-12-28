@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { QuestionCard } from "./QuestionCard";
 import { TwinQuestionModal } from "./TwinQuestionModal";
 import { SmartTranslateTooltip } from "../common/SmartTranslateTooltip";
@@ -968,7 +969,8 @@ export const UnifiedQuestionBankView: React.FC<UnifiedQuestionBankViewProps> = (
 
   return (
     <div id="allbankView">
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={78} initialState="greet" reactToStudyEvents={true} />
         <div className="kicker">
           <span className="dot" />
           <span>

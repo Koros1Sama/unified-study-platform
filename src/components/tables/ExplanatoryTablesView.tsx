@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { useFitTables } from "../../lib/useFitTables";
 import { matchesNormalizedTerms, sanitizeStudyHtml, stripHtmlTags } from "../../lib/textUtils";
 import type { ExplanatoryTable } from "../../types";
@@ -185,7 +186,8 @@ export const ExplanatoryTablesView: React.FC<ExplanatoryTablesViewProps> = ({
 
   return (
     <div id="tablesView" ref={containerRef}>
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="greet" />
         <div className="kicker">
           <span className="dot" />
           <span>الجداول الشارحة وجداول المقارنة الأكاديمية</span>

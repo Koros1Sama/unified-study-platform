@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { matchesNormalizedTerms } from "../../lib/textUtils";
 import type { DefinitionBank, DefinitionItem, ImportanceTier } from "../../types";
 
@@ -273,7 +274,8 @@ export const DefinitionsView: React.FC<DefinitionsViewProps> = ({
   return (
     <div id="definitionsView" className={`def-view ${flashcardMode ? "def-flashcard-mode" : ""}`}>
       {/* الترويسة الأصيلة الكانونية (.headline) المتطابقة مع السلايدات والملخص */}
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="greet" />
         <div className="kicker">
           <span className="dot" />
           <span>بنك التعاريف والمصطلحات الامتحانية</span>

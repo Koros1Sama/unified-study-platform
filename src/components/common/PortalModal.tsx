@@ -4,11 +4,14 @@
 // Optional Cloud Sync Integration · 11-Theme & Light/Dark Aware · Zero Emojis
 // ==============================================================================
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Icons } from "../icons/SvgIcons";
-import { AdaptivePip } from "./AdaptivePip";
-import type { FlxPipElementHandle } from "../../vendor/flx-pip";
+import { PipHeadlineStage } from "./PipHeadlineStage";
+import { PipQualitySettings } from "./PipQualitySettings";
+import { THEME_LIST } from "./UnifiedAppHeader";
+import { emitPipStudyEvent } from "../../lib/pipPrefs";
+import { getAllVideoResumePositions } from "../../lib/analyticsService";
 import { db } from "../../lib/db";
 import {
   buildAllGradeCourses,
@@ -33,11 +36,19 @@ import type { SubjectMeta } from "../../types";
 
 interface PortalModalProps {
   isOpen: boolean;
+  layout?: "modal" | "page";
   onClose: () => void;
+  onOpenFullHub?: () => void;
   subjects: SubjectMeta[];
   currentSubjectCode: string;
   onSelectSubject: (code: string) => void;
+  onContinueVideo?: (subjectCode: string) => void;
   onRequestSubject?: () => void;
+  onOpenOfflineModal?: () => void;
+  mode?: "dark" | "light";
+  onChangeMode?: (next: "dark" | "light") => void;
+  theme?: string;
+  onChangeTheme?: (next: string) => void;
   user?: User | null;
   syncStatus?: CloudSyncStatus;
   onOpenAuth?: () => void;
@@ -65,16 +76,25 @@ function renderSubjectIcon(iconName?: string, code?: string, pageLayout?: "slide
 
 export const PortalModal: React.FC<PortalModalProps> = ({
   isOpen,
+  layout = "modal",
   onClose,
+  onOpenFullHub,
   subjects,
   currentSubjectCode,
   onSelectSubject,
+  onContinueVideo,
   onRequestSubject,
+  onOpenOfflineModal,
+  mode = "dark",
+  onChangeMode,
+  theme = "obsidian",
+  onChangeTheme,
   user = null,
   syncStatus = "idle",
   onOpenAuth,
   onToast
 }) => {
+  const isFullPage = layout === "page";
   const [gradesState, setGradesState] = useState<GradesStoreState>(() => loadGradesStore());
   const [gpaScope, setGpaScope] = useState<GpaScope>("term2");
   const [archiveOpen, setArchiveOpen] = useState<boolean>(false);
@@ -83,7 +103,6 @@ export const PortalModal: React.FC<PortalModalProps> = ({
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
   const [liveProgressMap, setLiveProgressMap] = useState<Record<string, SubjectLiveStats>>({});
-  const portalPipRef = useRef<FlxPipElementHandle | null>(null);
 
   // إعادة قراءة الدرجات وإحصائيات التقدم الحقيقية عند فتح البوابة أو بعد المزامنة السحابية
   useEffect(() => {
@@ -116,7 +135,7 @@ export const PortalModal: React.FC<PortalModalProps> = ({
       .catch(() => null);
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isGradeSheetOpen) onClose();
+      if (!isFullPage && e.key === "Escape" && !isGradeSheetOpen) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -190,13 +209,43 @@ export const PortalModal: React.FC<PortalModalProps> = ({
         else nextGrades[courseId] = entry;
         return { ...prev, grades: nextGrades };
       });
-      if (entry && portalPipRef.current) {
-        if ((entry.total ?? 0) >= 85) portalPipRef.current.triggerCelebrate();
-        else portalPipRef.current.setState("tap");
+      if (entry) {
+        emitPipStudyEvent({ kind: (entry.total ?? 0) >= 85 ? "answer-streak" : "grade-updated" });
       }
     },
     [updateGradesStore]
   );
+
+  // Resume info for "متابعة من حيث توقفت" card in full #hub page
+  const continueContext = useMemo(() => {
+    if (!isOpen) return null;
+    const activeSub = subjects.find((s) => s.code === currentSubjectCode) || null;
+    let lastPageRef = "";
+    if (activeSub) {
+      try {
+        lastPageRef = localStorage.getItem(`unified_last_page_${activeSub.code}`) || "";
+      } catch {
+        lastPageRef = "";
+      }
+    }
+    const videoMap = getAllVideoResumePositions();
+    const recentVideo =
+      Object.entries(videoMap)
+        .map(([slug, entry]) => {
+          const pct =
+            entry && entry.durationSec > 0
+              ? Math.min(100, Math.round((entry.maxSec / entry.durationSec) * 100))
+              : 0;
+          const prefix = slug.split("-")[0]?.toLowerCase() || "";
+          return { slug, pct, subjectCode: prefix, updatedAt: entry?.updatedAt || 0 };
+        })
+        .filter((v) => v.pct > 3 && v.pct < 98)
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+    const videoSub = recentVideo
+      ? subjects.find((s) => s.code.toLowerCase() === recentVideo.subjectCode) || null
+      : null;
+    return { activeSub, lastPageRef, recentVideo, videoSub };
+  }, [isOpen, subjects, currentSubjectCode]);
 
   const handleAddCustomCourse = useCallback(
     (course: Omit<CustomGradeCourse, "id">) => {
@@ -533,70 +582,140 @@ export const PortalModal: React.FC<PortalModalProps> = ({
     );
   };
 
-  return (
-    <>
-      <div
-        id="portalModal"
-        className="usp-hub-overlay"
-        role="dialog"
-        aria-modal="true"
-        aria-label="بوابة المقررات الشاملة وحاسبة المعدل"
-        onClick={onClose}
-      >
-        <div className="usp-hub-shell" onClick={(e) => e.stopPropagation()}>
-          {/* شريط الإغلاق العلوي السريع */}
-          <div className="usp-hub-topbar">
-            <div className="usp-hub-kicker">
-              <span className="dot" />
-              <span>المستوى الثالث · علوم الحاسب · الفصل الدراسي الثاني</span>
-            </div>
-            <div className="usp-hub-top-actions">
-              {onOpenAuth && (
-                <button
-                  type="button"
-                  className={`btn btn-sm usp-hub-auth-btn ${user ? "is-logged" : ""}`}
-                  onClick={() => onOpenAuth()}
-                >
-                  {user ? <Icons.CloudCheck size={14} /> : <Icons.Cloud size={14} />}
-                  <span>
-                    {user
-                      ? `${getUserDisplayName(user)}${syncStatus === "syncing" ? " · مزامنة..." : ""}`
-                      : "تسجيل الدخول للمزامنة"}
-                  </span>
-                </button>
-              )}
+  const shellContent = (
+    <div
+      className={`usp-hub-shell ${isFullPage ? "is-full-page" : ""}`}
+      onClick={isFullPage ? undefined : (e) => e.stopPropagation()}
+    >
+      {/* شريط التحكم العلوي السريع */}
+      <div className="usp-hub-topbar">
+        <div className="usp-hub-kicker">
+          <span className="dot" />
+          <span>المستوى الثالث · علوم الحاسب · الفصل الدراسي الثاني</span>
+        </div>
+        <div className="usp-hub-top-actions">
+          {!isFullPage && onOpenFullHub && (
+            <button
+              type="button"
+              className="btn btn-sm usp-hub-full-btn"
+              onClick={() => onOpenFullHub()}
+              title="فتح صفحة البوابة الكاملة مع لوحة التفضيلات والمتابعة (#hub)"
+            >
+              <Icons.Maximize size={13} />
+              <span>فتح البوابة كاملة</span>
+            </button>
+          )}
+          {isFullPage && onOpenOfflineModal && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onOpenOfflineModal()}
+            >
+              <Icons.Download size={14} />
+              <span>إدارة الأوفلاين</span>
+            </button>
+          )}
+          {onOpenAuth && (
+            <button
+              type="button"
+              className={`btn btn-sm usp-hub-auth-btn ${user ? "is-logged" : ""}`}
+              onClick={() => onOpenAuth()}
+            >
+              {user ? <Icons.CloudCheck size={14} /> : <Icons.Cloud size={14} />}
+              <span>
+                {user
+                  ? `${getUserDisplayName(user)}${syncStatus === "syncing" ? " · مزامنة..." : ""}`
+                  : "تسجيل الدخول للمزامنة"}
+              </span>
+            </button>
+          )}
+          {isFullPage ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={onClose}
+              title="العودة للمقرر المفتوح"
+            >
+              <span>متابعة المذاكرة</span>
+              <Icons.ArrowLeft size={14} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
+              onClick={onClose}
+              aria-label="إغلاق البوابة"
+              title="العودة للمقرر الحالي (Esc)"
+            >
+              <Icons.Cross size={18} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── الترويسة والإحصائيات الحية مع الأستاذ Pip الحر (قبعة التخرج + رمي حر) ── */}
+      <header className="usp-hub-hero pip-has-free-stage">
+        <PipHeadlineStage
+          size={86}
+          initialState="greet"
+          paused={!isOpen || isGradeSheetOpen}
+          ignoreBackgroundPause={!isFullPage}
+          reactToStudyEvents={true}
+        />
+        <h1>
+          بوابة <b>CS3</b> الدراسية الشاملة
+        </h1>
+        <p>
+          مواد الفصل الثاني النشطة في الصدارة مع حاسبة المعدل والدرجات، والأستاذ Pip يرافقك في المراجعة والشروحات.
+        </p>
+
+        {/* شريط المتابعة السريع (في صفحة البوابة الكاملة #hub) */}
+        {isFullPage && continueContext && (continueContext.activeSub || continueContext.recentVideo) && (
+          <div className="usp-hub-continue-row" data-pip-obstacle="true">
+            {continueContext.activeSub && (
               <button
                 type="button"
-                className="btn btn-icon btn-sm"
-                onClick={onClose}
-                aria-label="إغلاق البوابة"
-                title="العودة للمقرر الحالي (Esc)"
-              >
-                <Icons.Cross size={18} />
-              </button>
-            </div>
-          </div>
-
-          {/* ── الترويسة والإحصائيات الحية (مستوحاة ومطوّرة من بوابة CS3) ── */}
-          <header className="usp-hub-hero">
-            <div className="usp-hub-emblem usp-hub-pip-emblem">
-              <AdaptivePip
-                size={84}
-                state="greet"
-                interactive={true}
-                paused={!isOpen || isGradeSheetOpen}
-                ariaLabel="شخصية Pip الترحيبية في بوابة المقررات"
-                onPipRef={(el) => {
-                  portalPipRef.current = el;
+                className="usp-hub-continue-card"
+                onClick={() => {
+                  onSelectSubject(continueContext.activeSub!.code);
+                  onClose();
                 }}
-              />
-            </div>
-            <h1>
-              بوابة <b>CS3</b> الدراسية الشاملة
-            </h1>
-            <p>
-              مواد الفصل الثاني النشطة في الصدارة مع حاسبة المعدل والدرجات، وأرشيف منظم لمواد الفصل الأول للمراجعة وقت الحاجة.
-            </p>
+              >
+                <span className="usp-hc-ic">
+                  <Icons.BookOpen size={17} />
+                </span>
+                <span className="usp-hc-copy">
+                  <small>متابعة من حيث توقفت</small>
+                  <strong>{continueContext.activeSub.name_ar}</strong>
+                  {continueContext.lastPageRef && (
+                    <span>آخر شريحة: <bdi dir="ltr">{continueContext.lastPageRef}</bdi></span>
+                  )}
+                </span>
+                <Icons.ArrowLeft size={15} />
+              </button>
+            )}
+            {continueContext.recentVideo && continueContext.videoSub && onContinueVideo && (
+              <button
+                type="button"
+                className="usp-hub-continue-card is-video"
+                onClick={() => {
+                  onContinueVideo(continueContext.videoSub!.code);
+                  onClose();
+                }}
+              >
+                <span className="usp-hc-ic">
+                  <Icons.Video size={17} />
+                </span>
+                <span className="usp-hc-copy">
+                  <small>إكمال شرح Pip ({continueContext.recentVideo.pct}%)</small>
+                  <strong>{continueContext.videoSub.name_ar}</strong>
+                  <span><bdi dir="ltr">{continueContext.recentVideo.slug}</bdi></span>
+                </span>
+                <Icons.Play size={14} />
+              </button>
+            )}
+          </div>
+        )}
 
             <div className="usp-hub-topline">
               <div className="usp-hub-ring-wrap">
@@ -938,8 +1057,80 @@ export const PortalModal: React.FC<PortalModalProps> = ({
               </div>
             )}
           </section>
+
+          {/* ── لوحة التفضيلات السريعة (تظهر داخل صفحة البوابة الكاملة #hub فقط) ── */}
+          {isFullPage && onChangeMode && onChangeTheme && (
+            <section className="usp-hub-prefs-panel" aria-label="التفضيلات السريعة وإعدادات Pip">
+              <div className="usp-hub-prefs-head">
+                <Icons.Settings size={17} />
+                <h3>تفضيلات المنصة وشخصية Pip</h3>
+              </div>
+
+              <div className="usp-hub-prefs-grid">
+                <div className="setgroup">
+                  <div className="setlabel">
+                    <Icons.Sun size={15} />
+                    <span>الإضاءة والثيمات</span>
+                  </div>
+                  <div className="setopts" style={{ marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      className={`set-opt ${mode === "dark" ? "on" : ""}`}
+                      onClick={() => onChangeMode("dark")}
+                    >
+                      <Icons.Moon size={14} />
+                      <span>مسائي</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`set-opt ${mode === "light" ? "on" : ""}`}
+                      onClick={() => onChangeMode("light")}
+                    >
+                      <Icons.Sun size={14} />
+                      <span>نهاري</span>
+                    </button>
+                  </div>
+                  <div className="setopts">
+                    {THEME_LIST.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`set-opt ${theme === t.id ? "on" : ""}`}
+                        data-t={t.id}
+                        onClick={() => onChangeTheme(t.id)}
+                      >
+                        <span className="tdot" data-t={t.id} />
+                        <span>{t.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <PipQualitySettings />
+              </div>
+            </section>
+          )}
         </div>
-      </div>
+  );
+
+  return (
+    <>
+      {isFullPage ? (
+        <main id="hubPage" className="usp-hub-page" dir="rtl" lang="ar" aria-label="البوابة الرئيسية للمقررات">
+          {shellContent}
+        </main>
+      ) : (
+        <div
+          id="portalModal"
+          className="usp-hub-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="بوابة المقررات الشاملة وحاسبة المعدل"
+          onClick={onClose}
+        >
+          {shellContent}
+        </div>
+      )}
 
       {/* نافذة كشف الدرجات الكامل */}
       <GradeSheetModal

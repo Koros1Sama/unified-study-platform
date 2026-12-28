@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { PipHeadlineStage } from "../common/PipHeadlineStage";
 import { LectureSourceBar } from "../common/LectureSourceBar";
 import { useFitTables } from "../../lib/useFitTables";
 import { matchesNormalizedTerms, sanitizeStudyHtml } from "../../lib/textUtils";
@@ -253,7 +254,8 @@ export const TheoreticalSummaryView: React.FC<TheoreticalSummaryViewProps> = ({
 
   return (
     <div id="summaryView" ref={containerRef}>
-      <div className="headline">
+      <div className="headline pip-has-free-stage">
+        <PipHeadlineStage size={76} initialState="greet" />
         <div className="kicker">
           <span className="dot" />
           <span>الملخص النظري الشامل</span>
