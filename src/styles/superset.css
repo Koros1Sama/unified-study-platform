@@ -10148,49 +10148,296 @@ html[data-mode="light"] .pv-series-badge {
 }
 
 /* ==============================================================================
-   80% Genuine-Watch Appreciation Modal & Unlocked VIP Feedback Banner
+   80% Genuine-Watch Appreciation Modal · Celebratory GPU Effects & Transitions
    ============================================================================== */
 .usp-vip-overlay {
   z-index: 2700;
+  opacity: 0;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.usp-vip-overlay.is-open {
+  opacity: 1;
+}
+.usp-vip-overlay.is-closing {
+  opacity: 0;
+  transition: opacity 0.2s ease-in;
+}
+
 .usp-vip-modal {
-  width: min(540px, 94vw);
-  max-height: 90dvh;
+  position: relative;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 20px;
+  width: min(550px, 94vw);
+  max-height: 90dvh;
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--ln));
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  border: 1px solid color-mix(in srgb, var(--ok) 52%, var(--ln));
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.58),
+    0 0 0 1px color-mix(in srgb, var(--ok) 22%, transparent) inset;
+  opacity: 0;
+  transform: translateY(26px) scale(0.92);
+  transition:
+    transform 0.44s cubic-bezier(0.22, 1.15, 0.36, 1),
+    opacity 0.28s ease-out;
+  isolation: isolate;
 }
+.usp-vip-modal.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.usp-vip-modal.is-closing {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+  transition:
+    transform 0.2s ease-in,
+    opacity 0.18s ease-in;
+}
+
+/* Soft Ambient Header Aurora */
+.usp-vip-aurora {
+  position: absolute;
+  inset-block-start: -48px;
+  inset-inline: -24px;
+  height: 170px;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60% 90% at 82% 22%, color-mix(in srgb, var(--ok) 24%, transparent), transparent 72%),
+    radial-gradient(55% 85% at 22% 16%, rgba(56, 189, 248, 0.16), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.6s ease 0.1s;
+}
+.usp-vip-modal.is-open .usp-vip-aurora {
+  opacity: 1;
+}
+html[data-mode="light"] .usp-vip-aurora {
+  background:
+    radial-gradient(60% 90% at 82% 22%, rgba(16, 185, 129, 0.14), transparent 72%),
+    radial-gradient(55% 85% at 22% 16%, rgba(2, 132, 199, 0.10), transparent 70%);
+}
+
+/* One-Shot Diagonal Glass Sheen Sweep */
+.usp-vip-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.usp-vip-sheen::after {
+  content: "";
+  position: absolute;
+  inset-block: -30%;
+  width: 48%;
+  inset-inline-start: -70%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.06) 55%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  opacity: 0;
+}
+.usp-vip-modal.is-open .usp-vip-sheen::after {
+  animation: uspVipSheenSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+}
+@keyframes uspVipSheenSweep {
+  0% {
+    inset-inline-start: -65%;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    inset-inline-start: 135%;
+    opacity: 0;
+  }
+}
+
+/* One-Shot Geometric Sparkle Burst */
+.usp-vip-burst {
+  position: absolute;
+  top: 56px;
+  inset-inline-start: 56px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.usp-vip-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--sz, 7px);
+  height: var(--sz, 7px);
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.2);
+}
+.usp-vip-spark.is-dot {
+  border-radius: 50%;
+}
+.usp-vip-spark.is-diamond {
+  border-radius: 2px;
+}
+.usp-vip-spark.is-pill {
+  width: calc(var(--sz, 7px) * 1.45);
+  height: calc(var(--sz, 7px) * 0.6);
+  border-radius: 999px;
+}
+.usp-vip-spark.is-ok { background: #10b981; }
+.usp-vip-spark.is-acc { background: var(--acc); }
+.usp-vip-spark.is-sky { background: #38bdf8; }
+.usp-vip-spark.is-gold { background: #facc15; }
+
+.usp-vip-modal.is-open .usp-vip-spark {
+  animation: uspVipSparkPop 1.45s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) forwards;
+}
+@keyframes uspVipSparkPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.2) rotate(0deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(calc(var(--tx) * 0.45), calc(var(--ty) * 0.55), 0) scale(1.1) rotate(calc(var(--rot) * 0.4));
+  }
+  65% {
+    opacity: 0.92;
+    transform: translate3d(var(--tx), calc(var(--ty) + 12px), 0) scale(0.95) rotate(var(--rot));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--tx) * 1.12), calc(var(--ty) + 42px), 0) scale(0.3) rotate(calc(var(--rot) * 1.35));
+  }
+}
+
+/* Staggered Content Cascade */
+.usp-vip-stagger {
+  position: relative;
+  z-index: 2;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.38s ease-out var(--vip-d, 0ms),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--vip-d, 0ms);
+}
+.usp-vip-modal.is-open .usp-vip-stagger {
+  opacity: 1;
+  transform: translateY(0);
+}
+.usp-vip-modal.is-closing .usp-vip-stagger {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.14s ease-in, transform 0.14s ease-in;
+}
+
 .usp-vip-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.usp-vip-top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .usp-vip-hero {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 .usp-vip-pip {
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--ok) 14%, var(--sf2));
-  border: 1px solid color-mix(in srgb, var(--ok) 42%, var(--ln));
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--ok) 15%, var(--sf2));
+  border: 1.5px solid color-mix(in srgb, var(--ok) 48%, var(--ln));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ok) 22%, transparent);
+}
+.usp-vip-modal.is-open .usp-vip-pip {
+  animation: uspVipPipCelebrate 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) 0.12s both;
+}
+@keyframes uspVipPipCelebrate {
+  0% { transform: scale(0.75) rotate(-8deg); }
+  45% { transform: scale(1.1) rotate(6deg) translateY(-4px); }
+  75% { transform: scale(0.97) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.usp-vip-pip-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 20px;
+  border: 2px solid color-mix(in srgb, var(--ok) 65%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.usp-vip-modal.is-open .usp-vip-pip-pulse {
+  animation: uspVipHaloRing 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.18s 2;
+}
+@keyframes uspVipHaloRing {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+/* Animated SVG Genuine-Watch Ring */
+.usp-vip-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
+.usp-vip-ring-svg {
+  transform: rotate(-90deg);
+}
+.usp-vip-ring-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ln) 75%, transparent);
+  stroke-width: 4.5;
+}
+.usp-vip-ring-fill {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.16s;
+}
+.usp-vip-ring-num {
+  position: absolute;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--ok);
+}
+
 .usp-vip-badges {
   display: flex;
   flex-direction: column;
   gap: 5px;
   align-items: flex-start;
+  min-width: 0;
 }
 .usp-vip-pill {
   display: inline-flex;
@@ -10210,13 +10457,15 @@ html[data-mode="light"] .pv-series-badge {
   font-weight: 700;
 }
 .usp-vip-body {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .usp-vip-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.16rem;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.45;
@@ -10232,10 +10481,11 @@ html[data-mode="light"] .pv-series-badge {
   border: 1px solid var(--ln);
   border-inline-start: 4px solid var(--acc);
   border-radius: var(--r-m);
-  padding: 13px 14px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
 }
 .usp-vip-ask-head {
   display: inline-flex;
@@ -10263,20 +10513,62 @@ html[data-mode="light"] .pv-series-badge {
   }
 }
 .usp-vip-contact-btn {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 14px;
+  padding: 12px 14px;
   border-radius: var(--r-m);
   text-decoration: none;
   border: 1px solid var(--ln);
   background: var(--sf2);
   color: var(--ink);
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.usp-vip-contact-btn::after {
+  content: "";
+  position: absolute;
+  inset-block: -20%;
+  inset-inline-start: -80%;
+  width: 55%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  transition: inset-inline-start 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.usp-vip-contact-btn:hover::after {
+  inset-inline-start: 140%;
 }
 .usp-vip-contact-btn:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+}
+.usp-vip-contact-btn:active {
+  transform: translateY(0) scale(0.985);
+}
+.usp-vip-contact-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.usp-vip-contact-btn:hover .usp-vip-contact-ic {
+  transform: scale(1.08) rotate(-5deg);
 }
 .usp-vip-contact-btn.is-tg {
   border-color: rgba(56, 189, 248, 0.55);
@@ -10286,6 +10578,7 @@ html[data-mode="light"] .pv-series-badge {
 .usp-vip-contact-btn.is-tg:hover {
   border-color: #38bdf8;
   background: rgba(14, 165, 233, 0.22);
+  box-shadow: 0 8px 22px rgba(14, 165, 233, 0.22);
 }
 .usp-vip-contact-btn.is-wa {
   border-color: rgba(34, 197, 94, 0.55);
@@ -10295,6 +10588,7 @@ html[data-mode="light"] .pv-series-badge {
 .usp-vip-contact-btn.is-wa:hover {
   border-color: #22c55e;
   background: rgba(34, 197, 94, 0.22);
+  box-shadow: 0 8px 22px rgba(34, 197, 94, 0.22);
 }
 html[data-mode="light"] .usp-vip-contact-btn.is-tg {
   color: #0284c7;
@@ -10303,6 +10597,9 @@ html[data-mode="light"] .usp-vip-contact-btn.is-tg {
 html[data-mode="light"] .usp-vip-contact-btn.is-wa {
   color: #15803d;
   background: rgba(21, 128, 61, 0.08);
+}
+html[data-mode="light"] .usp-vip-contact-ic {
+  background: rgba(0, 0, 0, 0.05);
 }
 .usp-vip-contact-copy {
   flex: 1;
@@ -10322,10 +10619,30 @@ html[data-mode="light"] .usp-vip-contact-btn.is-wa {
   opacity: 0.92;
 }
 .usp-vip-footer {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: flex-end;
   padding-top: 4px;
   border-top: 1px solid var(--ln);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usp-vip-overlay,
+  .usp-vip-modal,
+  .usp-vip-stagger,
+  .usp-vip-ring-fill,
+  .usp-vip-contact-btn,
+  .usp-vip-contact-btn::after,
+  .usp-vip-contact-ic {
+    transition: none !important;
+    animation: none !important;
+  }
+  .usp-vip-burst,
+  .usp-vip-sheen,
+  .usp-vip-pip-pulse {
+    display: none !important;
+  }
 }
 
 /* Unlocked VIP Card inside PipVideosView */
