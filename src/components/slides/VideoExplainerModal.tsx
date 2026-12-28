@@ -32,6 +32,7 @@ import {
   getVideoResumePosition,
   type VideoProgressTracker,
 } from "../../lib/analyticsService";
+import { notifyVideoMilestoneCheck } from "../../lib/videoAppreciation";
 import { supabase } from "../../lib/supabase";
 
 interface VideoExplainerModalProps {
@@ -168,6 +169,29 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const authUserIdRef = useRef<string | null>(null);
   const stallAutoTimerRef = useRef<number | null>(null);
   const stallAutoRetriesRef = useRef<number>(0);
+  const endedMilestoneTimerRef = useRef<number | null>(null);
+  const wasOpenRef = useRef<boolean>(false);
+  const lastSubjectRef = useRef<string>(subjectCode);
+
+  useEffect(() => {
+    if (subjectCode) lastSubjectRef.current = subjectCode;
+  }, [subjectCode]);
+
+  // Trigger 80% genuine-watch check ONLY when modal actually closes (never when switching episodes mid-session)
+  useEffect(() => {
+    if (isOpen) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const subj = lastSubjectRef.current;
+      if (subj) {
+        // Defer one micro-turn so Effect 2 cleanup flushes local segmentsMask first
+        window.setTimeout(() => notifyVideoMilestoneCheck(subj, "closed"), 60);
+      }
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -330,6 +354,10 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
       if (stallAutoTimerRef.current !== null) {
         window.clearTimeout(stallAutoTimerRef.current);
         stallAutoTimerRef.current = null;
+      }
+      if (endedMilestoneTimerRef.current !== null) {
+        window.clearTimeout(endedMilestoneTimerRef.current);
+        endedMilestoneTimerRef.current = null;
       }
       // Page is NOT unloading on modal unmount/video switch -> use flush(false) so GH Pages fallback works 100%!
       tracker.flush(false);
@@ -1018,6 +1046,15 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                 if (video?.slug) {
                   markVideoWatched(video.slug);
                   onWatched?.(video.slug);
+                }
+                if (!nextEpisodeTarget && subjectCode) {
+                  if (endedMilestoneTimerRef.current !== null) {
+                    window.clearTimeout(endedMilestoneTimerRef.current);
+                  }
+                  endedMilestoneTimerRef.current = window.setTimeout(() => {
+                    endedMilestoneTimerRef.current = null;
+                    notifyVideoMilestoneCheck(subjectCode, "ended-final");
+                  }, 900);
                 }
               }}
               onTimeUpdate={(e) => {

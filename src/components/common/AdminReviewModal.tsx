@@ -28,6 +28,7 @@ import {
   formatDurationCompact,
   type VideoExplainerManifest
 } from "../../lib/videoExplainers";
+import { popcount20 } from "../../lib/videoAppreciation";
 
 interface AdminReviewModalProps {
   isOpen: boolean;
@@ -1056,7 +1057,9 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
 
                               {isExpanded && (
                                 <div className="usp-an-viewer-table">
-                                  {vid.viewers.map((vw) => (
+                                  {vid.viewers.map((vw) => {
+                                    const genuinePct = Math.round((popcount20(vw.segmentsMask) / 20) * 100);
+                                    return (
                                     <div key={vw.personKey} className="usp-an-viewer-item">
                                       <div className="usp-an-viewer-main">
                                         <span className="usp-an-v-name">
@@ -1066,7 +1069,12 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                                             <Icons.Laptop size={12} />
                                           )}
                                           <b>{vw.label}</b>
-                                          {vw.completed && (
+                                          {genuinePct >= 80 && (
+                                            <span className="usp-mini-tag is-ok">
+                                              حقيقي <b className="usp-num">{genuinePct}%</b>
+                                            </span>
+                                          )}
+                                          {vw.completed && genuinePct < 80 && (
                                             <span className="usp-mini-tag is-ok">مكتمل</span>
                                           )}
                                           {vw.downloaded && (
@@ -1082,10 +1090,12 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                                           <b className="usp-num" dir="ltr">
                                             {formatDurationCompact(vw.lastSec)}
                                           </b>{" "}
-                                          · شاهد فعلياً{" "}
+                                          · مشاهدة حقيقية{" "}
+                                          <b className="usp-num">{genuinePct}%</b> (
                                           <b className="usp-num" dir="ltr">
                                             {formatDurationCompact(vw.watchedSec)}
                                           </b>
+                                          )
                                         </span>
                                       </div>
 
@@ -1109,7 +1119,8 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                                         </span>
                                       </div>
                                     </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
                             </div>

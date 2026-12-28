@@ -58,6 +58,13 @@ import {
   type VideoExplainerManifest
 } from "./lib/videoExplainers";
 import { syncAnalyticsAuthSession, trackSiteVisit } from "./lib/analyticsService";
+import {
+  evaluateSubjectGenuineWatch,
+  hasSeenAppreciationForSubject,
+  markAppreciationSeenForSubject,
+  type SubjectGenuineWatchSummary
+} from "./lib/videoAppreciation";
+import { VideoAppreciationModal } from "./components/slides/VideoAppreciationModal";
 import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
 import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
 import { ExplanatoryTablesView } from "./components/tables/ExplanatoryTablesView";
@@ -111,6 +118,10 @@ export const App: React.FC = () => {
   const [videoManifest, setVideoManifest] = useState<VideoExplainerManifest | null>(null);
   const [videoManifestLoaded, setVideoManifestLoaded] = useState(false);
   const [userProgress, setUserProgress] = useState<UserStudyProgress | null>(null);
+  const [appreciationPrompt, setAppreciationPrompt] = useState<{
+    subjectName: string;
+    summary: SubjectGenuineWatchSummary;
+  } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -285,6 +296,31 @@ export const App: React.FC = () => {
       }
     }, isSlowNet ? 4800 : 2500);
   }, [authUser]);
+
+  // رسالة الشكر الخاصة لمن أكمل >= 80% من فيديوهات المادة بمشاهدة حقيقية (تظهر مرة واحدة لكل مادة بدون إزعاج)
+  useEffect(() => {
+    if (!videoManifest) return;
+    const onMilestoneCheck = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ subjectCode?: string; reason?: string }>).detail;
+      const targetCode = (detail?.subjectCode || currentSubjectCode || "").trim().toLowerCase();
+      if (!targetCode || hasSeenAppreciationForSubject(targetCode)) return;
+
+      const summary = evaluateSubjectGenuineWatch(videoManifest, targetCode);
+      if (!summary.qualified) return;
+
+      markAppreciationSeenForSubject(targetCode);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      const matchedSub = subjects.find((s) => s.code.toLowerCase() === targetCode);
+      setAppreciationPrompt({
+        subjectName: matchedSub?.name_ar || targetCode.toUpperCase(),
+        summary
+      });
+    };
+    window.addEventListener("usp-video-milestone-check", onMilestoneCheck);
+    return () => window.removeEventListener("usp-video-milestone-check", onMilestoneCheck);
+  }, [videoManifest, currentSubjectCode, subjects]);
 
   // تسجيل زيارة فريدة واحدة للموقع بعد حسم حالة الجلسة (يمنع تماماً سباق v: مع u:!)
   useEffect(() => {
@@ -2254,6 +2290,14 @@ export const App: React.FC = () => {
         onOpenGuide={openGuideModal}
         isIos={isIos}
         isDesktop={isDesktop}
+      />
+
+      {/* نافذة الشكر الخاصة لمن شاهد >= 80% من شروحات المادة بمشاهدة حقيقية */}
+      <VideoAppreciationModal
+        isOpen={Boolean(appreciationPrompt)}
+        subjectName={appreciationPrompt?.subjectName || ""}
+        summary={appreciationPrompt?.summary || null}
+        onClose={() => setAppreciationPrompt(null)}
       />
 
       {/* نافذة دليل تثبيت تطبيق المنصة (PWA) للابتوب والجوال */}

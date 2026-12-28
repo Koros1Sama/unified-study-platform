@@ -30,6 +30,11 @@ import {
   recordVideoDownloaded,
   type LocalVideoResumeEntry,
 } from "../../lib/analyticsService";
+import {
+  buildOwnerFeedbackLinks,
+  evaluateSubjectGenuineWatch,
+  OWNER_CONTACT,
+} from "../../lib/videoAppreciation";
 import { VideoExplainerModal } from "./VideoExplainerModal";
 import type { Lecture } from "../../types";
 
@@ -311,6 +316,14 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
     () => Object.values(cachedBySlug).reduce((acc, s) => acc + (s.downloadedBytes || 0), 0),
     [cachedBySlug]
   );
+  const genuineWatch = useMemo(
+    () => evaluateSubjectGenuineWatch(manifest, subjectCode),
+    [manifest, subjectCode, resumeBySlug]
+  );
+  const feedbackLinks = useMemo(
+    () => buildOwnerFeedbackLinks(subjectName, genuineWatch.overallGenuinePct),
+    [subjectName, genuineWatch.overallGenuinePct]
+  );
 
   return (
     <section id="pipVideosView" className="pv-view" dir="rtl" lang="ar">
@@ -352,6 +365,45 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Permanent Subtle VIP Appreciation Card once student genuinely reaches >= 80% */}
+      {genuineWatch.qualified && (
+        <div className="pv-vip-banner" role="region" aria-label="رسالة شكر خاصة وملاحظات التحسين">
+          <div className="pv-vip-banner-copy">
+            <div className="pv-vip-banner-head">
+              <span className="usp-vip-pill">
+                <Icons.Heart size={12} />
+                <span>شكراً لمتابعتك الحقيقية ({genuineWatch.overallGenuinePct}%)</span>
+              </span>
+            </div>
+            <p>
+              نتمنى لك كل الاستفادة والتوفيق في اختبار {subjectName}! لأنك شاهدت أكثر من 80% من
+              شروحات المادة بتركيز، يسعدنا رأيك الصريح أو إبلاغنا بأي صعوبة أو ثغرة في الشرح عبر
+              تيليجرام أو واتساب:
+            </p>
+          </div>
+          <div className="pv-vip-banner-actions">
+            <a
+              href={feedbackLinks.telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pv-vip-link is-tg"
+            >
+              <Icons.Telegram size={15} />
+              <span>تيليجرام (<bdi dir="ltr">@{OWNER_CONTACT.telegramUsername}</bdi>)</span>
+            </a>
+            <a
+              href={feedbackLinks.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pv-vip-link is-wa"
+            >
+              <Icons.WhatsApp size={15} />
+              <span>واتساب (<bdi dir="ltr">{OWNER_CONTACT.whatsappDisplay}</bdi>)</span>
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* Lecture Filter Strip (shown only when videos span multiple lectures) */}
       {availableLectures.length > 1 && (

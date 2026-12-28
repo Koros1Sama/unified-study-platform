@@ -10146,3 +10146,242 @@ html[data-mode="light"] .pv-series-badge {
   font-size: 0.7rem;
   color: var(--ink-m);
 }
+
+/* ==============================================================================
+   80% Genuine-Watch Appreciation Modal & Unlocked VIP Feedback Banner
+   ============================================================================== */
+.usp-vip-overlay {
+  z-index: 2700;
+}
+.usp-vip-modal {
+  width: min(540px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--ln));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+.usp-vip-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.usp-vip-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.usp-vip-pip {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ok) 14%, var(--sf2));
+  border: 1px solid color-mix(in srgb, var(--ok) 42%, var(--ln));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.usp-vip-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+}
+.usp-vip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ok) 16%, var(--sf2));
+  border: 1px solid color-mix(in srgb, var(--ok) 48%, var(--ln));
+  color: var(--ok);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.usp-vip-stat {
+  font-size: 0.76rem;
+  color: var(--ink-m);
+  font-weight: 700;
+}
+.usp-vip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.usp-vip-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.usp-vip-text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink);
+  line-height: 1.75;
+}
+.usp-vip-ask-box {
+  background: var(--sf2);
+  border: 1px solid var(--ln);
+  border-inline-start: 4px solid var(--acc);
+  border-radius: var(--r-m);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.usp-vip-ask-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--acc);
+}
+.usp-vip-ask-text {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--ink-m);
+  line-height: 1.72;
+}
+.usp-vip-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+@media (max-width: 520px) {
+  .usp-vip-contact-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.usp-vip-contact-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--r-m);
+  text-decoration: none;
+  border: 1px solid var(--ln);
+  background: var(--sf2);
+  color: var(--ink);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.usp-vip-contact-btn:hover {
+  transform: translateY(-1px);
+}
+.usp-vip-contact-btn.is-tg {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 165, 233, 0.13);
+  color: #38bdf8;
+}
+.usp-vip-contact-btn.is-tg:hover {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
+}
+.usp-vip-contact-btn.is-wa {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.13);
+  color: #22c55e;
+}
+.usp-vip-contact-btn.is-wa:hover {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.22);
+}
+html[data-mode="light"] .usp-vip-contact-btn.is-tg {
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.08);
+}
+html[data-mode="light"] .usp-vip-contact-btn.is-wa {
+  color: #15803d;
+  background: rgba(21, 128, 61, 0.08);
+}
+.usp-vip-contact-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: start;
+}
+.usp-vip-contact-copy strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.usp-vip-contact-copy small {
+  font-family: var(--fm);
+  font-size: 0.74rem;
+  opacity: 0.92;
+}
+.usp-vip-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--ln);
+}
+
+/* Unlocked VIP Card inside PipVideosView */
+.pv-vip-banner {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--ok) 8%, var(--sf2));
+  border: 1px solid color-mix(in srgb, var(--ok) 42%, var(--ln));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pv-vip-banner-copy {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pv-vip-banner-copy p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.pv-vip-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pv-vip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--r-s);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1px solid var(--ln);
+}
+.pv-vip-link.is-tg {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(14, 165, 233, 0.12);
+}
+.pv-vip-link.is-wa {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.12);
+}
+html[data-mode="light"] .pv-vip-link.is-tg {
+  color: #0284c7;
+}
+html[data-mode="light"] .pv-vip-link.is-wa {
+  color: #15803d;
+}

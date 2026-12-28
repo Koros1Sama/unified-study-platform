@@ -19,12 +19,17 @@ import {
   type LocalVideoResumeEntry
 } from "./analyticsService";
 import { getWatchedVideos, markVideoWatched } from "./videoExplainers";
+import {
+  getAppreciationSeenSubjects,
+  writeAppreciationSeenSubjects
+} from "./videoAppreciation";
 import type { UserStudyProgress } from "../types";
 
 export interface CloudSyncPayload extends FullProgressBackup {
   grades_store?: GradesStoreState;
   watched_videos?: string[];
   video_resume?: Record<string, LocalVideoResumeEntry>;
+  appreciation_shown?: string[];
 }
 
 export type CloudSyncStatus = "idle" | "syncing" | "synced" | "offline" | "error";
@@ -202,6 +207,7 @@ function mergeCloudPayloads(
   const mergedGrades = mergeGradesStore(localGrades, remote.grades_store);
   const mergedWatchedVideos = mergeStringArrays(local.watched_videos, remote.watched_videos);
   const mergedVideoResume = mergeVideoResumeMaps(local.video_resume, remote.video_resume);
+  const mergedAppreciation = mergeStringArrays(local.appreciation_shown, remote.appreciation_shown);
 
   return {
     backup_version: 5,
@@ -211,7 +217,8 @@ function mergeCloudPayloads(
     preferences,
     grades_store: mergedGrades,
     watched_videos: mergedWatchedVideos,
-    video_resume: mergedVideoResume
+    video_resume: mergedVideoResume,
+    appreciation_shown: mergedAppreciation
   };
 }
 
@@ -255,7 +262,8 @@ export const AuthSyncService = {
       backup_version: 5,
       grades_store: gradesStore,
       watched_videos: Array.from(getWatchedVideos()),
-      video_resume: getAllVideoResumePositions()
+      video_resume: getAllVideoResumePositions(),
+      appreciation_shown: getAppreciationSeenSubjects()
     };
   },
 
@@ -334,6 +342,9 @@ export const AuthSyncService = {
     }
     if (merged.video_resume) {
       writeAllVideoResumePositions(merged.video_resume);
+    }
+    if (Array.isArray(merged.appreciation_shown)) {
+      writeAppreciationSeenSubjects(merged.appreciation_shown);
     }
 
     // رفع النسخة المدمجة للسحابة لضمان تطابق جميع الأجهزة
