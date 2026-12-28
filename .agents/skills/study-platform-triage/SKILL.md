@@ -19,8 +19,8 @@ description: Read, triage, verify, and fix student bug reports (translation, exp
 
 ## Canonical Data Source Map (Avoid Overwriting Fixes!)
 Before editing ANY subject's content (`questions`, `slides`, `summary`, `tables`, `definitions`, `emergency`, `patterns`), check which source pipeline owns that subject:
-- **Upstream Viewer-Backed Subjects (`toc`, `rm`, `sec`, `se`, `pm`):** Sibling folder `d:\College\Viewers\<DIR>\data\*.js` exists locally! Edit the upstream `{ID}_Viewer/data/*.js` file first, then run `npm run build:data` (editing `public/data/{code}/bundle.json` directly would be overwritten by `build:data` locally!).
-- **Direct `bundle.json` Subjects (`phy`, and all new Term 2 subjects built directly):** No upstream `{ID}_Viewer` folder exists. Edit `public/data/{code}/bundle.json` directly, then run `npm run build:data` (which preserves your content and auto-syncs `meta` counts, `bundle_version`, `twin_group_id`, `similarity_order`, and `subjects.json`).
+- **Upstream Viewer-Backed Subjects (`toc`, `rm`, `sec`, `se`, `pm`):** Sibling folder `d:\College\Viewers\<DIR>\data\*.js` exists locally! Edit the upstream `{ID}_Viewer/data/*.js` file first, then run `npm run build:data` (editing `public/data/{code}/bundle.json` directly would be overwritten by `build:data` locally!). Note: `pm` is `arabic_only: true` (`source_language: "ar"`), so do not expect `.ar.webp` or `words.json` translations for it.
+- **Direct `bundle.json` Subjects (`phy`, `mad`, `comp`, `cg`, and all new Term 2 subjects built directly):** No upstream `{ID}_Viewer` folder exists. Edit `public/data/{code}/bundle.json` directly, then run `npm run build:data` (which preserves your content and auto-syncs `meta` counts, `bundle_version`, `twin_group_id`, `similarity_order`, and `subjects.json`).
 - **Mandatory IndexedDB Cache Busting:** Whenever you modify content in ANY existing subject, **bump `BUNDLE_VERSION`** in `scripts/build-bundles.mjs` (and run `npm run build:data`) so returning students' IndexedDB caches actually refresh! Also bump `CORE`/`RUNTIME` in `public/sw.js` on UI/code changes.
 
 ---
