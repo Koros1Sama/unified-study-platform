@@ -1,0 +1,50 @@
+name: Cloud Videos R2 Sync & CORS Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        description: "Subject code filter (leave empty for all, e.g. cg, alg, pm, phy)"
+        required: false
+        default: ""
+      force:
+        description: "Force re-upload even when ETag/size matches"
+        type: boolean
+        default: false
+
+concurrency:
+  group: "r2-videos-pipeline"
+  cancel-in-progress: false
+
+jobs:
+  sync-videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install boto3
+        run: python -m pip install --quiet "boto3>=1.34.0"
+
+      - name: Sync videos & captions to Cloudflare R2 + verify Range/CORS
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+        run: |
+          ARGS=(--verify-public)
+          if [ -n "${{ inputs.subject }}" ]; then
+            ARGS+=(--subject "${{ inputs.subject }}")
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS+=(--force)
+          fi
+          python scripts/sync_videos_r2.py "${ARGS[@]}"

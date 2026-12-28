@@ -14,6 +14,7 @@ import {
   getSubjectVideoGroups,
   getVideoBySlug,
   getWatchedVideos,
+  resolveVideoFallbackUrl,
   resolveVideoUrl,
   type SlideVideoEntry,
   type VideoExplainerManifest,
@@ -253,8 +254,10 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
       setDownloadSpeedKBps(null);
 
       try {
+        const fallbackUrl = resolveVideoFallbackUrl(video.video_url, video);
         await downloadVideoResumable({
           url,
+          fallbackUrl: fallbackUrl && fallbackUrl !== url ? fallbackUrl : undefined,
           expectedBytes: Math.round((video.size_mb || 0) * 1024 * 1024),
           signal: ctrl.signal,
           onProgress: (p) => {

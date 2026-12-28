@@ -3,7 +3,7 @@
 // Zero-Overhead Manifest Loader · Lazy On-Demand Kinetic Captions (~2 KB gzipped)
 // ==============================================================================
 
-import { resolveLocalAssetUrl } from "./dataService";
+import { getSlidesCdnUrl, resolveLocalAssetUrl } from "./dataService";
 
 export interface VideoReference {
   slug: string;
@@ -108,15 +108,42 @@ export function getVideoVersionToken(video?: Pick<SlideVideoEntry, "duration_sec
   return dur > 0 || Number(sz) > 0 ? `${dur}-${sz}` : "";
 }
 
-export function resolveVideoUrl(
+function appendVideoVersion(
+  base: string,
+  video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null
+): string {
+  const ver = getVideoVersionToken(video);
+  if (!ver || /^(data:|blob:)/i.test(base) || /[?&]v=/.test(base)) return base;
+  return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(ver)}`;
+}
+
+export function resolveVideoFallbackUrl(
   url?: string,
   video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null
 ): string {
   if (!url) return "";
   const base = /^(https?:|\/\/|data:|blob:)/i.test(url) ? url : resolveLocalAssetUrl(url);
-  const ver = getVideoVersionToken(video);
-  if (!ver || /^(data:|blob:)/i.test(base) || /[?&]v=/.test(base)) return base;
-  return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(ver)}`;
+  return appendVideoVersion(base, video);
+}
+
+export function resolveVideoUrl(
+  url?: string,
+  video?: Pick<SlideVideoEntry, "duration_sec" | "size_mb"> | null
+): string {
+  if (!url) return "";
+  if (/^(https?:|\/\/|data:|blob:)/i.test(url)) {
+    return appendVideoVersion(url, video);
+  }
+  const cleanPath = url.replace(/^\/+/, "");
+  const cdnUrl = getSlidesCdnUrl();
+  if (
+    cdnUrl &&
+    cleanPath.startsWith("videos/") &&
+    cleanPath !== "videos/manifest.json"
+  ) {
+    return appendVideoVersion(`${cdnUrl}/${cleanPath}`, video);
+  }
+  return appendVideoVersion(resolveLocalAssetUrl(cleanPath), video);
 }
 
 export function loadVideoExplainerManifest(
@@ -241,6 +268,23 @@ export function getSubjectVideoGroups(
   return groups;
 }
 
+async function fetchCaptionTrack(url: string): Promise<KineticCaptionTrack | null> {
+  const isCrossOrigin =
+    typeof window !== "undefined" &&
+    /^https?:/i.test(url) &&
+    new URL(url, window.location.href).origin !== window.location.origin;
+
+  const res = await fetch(
+    url,
+    isCrossOrigin ? { mode: "cors", credentials: "omit" } : undefined
+  );
+  if (!res.ok) return null;
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  if (ct.includes("text/html")) return null;
+  const data = (await res.json()) as KineticCaptionTrack;
+  return data && Array.isArray(data.cues) ? data : null;
+}
+
 /**
  * Lazily fetches the tiny (~2-3 KB gzipped) word-timed captions JSON ONLY when
  * the user turns captions ON — zero bandwidth overhead when captions remain off.
@@ -256,19 +300,29 @@ export async function loadKineticCaptions(
   if (hit) return hit;
 
   try {
-    const res = await fetch(resolved);
-    if (!res.ok) return null;
-    const ct = (res.headers.get("content-type") || "").toLowerCase();
-    if (ct.includes("text/html")) return null;
-    const data = (await res.json()) as KineticCaptionTrack;
-    if (data && Array.isArray(data.cues)) {
-      captionsCache.set(resolved, data);
-      return data;
+    const primary = await fetchCaptionTrack(resolved);
+    if (primary) {
+      captionsCache.set(resolved, primary);
+      return primary;
     }
-    return null;
   } catch {
-    return null;
+    // Fall through to local fallback when R2 CDN is unreachable
   }
+
+  const fallback = resolveVideoFallbackUrl(captionsUrl, video);
+  if (fallback && fallback !== resolved) {
+    try {
+      const localTrack = await fetchCaptionTrack(fallback);
+      if (localTrack) {
+        captionsCache.set(resolved, localTrack);
+        return localTrack;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 export function formatDurationCompact(sec: number): string {

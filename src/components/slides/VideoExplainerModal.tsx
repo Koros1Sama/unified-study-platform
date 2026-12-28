@@ -12,6 +12,7 @@ import {
   getVideoBySlug,
   loadKineticCaptions,
   markVideoWatched,
+  resolveVideoFallbackUrl,
   resolveVideoUrl,
   type KineticCaptionCue,
   type KineticCaptionTrack,
@@ -215,6 +216,12 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const [captionsFailed, setCaptionsFailed] = useState(false);
 
   const videoSrc = useMemo(() => (video ? resolveVideoUrl(video.video_url, video) : ""), [video]);
+  const fallbackVideoSrc = useMemo(
+    () => (video ? resolveVideoFallbackUrl(video.video_url, video) : ""),
+    [video]
+  );
+  const [useLocalFallback, setUseLocalFallback] = useState(false);
+  const effectiveNetworkSrc = useLocalFallback && fallbackVideoSrc ? fallbackVideoSrc : videoSrc;
   const downloadFileName = useMemo(
     () => (video ? `${video.slug}.mp4` : "explainer.mp4"),
     [video]
@@ -243,6 +250,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     setIsStalled(false);
     setHasError(false);
     setHasEnded(false);
+    setUseLocalFallback(false);
     setRefsSheetOpen(false);
     hasAutoPlayedRef.current = false;
     stallAutoRetriesRef.current = 0;
@@ -664,7 +672,11 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
 
     try {
       const blob = await downloadVideoResumable({
-        url: videoSrc,
+        url: effectiveNetworkSrc,
+        fallbackUrl:
+          fallbackVideoSrc && fallbackVideoSrc !== effectiveNetworkSrc
+            ? fallbackVideoSrc
+            : undefined,
         expectedBytes: totalVideoBytes || Math.round((video.size_mb || 0) * 1024 * 1024),
         getPriorityByteOffset: () => {
           const el = videoRef.current;
@@ -704,7 +716,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
         setDlStatus("error");
       }
     }
-  }, [video, videoSrc, dlStatus, cachedPct, totalVideoBytes, duration, downloadFileName]);
+  }, [video, videoSrc, effectiveNetworkSrc, fallbackVideoSrc, dlStatus, cachedPct, totalVideoBytes, duration, downloadFileName]);
 
   // Keyboard shortcuts (Esc, Space/K, C captions, M mute, Left/Right seek)
   useEffect(() => {
@@ -815,7 +827,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const effectiveDuration = duration || video.duration_sec || 1;
   const progressPct = Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100));
   const currentSpeed = SPEEDS[speedIdx];
-  const activeVideoSrc = cachedBlobUrl || videoSrc;
+  const activeVideoSrc = cachedBlobUrl || effectiveNetworkSrc;
 
   // Unified download progress bar state (100% backed by shared SW+IDB 256KB chunk store!)
   const displayDlPct =
@@ -940,6 +952,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               ref={videoRef}
               className="vexp-video"
               src={cacheChecked ? activeVideoSrc : undefined}
+              crossOrigin={activeVideoSrc.startsWith("http") ? "anonymous" : undefined}
               playsInline
               preload="auto"
               onClick={handleVideoStageClick}
@@ -1066,6 +1079,16 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                 if (!isPlaying) setCurrentTime(el.currentTime);
               }}
               onError={() => {
+                if (
+                  !cachedBlobUrl &&
+                  !useLocalFallback &&
+                  fallbackVideoSrc &&
+                  fallbackVideoSrc !== videoSrc
+                ) {
+                  setUseLocalFallback(true);
+                  setIsBuffering(true);
+                  return;
+                }
                 setIsBuffering(false);
                 setIsPlaying(false);
                 setHasError(true);

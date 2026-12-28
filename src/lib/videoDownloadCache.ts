@@ -38,18 +38,23 @@ const progressListeners = new Map<string, Set<(p: VideoDownloadProgress) => void
 let sharedChannel: BroadcastChannel | null = null;
 let channelBound = false;
 
+function canonicalVideoPath(pathname: string): string {
+  const idx = pathname.indexOf("/videos/");
+  return idx >= 0 ? pathname.slice(idx) : pathname;
+}
+
 export function normalizeVideoCacheKey(url: string): { key: string; version: string } {
   try {
     const base = typeof window !== "undefined" ? window.location.href : "https://local.usp/";
     const parsed = new URL(url, base);
     return {
-      key: parsed.pathname,
+      key: canonicalVideoPath(parsed.pathname),
       version: parsed.searchParams.get("v") || ""
     };
   } catch {
     const [pathOnly, qs = ""] = String(url || "").split("?");
     const m = qs.match(/(?:^|&)v=([^&]+)/);
-    return { key: pathOnly, version: m ? decodeURIComponent(m[1]) : "" };
+    return { key: canonicalVideoPath(pathOnly), version: m ? decodeURIComponent(m[1]) : "" };
   }
 }
 
@@ -509,10 +514,18 @@ async function fetchChunkWithResilience(
     const timeoutId = window.setTimeout(() => reqCtrl.abort(), 40000);
 
     try {
+      const isCrossOrigin =
+        typeof window !== "undefined" &&
+        /^https?:/i.test(url) &&
+        new URL(url, window.location.href).origin !== window.location.origin;
+
       const res = await fetch(url, {
         headers: { Range: `bytes=${rangeStart}-${rangeEnd}` },
         cache: "default",
-        signal: reqCtrl.signal
+        signal: reqCtrl.signal,
+        ...(isCrossOrigin
+          ? { mode: "cors" as RequestMode, credentials: "omit" as RequestCredentials }
+          : {})
       });
       window.clearTimeout(timeoutId);
       signal?.removeEventListener("abort", onParentAbort);
@@ -574,13 +587,16 @@ function pickNextMissingChunk(
  */
 export async function downloadVideoResumable(options: {
   url: string;
+  fallbackUrl?: string;
   expectedBytes?: number;
   getPriorityByteOffset?: () => number;
   signal?: AbortSignal;
   onProgress?: (p: VideoDownloadProgress) => void;
 }): Promise<Blob> {
-  const { url, expectedBytes = 0, getPriorityByteOffset, signal, onProgress } = options;
+  const { url, fallbackUrl, expectedBytes = 0, getPriorityByteOffset, signal, onProgress } = options;
   const { key, version } = normalizeVideoCacheKey(url);
+  let activeUrl = url;
+  let usedFallback = false;
 
   const existingBlob = await assembleCachedVideoBlob(url);
   if (existingBlob) {
@@ -653,7 +669,7 @@ export async function downloadVideoResumable(options: {
         : rangeStart + VIDEO_CHUNK_SIZE - 1;
 
     const t0 = performance.now();
-    const res = await fetchChunkWithResilience(url, rangeStart, rangeEnd, signal, () => {
+    const notifyRetry = () => {
       const curBytes = (meta?.downloadedBytes || 0) + memFallbackBytes;
       const pct = totalBytes > 0 ? Math.min(99, Math.round((curBytes / totalBytes) * 100)) : 0;
       onProgress?.({
@@ -664,7 +680,20 @@ export async function downloadVideoResumable(options: {
         speedKBps: smoothedKBps || undefined,
         retrying: true
       });
-    });
+    };
+
+    let res: Response;
+    try {
+      res = await fetchChunkWithResilience(activeUrl, rangeStart, rangeEnd, signal, notifyRetry);
+    } catch (err) {
+      if (!signal?.aborted && !usedFallback && fallbackUrl && fallbackUrl !== activeUrl) {
+        usedFallback = true;
+        activeUrl = fallbackUrl;
+        res = await fetchChunkWithResilience(activeUrl, rangeStart, rangeEnd, signal, notifyRetry);
+      } else {
+        throw err;
+      }
+    }
 
     const swCacheTag = res.headers.get("X-USP-Cache");
 

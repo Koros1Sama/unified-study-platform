@@ -60,6 +60,26 @@ jobs:
               fi
             done
           fi
+          if [ -n "${VITE_SLIDES_CDN_URL:-}" ] && [ -d "dist/videos" ]; then
+            for SUBJ_DIR in dist/videos/*/; do
+              [ -d "$SUBJ_DIR" ] || continue
+              FIRST_MP4=$(find "$SUBJ_DIR" -type f -name '*.mp4' | sort | head -n 1 || true)
+              LAST_MP4=$(find "$SUBJ_DIR" -type f -name '*.mp4' | sort | tail -n 1 || true)
+              if [ -n "$FIRST_MP4" ]; then
+                REL_FIRST="${FIRST_MP4#dist/}"
+                REL_LAST="${LAST_MP4#dist/}"
+                PROBE_HDRS=$(curl -fsS -D - -o /dev/null -H "Origin: https://unified-study-platform.vercel.app" -H "Range: bytes=0-1023" "${VITE_SLIDES_CDN_URL%/}/${REL_FIRST}" 2>/dev/null || true)
+                if echo "$PROBE_HDRS" | grep -qi "^HTTP/.* 206" && \
+                   echo "$PROBE_HDRS" | grep -qi "^access-control-allow-origin:" && \
+                   curl -fsI "${VITE_SLIDES_CDN_URL%/}/${REL_LAST}" >/dev/null 2>&1; then
+                  echo "Verified R2 CDN serves ${SUBJ_DIR} (206 + CORS) — pruning from GitHub Pages artifact"
+                  rm -rf "$SUBJ_DIR"
+                else
+                  echo "R2 CDN not yet populated/CORS-verified for ${SUBJ_DIR} — keeping local videos in GitHub Pages bundle"
+                fi
+              fi
+            done
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

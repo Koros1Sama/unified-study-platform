@@ -6,8 +6,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v93";
-const RUNTIME = "usp-runtime-v93";
+const CORE = "usp-core-v94";
+const RUNTIME = "usp-runtime-v94";
 
 const VIDEO_DB_NAME = "usp_video_cache_v2";
 const VIDEO_DB_VERSION = 1;
@@ -45,6 +45,19 @@ function isAllowedR2SlideUrl(url) {
     url.hostname.endsWith(".r2.dev") &&
     url.pathname.includes("/slides/")
   );
+}
+
+function isAllowedR2VideoUrl(url) {
+  return (
+    url.protocol === "https:" &&
+    url.hostname.endsWith(".r2.dev") &&
+    url.pathname.includes("/videos/")
+  );
+}
+
+function normalizeVideoCachePath(pathname) {
+  const idx = pathname.indexOf("/videos/");
+  return idx >= 0 ? pathname.slice(idx) : pathname;
 }
 
 function getScopedIndexUrl() {
@@ -304,10 +317,12 @@ async function fetchRangeWithRetry(url, rangeStart, rangeEnd, retries = 2) {
     // Generous 40s timeout for 256 KB chunk so congested 10-20 KB/s Yemen links never waste partial bytes!
     const timer = setTimeout(() => ctrl.abort(), 40000);
     try {
+      const isCrossOrigin = new URL(url, self.location.href).origin !== self.location.origin;
       const res = await fetch(url, {
         headers: { Range: `bytes=${rangeStart}-${rangeEnd}` },
         cache: "default",
-        signal: ctrl.signal
+        signal: ctrl.signal,
+        ...(isCrossOrigin ? { mode: "cors", credentials: "omit" } : {})
       });
       clearTimeout(timer);
       if (res.status === 206 || res.status === 200 || res.status === 416) {
@@ -398,7 +413,7 @@ function getOrFetchChunk(fullUrl, key, version, chunkIndex, knownTotalBytes) {
 }
 
 async function handleVideoStreamRequest(req, url) {
-  const key = url.pathname;
+  const key = normalizeVideoCachePath(url.pathname);
   const version = url.searchParams.get("v") || "";
   const rangeHeader = req.headers.get("range");
 
@@ -432,6 +447,8 @@ async function handleVideoStreamRequest(req, url) {
               "Accept-Ranges": "bytes",
               "Content-Length": String(blob.size),
               "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+              "Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges, X-USP-Cache",
               "X-USP-Cache": "hit"
             }
           });
@@ -581,6 +598,8 @@ async function handleVideoStreamRequest(req, url) {
         "Content-Range": `bytes ${reqStart}-${actualEnd}/${totalBytes}`,
         "Content-Length": String(finalSlice.byteLength),
         "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges, X-USP-Cache",
         "X-USP-Cache": cacheTag
       }
     });
@@ -678,8 +697,9 @@ self.addEventListener("fetch", (e) => {
 
   const url = new URL(req.url);
   const isR2Slide = isAllowedR2SlideUrl(url);
+  const isR2Video = isAllowedR2VideoUrl(url);
 
-  if (url.origin !== self.location.origin && !isR2Slide) return;
+  if (url.origin !== self.location.origin && !isR2Slide && !isR2Video) return;
 
   if (
     url.origin === self.location.origin &&
@@ -691,28 +711,30 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 0-أ. بث وتحميل فيديوهات الشرح الموحّد (/videos/*.mp4) — 0 بايت استهلاك مكرر!
-  if (url.origin === self.location.origin && /\/videos\/.+\.mp4$/i.test(url.pathname)) {
+  // 0-أ. بث وتحميل فيديوهات الشرح الموحّد (/videos/*.mp4 محلياً أو عبر Cloudflare R2) — 0 بايت استهلاك مكرر!
+  if ((url.origin === self.location.origin || isR2Video) && /\/videos\/.+\.mp4$/i.test(url.pathname)) {
     e.respondWith(handleVideoStreamRequest(req, url));
     return;
   }
 
-  // 0-ب. ملفات الترجمة التفاعلية للفيديو (/videos/*.captions.json) — تراعي ?v= لتحديث النسخ الجديدة
-  if (url.origin === self.location.origin && /\/videos\/.+\.captions\.json$/i.test(url.pathname)) {
+  // 0-ب. ملفات الترجمة التفاعلية للفيديو (/videos/*.captions.json محلياً أو عبر R2) — تراعي ?v= لتحديث النسخ الجديدة
+  if ((url.origin === self.location.origin || isR2Video) && /\/videos\/.+\.captions\.json$/i.test(url.pathname)) {
     const isVersionedCap = url.searchParams.has("v");
+    const cacheKey = isR2Video ? req.url : req;
+    const networkReq = isR2Video ? new Request(req.url, { mode: "cors", credentials: "omit" }) : req;
     e.respondWith(
-      caches.match(req, { ignoreSearch: !isVersionedCap }).then((cached) => {
+      caches.match(cacheKey, { ignoreSearch: !isVersionedCap }).then((cached) => {
         if (cached) return cached;
-        return fetch(req)
+        return fetch(networkReq)
           .then((res) => {
-            if (res.ok && !isHtmlResponse(res)) {
+            if (res.ok && res.type !== "opaque" && !isHtmlResponse(res)) {
               const copy = res.clone();
-              caches.open(RUNTIME).then((c) => c.put(req, copy));
+              caches.open(RUNTIME).then((c) => c.put(cacheKey, copy));
             }
             return res;
           })
           .catch(async () => {
-            const fallback = await matchAnyCache(req, true);
+            const fallback = await matchAnyCache(cacheKey, true);
             return fallback || new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } });
           });
       })
