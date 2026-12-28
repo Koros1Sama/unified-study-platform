@@ -123,7 +123,14 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
   const pgRef = useRef<PipPlaygroundController | null>(null);
 
   const [inView, setInView] = useState(true);
+  const winFocusedRef = useRef<boolean>(
+    typeof document !== "undefined" && typeof document.hasFocus === "function"
+      ? document.hasFocus()
+      : true
+  );
   const [isDragging, setIsDragging] = useState(false);
+  const [layoutReady, setLayoutReady] = useState(false);
+  const wakePhysicsRef = useRef<(() => void) | null>(null);
 
   const physRef = useRef({
     rafId: 0,
@@ -143,12 +150,39 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
 
   const isActive = !paused && (ignoreBackgroundPause || !bgPaused) && !isStatic && inView;
 
+  useEffect(() => {
+    const onBlur = () => {
+      winFocusedRef.current = false;
+      setIsDragging(false);
+      if (pgRef.current && pgRef.current.dragging && pipHandleRef.current?.rig) {
+        pgRef.current.onGrabRelease(pipHandleRef.current.rig);
+      }
+      if (physRef.current.rafId) {
+        cancelAnimationFrame(physRef.current.rafId);
+        physRef.current.rafId = 0;
+      }
+    };
+    const onFocus = () => {
+      winFocusedRef.current = true;
+      if (pgRef.current?.hasActiveMotion()) {
+        wakePhysicsRef.current?.();
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
   const wakePhysics = useCallback(() => {
     const p = physRef.current;
-    if (p.rafId || !pgRef.current || !isActive) return;
+    if (p.rafId || !pgRef.current || !isActive || !winFocusedRef.current) return;
 
     const tick = (now: number) => {
       p.rafId = 0;
+      if (!winFocusedRef.current) return;
       const pg = pgRef.current;
       const pip = pipHandleRef.current;
       const wrap = actorWrapRef.current;
@@ -160,6 +194,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       const rig = pip?.rig;
       if (rig) {
         pg.step(dt, rig);
+        pip?.wake();
       }
 
       // Feed horizontal & vertical acceleration into Pip's graduation tassel pendulum!
@@ -195,6 +230,8 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     p.lastT = performance.now();
     p.rafId = requestAnimationFrame(tick);
   }, [isActive]);
+
+  wakePhysicsRef.current = wakePhysics;
 
   // Pause automatically when scrolled out of viewport (0% CPU!)
   useEffect(() => {
@@ -254,6 +291,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       const wrap = actorWrapRef.current;
       if (wrap) {
         wrap.style.transform = `translate3d(${pg.posX.toFixed(2)}px, ${pg.posY.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${pg.spinDeg.toFixed(2)}deg)`;
+        setLayoutReady(true);
       }
     };
 
@@ -333,10 +371,12 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
 
   const beginFreeGrab = (clientX: number, clientY: number, pointerId: number, el: HTMLElement) => {
     const pg = pgRef.current;
-    const rig = pipHandleRef.current?.rig;
+    const pip = pipHandleRef.current;
+    const rig = pip?.rig;
     if (!pg || !rig) return;
     const pt = toStageCoords(clientX, clientY);
-    pg.onPointerDown(pt.x, pt.y, rig);
+    pg.onGrabStart(pt.x, pt.y, rig);
+    pip?.wake();
     try {
       el.setPointerCapture(pointerId);
     } catch {
@@ -352,6 +392,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
 
     if (e.pointerType !== "touch") {
       if (e.button !== 0) return;
+      e.preventDefault();
       beginFreeGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
       return;
     }
@@ -455,6 +496,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       <div
         ref={actorWrapRef}
         className={`pip-arena-actor ${isDragging ? "is-dragging" : ""}`}
+        style={{ opacity: layoutReady ? 1 : 0, transition: "opacity 0.14s ease" }}
         onPointerDown={handleActorPointerDown}
         onPointerMove={handleActorPointerMove}
         onPointerUp={handleActorPointerEnd}
@@ -470,6 +512,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
           state={initialState}
           accessory="grad-cap"
           interactive={false}
+          eyeTrack={!isDragging}
           paused={!isActive}
           ariaLabel="الأستاذ Pip التفاعلي — اسحبه وارمِه للعب"
           onPipRef={(el) => {

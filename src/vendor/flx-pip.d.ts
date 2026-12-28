@@ -73,7 +73,7 @@ export declare class PipPlaygroundController {
   constructor();
   setLayout(bounds: PipBoundsRect, homeX: number, homeY: number, radius?: number): void;
   resetHome(): void;
-  onPointerDown(ptrX: number, ptrY: number, rig: Record<string, unknown>): void;
+  onGrabStart(ptrX: number, ptrY: number, rig: Record<string, unknown>): void;
   onPointerMove(ptrX: number, ptrY: number, rig: Record<string, unknown>): void;
   onGrabRelease(rig: Record<string, unknown>): void;
   hasActiveMotion(): boolean;

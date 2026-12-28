@@ -227,7 +227,36 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
 }) => {
   const [prefs] = usePipPrefs();
   const liveStatus = usePipLiveStatus();
+  const winFocusedRef = useRef<boolean>(
+    typeof document !== "undefined" && typeof document.hasFocus === "function"
+      ? document.hasFocus()
+      : true
+  );
   const isDisabled = paused || shouldAvoidLoadingPipEngine(prefs, liveStatus);
+
+  useEffect(() => {
+    const onBlur = () => {
+      winFocusedRef.current = false;
+      if (physRef.current.rafId) {
+        cancelAnimationFrame(physRef.current.rafId);
+        physRef.current.rafId = 0;
+      }
+      if (pgRef.current?.dragging && pipHandleRef.current?.rig) {
+        pgRef.current.onGrabRelease(pipHandleRef.current.rig);
+      }
+      setIsThrowing(false);
+    };
+    const onFocus = () => {
+      winFocusedRef.current = true;
+      syncTargetRef.current?.(0);
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   const [activeDockRef, setActiveDockRef] = useState<string | null>(null);
   const [modeKind, setModeKind] = useState<"headline" | "dock" | "corridor" | "hidden">("hidden");
@@ -324,6 +353,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       .then((mod) => {
         if (alive && !pgRef.current) {
           pgRef.current = new mod.PipPlaygroundController();
+          syncTargetRef.current?.(0);
         }
       })
       .catch(() => {});
@@ -358,6 +388,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
 
     const stepLoop = (now: number) => {
       phys.rafId = 0;
+      if (!winFocusedRef.current) return;
       const dt = Math.min(0.045, Math.max(0.004, (now - phys.lastT) * 0.001));
       phys.lastT = now;
 
@@ -371,6 +402,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
         if (headEl && pip?.rig) {
           const hr = headEl.getBoundingClientRect();
           pg.step(dt, pip.rig);
+          pip.wake();
           const ax = (pg.vx - phys.prevPgVx) / dt;
           const ay = (pg.vy - phys.prevPgVy) / dt;
           phys.prevPgVx = pg.vx;
@@ -459,7 +491,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     };
 
     const startLoop = () => {
-      if (phys.rafId) return;
+      if (phys.rafId || !winFocusedRef.current) return;
       phys.lastT = performance.now();
       phys.rafId = requestAnimationFrame(stepLoop);
     };
@@ -640,10 +672,12 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
   const startHeadlineGrab = (clientX: number, clientY: number, pointerId: number, el: HTMLElement) => {
     const headEl = containerRef.current?.querySelector<HTMLElement>("[data-pip-slides-headline]");
     const pg = pgRef.current;
-    const rig = pipHandleRef.current?.rig;
+    const pip = pipHandleRef.current;
+    const rig = pip?.rig;
     if (!headEl || !pg || !rig) return;
     const hr = headEl.getBoundingClientRect();
-    pg.onPointerDown(clientX - hr.left, clientY - hr.top, rig);
+    pg.onGrabStart(clientX - hr.left, clientY - hr.top, rig);
+    pip?.wake();
     try {
       el.setPointerCapture(pointerId);
     } catch {
@@ -659,6 +693,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     e.stopPropagation();
     if (e.pointerType !== "touch") {
       if (e.button !== 0) return;
+      e.preventDefault();
       startHeadlineGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
       return;
     }
@@ -759,6 +794,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
           state="idle"
           accessory="grad-cap"
           interactive={modeKind !== "headline"}
+          eyeTrack={!isThrowing}
           paused={!isVisibleOnScreen || paused}
           touchMode="scroll-safe"
           ariaLabel="الأستاذ Pip التفاعلي"

@@ -1111,6 +1111,13 @@ class PipRigController {
     } else if (this.state === 8) {
       tgtYaw = 10 * DEG * Math.sin(this.stateTime * 5.0) * Math.exp(-this.stateTime * 2.2);
       tgtRoll = restRoll + 9 * DEG * Math.sin(this.stateTime * 6.0) * Math.exp(-this.stateTime * 2.5);
+      if (this.ptrActive && this.ptrRestSec <= 2.4) {
+        const ux = Math.tanh(this.ptrDx / 340), uy = Math.tanh(this.ptrDy / 340);
+        tgtYaw += ux * 16 * DEG;
+        tgtPitch = restPitch - uy * 10 * DEG;
+        tgtEyeX = ux * (20 / 256);
+        tgtEyeY = -uy * (12 / 256);
+      }
       preset = this.stateTime < 0.7 ? 2 : 4;
     } else if (this.microStory.active > 0) {
       const ms = this.microStory, u = clamp(ms.t / ms.dur, 0, 1), hold = Math.sin(u * Math.PI);
@@ -3654,7 +3661,7 @@ export class FlxPipElement extends BaseHTMLElement {
   static get observedAttributes() {
     return [
       'state', 'skin', 'theme', 'size', 'fps', 'mode', 'primary', 'secondary',
-      'interactive', 'sound', 'telemetry', 'renderer', 'reduced-motion',
+      'interactive', 'eye-track', 'sound', 'telemetry', 'renderer', 'reduced-motion',
       'look-around', 'battery-saver', 'touch-mode', 'accessory'
     ];
   }
@@ -3676,6 +3683,7 @@ export class FlxPipElement extends BaseHTMLElement {
     this._emaGapMs = 16.6;
     this._lastActiveDrawT = 0;
     this._visible = true;
+    this._winFocused = (typeof document !== 'undefined' && typeof document.hasFocus === 'function') ? document.hasFocus() : true;
     this._rafId = 0;
     this._timerId = 0;
     this._lastT = performance.now();
@@ -3736,6 +3744,7 @@ export class FlxPipElement extends BaseHTMLElement {
   get _primary()  { return this.getAttribute('primary') || '#10B981'; }
   get _secondary(){ return this.getAttribute('secondary') || '#38BDF8'; }
   get _interactive() { return this.hasAttribute('interactive') && this.getAttribute('interactive') !== 'false'; }
+  get _eyeTrack() { return this.getAttribute('eye-track') !== 'false'; }
 
   _resolveEffectiveCapability() {
     const r = (this.getAttribute('renderer') || 'auto').toLowerCase();
@@ -3875,6 +3884,9 @@ export class FlxPipElement extends BaseHTMLElement {
     if (name === 'accessory' && this._wrap) {
       this._syncAccessoryLayer();
     }
+    if (name === 'eye-track' && !this._eyeTrack) {
+      this._pendingPtr = null;
+    }
     this._syncAttrs();
     this.wake();
   }
@@ -4011,12 +4023,16 @@ export class FlxPipElement extends BaseHTMLElement {
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this._finishPull(); this._resetTouch(); this._cancelSchedule(); }
-      else { this._rectDirty = true; this.wake(); }
+      else {
+        this._winFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+        this._rectDirty = true;
+        if (this._winFocused) this.wake();
+      }
     }, { signal: sig });
 
     // Ambient touch glance: tapping anywhere on screen makes Pip curiously look toward the tap!
     window.addEventListener('pointerdown', e => {
-      if (!this._interactive || !this._visible || e.pointerType !== 'touch' || this.rig.maxFps <= 0 || this.rig.state === 9) return;
+      if ((!this._interactive && !this._eyeTrack) || !this._visible || !this._winFocused || e.pointerType !== 'touch' || this.rig.maxFps <= 0 || this.rig.state === 9) return;
       const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
       if (path.includes(this._wrap)) return;
       const r = this._getCachedRect();
@@ -4024,9 +4040,13 @@ export class FlxPipElement extends BaseHTMLElement {
     }, { passive: true, signal: sig });
 
     window.addEventListener('pointermove', e => {
-      if (!this._interactive || !this._visible || this.rig.state === 9) return;
+      if (!this._visible || this.rig.state === 9) return;
+      if (!this._winFocused) {
+        if (typeof document.hasFocus === 'function' && !document.hasFocus()) return;
+        this._winFocused = true;
+      }
       if (e.pointerType === 'touch') {
-        this._handleTouchMove(e);
+        if (this._interactive) this._handleTouchMove(e);
         return;
       }
       if (this._dragging) {
@@ -4040,8 +4060,11 @@ export class FlxPipElement extends BaseHTMLElement {
         this.wake();
         return;
       }
-      if (this.rig.maxFps <= 0) return;
+      if ((!this._interactive && !this._eyeTrack) || this.rig.maxFps <= 0) return;
       this._pendingPtr = { x: e.clientX, y: e.clientY };
+      if (this.rig.state === 6 && this._eyeTrack) {
+        this.rig.wake();
+      }
       if (this.rig.state !== 6) this.wake();
     }, { passive: true, signal: sig });
 
@@ -4068,8 +4091,19 @@ export class FlxPipElement extends BaseHTMLElement {
       if (e.pointerType === 'touch') { this._handleTouchEnd(e, true); return; }
       this._finishPull(e);
     }, { signal: sig });
-    this._wrap.addEventListener('wheel', e => { if (this._interactive) { this.rig.onWheel(e.deltaY); this.wake(); } }, { passive: true, signal: sig });
-    window.addEventListener('blur', () => { this._finishPull(); this._resetTouch(); this.rig.onPointerLeave(); }, { signal: sig });
+    this._wrap.addEventListener('wheel', e => { if (this._interactive || this._eyeTrack) { this.rig.onWheel(e.deltaY); this.wake(); } }, { passive: true, signal: sig });
+    window.addEventListener('blur', () => {
+      this._winFocused = false;
+      this._finishPull();
+      this._resetTouch();
+      this.rig.onPointerLeave();
+      this._cancelSchedule();
+    }, { signal: sig });
+    window.addEventListener('focus', () => {
+      this._winFocused = true;
+      this._rectDirty = true;
+      if (!document.hidden && this._visible) this.wake();
+    }, { signal: sig });
     document.addEventListener('mouseleave', () => this.rig.onPointerLeave(), { signal: sig });
 
     this._wrap.addEventListener('keydown', e => {
@@ -4273,7 +4307,7 @@ export class FlxPipElement extends BaseHTMLElement {
     this.wake();
   }
   wake() {
-    if (document.hidden || !this._visible || !this.isConnected) return;
+    if (document.hidden || !this._winFocused || !this._visible || !this.isConnected) return;
     if (!this._rafId && !this._timerId) {
       this._lastT = performance.now();
       this._lastDrawT = 0;
@@ -4397,6 +4431,7 @@ export class FlxPipElement extends BaseHTMLElement {
   }
 
   _scheduleNext(now, lastFrame = null) {
+    if (document.hidden || !this._winFocused || !this._visible || !this.isConnected) return;
     const capSettled = this._accessory === 'none' || this._capPhys.isSettled(lastFrame);
     if (this.rig.isFullyIdle() && capSettled) return;
     let targetFps = this.rig.maxFps <= 0 ? 15 : this.rig.maxFps;
@@ -4408,7 +4443,7 @@ export class FlxPipElement extends BaseHTMLElement {
       const wait = Math.max(4, minInterval - (performance.now() - now));
       this._timerId = setTimeout(() => {
         this._timerId = 0;
-        if (!document.hidden && this._visible && this.isConnected) {
+        if (!document.hidden && this._winFocused && this._visible && this.isConnected) {
           this._rafId = requestAnimationFrame(t => this._tick(t));
         }
       }, wait);
@@ -4419,7 +4454,7 @@ export class FlxPipElement extends BaseHTMLElement {
 
   _tick(now) {
     this._rafId = 0;
-    if (document.hidden || !this._visible || !this.isConnected) return;
+    if (document.hidden || !this._winFocused || !this._visible || !this.isConnected) return;
 
     const capFps = this.rig.maxFps <= 0 ? 15 : this.rig.maxFps;
     if (this._lastDrawT > 0 && capFps < 120 && (now - this._lastDrawT) < (1000 / capFps - 1.4)) {
@@ -4428,7 +4463,9 @@ export class FlxPipElement extends BaseHTMLElement {
     }
 
     if (this._pendingPtr) {
-      const r = this._getCachedRect();
+      const r = this.getBoundingClientRect();
+      this._rectCache = r;
+      this._rectDirty = false;
       this.rig.onPointer(this._pendingPtr.x - (r.left + r.width * 0.5), this._pendingPtr.y - (r.top + r.height * 0.5), true);
       this._pendingPtr = null;
     }
