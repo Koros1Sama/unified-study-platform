@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-28",
   "videos": {
     "phy-01-qubit-born": {
       "slug": "phy-01-qubit-born",
@@ -584,6 +584,30 @@
         }
       ],
       "next_slug": null
+    },
+    "phy-l1a-bits-shannon-entropy": {
+      "slug": "phy-l1a-bits-shannon-entropy",
+      "title_ar": "نظرية المعلومات: البت ومقياس هارتلي وإنتروبيا شانون",
+      "subtitle_ar": "شرح تأسيسي كامل لـ L1-S001..S005 من قبل الصفر: البت و 2^n >= m وهارتلي (1927)، مثال زلزال سانت لويس I = -log2(p)، إنتروبيا شانون H(X)، فخ الكتاب ص 5، وحل تمارين 1.1 و 1.3 و 1.4 و 1.5",
+      "duration_sec": 431,
+      "size_mb": 15.75,
+      "video_url": "/videos/phy/phy-l1a-bits-shannon-entropy.mp4",
+      "captions_url": "/videos/phy/phy-l1a-bits-shannon-entropy.captions.json",
+      "poster_url": "/videos/phy/phy-l1a-bits-shannon-entropy.poster.jpg",
+      "series_order": 0,
+      "episode_code": "ح0-أ",
+      "prerequisites": [],
+      "references": [
+        {
+          "slug": "phy-01-qubit-born",
+          "at_sec": 407.54,
+          "duration_sec": 6.5,
+          "target_sec": 8,
+          "label_ar": "الخطوة القادمة: الكيوبت وقاعدة بورن (ح1)",
+          "kind": "cue"
+        }
+      ],
+      "next_slug": "phy-01-qubit-born"
     }
   },
   "subjects": {
@@ -1175,7 +1199,12 @@
       "L3-S003": "phy-02-pauli-gates",
       "L3-S006": "phy-02-pauli-gates",
       "L3-S007": "phy-02-pauli-gates",
-      "L3-S008": "phy-02-pauli-gates"
+      "L3-S008": "phy-02-pauli-gates",
+      "L1-S001": "phy-l1a-bits-shannon-entropy",
+      "L1-S002": "phy-l1a-bits-shannon-entropy",
+      "L1-S003": "phy-l1a-bits-shannon-entropy",
+      "L1-S004": "phy-l1a-bits-shannon-entropy",
+      "L1-S005": "phy-l1a-bits-shannon-entropy"
     },
     "alg": {
       "L1-S017": "alg-00-asymptotic-bounds",
