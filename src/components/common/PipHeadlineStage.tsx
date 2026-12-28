@@ -1,12 +1,20 @@
 // ==============================================================================
-// المنصة التعليمية الموحدة — ساحة Pip الحرة في ترويسة الأقسام (PipHeadlineStage)
-// Uses shared PipPlaygroundController (free-hover throw, wall-bounce, smart
-// obstacle avoidance, cap-hop physics & pendulum tassel).
-// Zero layout space consumed · Zero mobile scroll trap · 0% CPU when off-screen!
+// المنصة التعليمية الموحدة — ساحة Pip الحرة بملء الشاشة (PipHeadlineStage)
+// Perches cleanly inside section headlines (zero layout space consumed), then
+// breaks free into a full 100vw x 100vh viewport pinball playground the instant
+// you grab Pip — with wall-bounce sparks, trails, combo popups, mid-air catch,
+// and polite smooth flight back home when you resume studying!
 // ==============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AdaptivePip } from "./AdaptivePip";
+import {
+  computeHeadlineHomePerch,
+  drawPlaygroundVfx,
+  getViewportArenaBounds,
+  syncHiDpiCanvas,
+} from "../../lib/pipPlaygroundVfx";
 import {
   shouldAvoidLoadingPipEngine,
   subscribePipStudyEvents,
@@ -16,7 +24,6 @@ import {
 } from "../../lib/pipPrefs";
 import type {
   FlxPipElementHandle,
-  PipBoundsRect,
   PipPlaygroundController,
 } from "../../vendor/flx-pip";
 
@@ -31,75 +38,18 @@ interface PipHeadlineStageProps {
   initialState?: string;
   /** React to quiz/grade/download study events */
   reactToStudyEvents?: boolean;
-  /** Optional ref to parent banner element (defaults to arena's own parentElement) */
+  /** Optional ref to parent banner element (defaults to anchor's own parentElement) */
   arenaRef?: React.RefObject<HTMLElement | null>;
-  /** Extra class on arena overlay */
+  /** Extra class on overlay */
   className?: string;
 }
 
-function collectTextObstacles(host: HTMLElement): PipBoundsRect[] {
-  const hr = host.getBoundingClientRect();
-  const targets = host.querySelectorAll<HTMLElement>(
-    "h1, h2, p, .kicker, .def-kicker, .pv-head-copy, .pv-summary-bar, .usp-hub-topline, [data-pip-obstacle]"
-  );
-  const out: PipBoundsRect[] = [];
-  for (let i = 0; i < targets.length; i++) {
-    const r = targets[i].getBoundingClientRect();
-    if (r.width < 12 || r.height < 8) continue;
-    out.push({
-      left: r.left - hr.left - 6,
-      top: r.top - hr.top - 4,
-      right: r.right - hr.left + 6,
-      bottom: r.bottom - hr.top + 4,
-    });
-  }
-  return out;
-}
+type RoamMode = "perched" | "roaming" | "returning";
 
-function drawArenaVfx(ctx: CanvasRenderingContext2D, pg: PipPlaygroundController, w: number, h: number): void {
-  ctx.clearRect(0, 0, w, h);
-
-  if (pg.trail.length >= 2) {
-    ctx.save();
-    for (let i = 1; i < pg.trail.length; i++) {
-      const a = pg.trail[i - 1];
-      const b = pg.trail[i];
-      const fade = Math.max(0, 1 - b.age / 0.28) * (1 - i / pg.trail.length);
-      if (fade <= 0.02) continue;
-      ctx.strokeStyle = `rgba(56, 189, 248, ${(fade * 0.42).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.5, (1 - i / pg.trail.length) * 10);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  for (let i = 0; i < pg.rings.length; i++) {
-    const ring = pg.rings[i];
-    const u = Math.min(1, ring.age / Math.max(0.05, ring.life));
-    const rad = ring.r0 + (ring.r1 - ring.r0) * (1 - Math.pow(1 - u, 2));
-    ctx.beginPath();
-    ctx.arc(ring.x, ring.y, rad, 0, Math.PI * 2);
-    ctx.strokeStyle = ring.col;
-    ctx.globalAlpha = Math.max(0, (1 - u) * 0.72);
-    ctx.lineWidth = Math.max(1.2, 3.2 * (1 - u));
-    ctx.stroke();
-  }
-
-  for (let i = 0; i < pg.sparks.length; i++) {
-    const sp = pg.sparks[i];
-    const u = Math.min(1, sp.age / Math.max(0.05, sp.life));
-    ctx.fillStyle = sp.col;
-    ctx.globalAlpha = Math.max(0, 1 - u);
-    ctx.beginPath();
-    ctx.arc(sp.x, sp.y, Math.max(1.2, sp.sz * (1 - u * 0.5)), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
+const RETURN_STIFFNESS = 158;
+const RETURN_DAMPING = 20;
+const SCROLL_RETURN_THRESHOLD = 110;
+const CLICK_RETURN_GRACE_MS = 450;
 
 export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
   paused = false,
@@ -116,21 +66,25 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
   const isStatic = shouldAvoidLoadingPipEngine(prefs, liveStatus);
   const [effectiveSize, setEffectiveSize] = useState<number>(size);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
   const vfxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const actorWrapRef = useRef<HTMLDivElement | null>(null);
   const pipHandleRef = useRef<FlxPipElementHandle | null>(null);
   const pgRef = useRef<PipPlaygroundController | null>(null);
 
   const [inView, setInView] = useState(true);
+  const [roamMode, setRoamMode] = useState<RoamMode>("perched");
+  const [isDragging, setIsDragging] = useState(false);
+  const [layoutReady, setLayoutReady] = useState(false);
+
+  const roamModeRef = useRef<RoamMode>("perched");
   const winFocusedRef = useRef<boolean>(
     typeof document !== "undefined" && typeof document.hasFocus === "function"
       ? document.hasFocus()
       : true
   );
-  const [isDragging, setIsDragging] = useState(false);
-  const [layoutReady, setLayoutReady] = useState(false);
   const wakePhysicsRef = useRef<(() => void) | null>(null);
+  const syncAnchorRef = useRef<(() => void) | null>(null);
 
   const physRef = useRef({
     rafId: 0,
@@ -138,8 +92,12 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     prevBounceCombo: 0,
     prevVx: 0,
     prevVy: 0,
-    width: 320,
-    height: 140,
+    homeX: 60,
+    homeY: 100,
+    radius: 34,
+    anchorVisible: true,
+    settledScrollY: 0,
+    lastReleaseAt: 0,
     touchPid: -1,
     touchStartX: 0,
     touchStartY: 0,
@@ -148,13 +106,62 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     lastTapAt: 0,
   });
 
-  const isActive = !paused && (ignoreBackgroundPause || !bgPaused) && !isStatic && inView;
+  const baseAllowed = !paused && (ignoreBackgroundPause || !bgPaused) && !isStatic;
+  const isRoaming = roamMode !== "perched";
+  const isActive = baseAllowed && (inView || isRoaming);
 
+  const applyActorTransform = useCallback((x: number, y: number, spinDeg = 0) => {
+    const wrap = actorWrapRef.current;
+    if (!wrap) return;
+    wrap.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${spinDeg.toFixed(2)}deg)`;
+  }, []);
+
+  const clearVfxCanvas = useCallback(() => {
+    const canvas = vfxCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }, []);
+
+  const measureAnchorHome = useCallback(() => {
+    const anchor = anchorRef.current;
+    const host = arenaRef?.current || anchor?.parentElement;
+    if (!host) return null;
+    const rect = host.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    const visible = rect.width >= 80 && rect.height >= 48 && rect.bottom > 10 && rect.top < vh - 10;
+    const tunedSize = rect.width < 520 ? Math.min(size, 62) : size;
+    const radius = Math.round(tunedSize * 0.44);
+    const isRtl = getComputedStyle(host).direction === "rtl";
+    const perch = computeHeadlineHomePerch(rect, isRtl, radius);
+    return { x: perch.x, y: perch.y, radius, tunedSize, visible };
+  }, [arenaRef, size]);
+
+  const setMode = useCallback((next: RoamMode) => {
+    if (roamModeRef.current === next) return;
+    roamModeRef.current = next;
+    setRoamMode(next);
+  }, []);
+
+  const startReturnHome = useCallback(() => {
+    const pg = pgRef.current;
+    if (!pg || roamModeRef.current === "perched") return;
+    if (pg.dragging && pipHandleRef.current?.rig) {
+      pg.onGrabRelease(pipHandleRef.current.rig);
+    }
+    setIsDragging(false);
+    pg.motionState = "settle";
+    pg.thrusterGlow = 0.9;
+    setMode("returning");
+    wakePhysicsRef.current?.();
+  }, [setMode]);
+
+  // Freeze cleanly at 0% CPU when Chrome loses OS window focus
   useEffect(() => {
     const onBlur = () => {
       winFocusedRef.current = false;
       setIsDragging(false);
-      if (pgRef.current && pgRef.current.dragging && pipHandleRef.current?.rig) {
+      if (pgRef.current?.dragging && pipHandleRef.current?.rig) {
         pgRef.current.onGrabRelease(pipHandleRef.current.rig);
       }
       if (physRef.current.rafId) {
@@ -164,7 +171,10 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     };
     const onFocus = () => {
       winFocusedRef.current = true;
-      if (pgRef.current?.hasActiveMotion()) {
+      if (
+        roamModeRef.current === "returning" ||
+        pgRef.current?.hasActiveMotion()
+      ) {
         wakePhysicsRef.current?.();
       }
     };
@@ -176,6 +186,19 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     };
   }, []);
 
+  // Reset roaming cleanly if modal/tab hides this stage
+  useEffect(() => {
+    if (baseAllowed) return;
+    if (physRef.current.rafId) {
+      cancelAnimationFrame(physRef.current.rafId);
+      physRef.current.rafId = 0;
+    }
+    setIsDragging(false);
+    if (pgRef.current) pgRef.current.resetHome();
+    setMode("perched");
+    clearVfxCanvas();
+  }, [baseAllowed, setMode, clearVfxCanvas]);
+
   const wakePhysics = useCallback(() => {
     const p = physRef.current;
     if (p.rafId || !pgRef.current || !isActive || !winFocusedRef.current) return;
@@ -185,19 +208,79 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       if (!winFocusedRef.current) return;
       const pg = pgRef.current;
       const pip = pipHandleRef.current;
-      const wrap = actorWrapRef.current;
-      if (!pg || !wrap) return;
+      if (!pg) return;
 
       const dt = Math.min(0.033, Math.max(0.004, (now - p.lastT) * 0.001));
       p.lastT = now;
 
+      if (roamModeRef.current === "returning") {
+        const home = measureAnchorHome();
+        if (home) {
+          p.homeX = home.x;
+          p.homeY = home.y;
+          p.anchorVisible = home.visible;
+        }
+        const tx = p.homeX;
+        const ty = p.anchorVisible ? p.homeY : -p.radius - 24;
+        const ax = (tx - pg.posX) * RETURN_STIFFNESS - pg.vx * RETURN_DAMPING;
+        const ay = (ty - pg.posY) * RETURN_STIFFNESS - pg.vy * RETURN_DAMPING;
+        pg.vx += ax * dt;
+        pg.vy += ay * dt;
+        pg.posX += pg.vx * dt;
+        pg.posY += pg.vy * dt;
+        pg.spinDeg *= Math.exp(-9 * dt);
+        pg.thrusterGlow = 0.85;
+
+        if (Math.hypot(pg.vx, pg.vy) > 160) {
+          pg.trail.unshift({ x: pg.posX, y: pg.posY, age: 0 });
+          if (pg.trail.length > 14) pg.trail.pop();
+        }
+        for (let i = pg.trail.length - 1; i >= 0; i--) {
+          pg.trail[i].age += dt;
+          if (pg.trail[i].age > 0.3) pg.trail.splice(i, 1);
+        }
+
+        if (pip) {
+          pip.nudgeFlight(pg.vx, pg.vy);
+          pip.feedAccel(ax * 0.35, Math.abs(ay) * 0.35);
+          pip.wake();
+        }
+        applyActorTransform(pg.posX, pg.posY, pg.spinDeg);
+
+        const canvas = vfxCanvasRef.current;
+        if (canvas) {
+          const ctx = syncHiDpiCanvas(canvas, window.innerWidth, window.innerHeight);
+          if (ctx) drawPlaygroundVfx(ctx, pg, window.innerWidth, window.innerHeight);
+        }
+
+        const remDist = Math.hypot(tx - pg.posX, ty - pg.posY);
+        const spd = Math.hypot(pg.vx, pg.vy);
+        if (remDist < 2.2 && spd < 18) {
+          pg.resetHome();
+          pg.posX = p.homeX;
+          pg.posY = p.homeY;
+          applyActorTransform(p.homeX, p.homeY, 0);
+          clearVfxCanvas();
+          if (p.anchorVisible && pip) {
+            pip.setState("tap");
+            pip.triggerCapHop(0.75);
+          }
+          setInView(p.anchorVisible);
+          setMode("perched");
+          return;
+        }
+        p.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Active full-viewport pinball physics ("roaming")
       const rig = pip?.rig;
       if (rig) {
         pg.step(dt, rig);
         pip?.wake();
       }
 
-      // Feed horizontal & vertical acceleration into Pip's graduation tassel pendulum!
+      // Feed acceleration into graduation tassel pendulum
       const ax = (pg.vx - p.prevVx) / dt;
       const ay = (pg.vy - p.prevVy) / dt;
       p.prevVx = pg.vx;
@@ -206,94 +289,101 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
         pip.feedAccel(ax * 0.45, Math.abs(ay) * 0.45);
       }
 
-      // Pop Pip's graduation cap playfully on every wall bounce!
+      // Pop graduation cap playfully on every screen wall bounce
       if (pg.bounceCombo > p.prevBounceCombo) {
         p.prevBounceCombo = pg.bounceCombo;
-        pip?.triggerCapHop(1.15);
+        pip?.triggerCapHop(1.18);
       } else if (pg.bounceCombo === 0) {
         p.prevBounceCombo = 0;
       }
 
-      wrap.style.transform = `translate3d(${pg.posX.toFixed(2)}px, ${pg.posY.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${pg.spinDeg.toFixed(2)}deg)`;
+      applyActorTransform(pg.posX, pg.posY, pg.spinDeg);
 
       const canvas = vfxCanvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) drawArenaVfx(ctx, pg, p.width, p.height);
+        const ctx = syncHiDpiCanvas(canvas, window.innerWidth, window.innerHeight);
+        if (ctx) drawPlaygroundVfx(ctx, pg, window.innerWidth, window.innerHeight);
       }
 
       if (pg.hasActiveMotion()) {
         p.rafId = requestAnimationFrame(tick);
+      } else {
+        // Settled cleanly in viewport — record scroll baseline for polite auto-return
+        p.settledScrollY = window.scrollY;
+        clearVfxCanvas();
       }
     };
 
     p.lastT = performance.now();
     p.rafId = requestAnimationFrame(tick);
-  }, [isActive]);
+  }, [isActive, measureAnchorHome, applyActorTransform, clearVfxCanvas, setMode]);
 
   wakePhysicsRef.current = wakePhysics;
 
-  // Pause automatically when scrolled out of viewport (0% CPU!)
+  // Polite auto-return home when user resumes studying (click outside, scroll, or Escape)
   useEffect(() => {
-    const el = stageRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        setInView(entries[0] ? entries[0].isIntersecting : true);
-      },
-      { threshold: 0.02 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    if (!isRoaming) return;
 
-  // Dynamically initialize PipPlaygroundController & measure headline arena bounds
-  useEffect(() => {
-    if (!isActive) {
-      if (physRef.current.rafId) {
-        cancelAnimationFrame(physRef.current.rafId);
-        physRef.current.rafId = 0;
-      }
-      return;
-    }
-
-    let alive = true;
-    const syncLayout = () => {
-      const stage = stageRef.current;
-      const host = arenaRef?.current || stage?.parentElement;
+    const onOutsidePointerDown = (e: PointerEvent) => {
+      if (roamModeRef.current !== "roaming") return;
       const pg = pgRef.current;
-      if (!stage || !host || !pg) return;
+      if (!pg || pg.dragging || pg.motionState !== "hover-idle") return;
+      if (performance.now() - physRef.current.lastReleaseAt < CLICK_RETURN_GRACE_MS) return;
+      const actor = actorWrapRef.current;
+      if (actor && e.target instanceof Node && actor.contains(e.target)) return;
+      startReturnHome();
+    };
 
-      const r = stage.getBoundingClientRect();
-      if (r.width < 80 || r.height < 56) return;
-      const w = Math.round(r.width);
-      const h = Math.round(r.height);
-      physRef.current.width = w;
-      physRef.current.height = h;
-      const tunedSize = w < 520 ? Math.min(size, 62) : size;
-      setEffectiveSize((prev) => (prev === tunedSize ? prev : tunedSize));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") startReturnHome();
+    };
 
-      const canvas = vfxCanvasRef.current;
-      if (canvas && (canvas.width !== w || canvas.height !== h)) {
-        canvas.width = w;
-        canvas.height = h;
-      }
+    window.addEventListener("pointerdown", onOutsidePointerDown, { capture: true, passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onOutsidePointerDown, { capture: true });
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isRoaming, startReturnHome]);
 
-      const radius = Math.round(tunedSize * 0.44);
-      const isRtl = getComputedStyle(host).direction === "rtl";
-      // Home perch sits in the open trailing corner (left side in RTL, right side in LTR)
-      const homeX = isRtl ? Math.max(radius + 10, 48) : Math.min(w - radius - 10, w - 48);
-      const homeY = Math.max(radius + 10, Math.min(h - radius - 10, h * 0.5));
+  // Keep perched coordinates synced to .headline on scroll/resize (capture catches modal scrolls too!)
+  useEffect(() => {
+    if (!baseAllowed) return;
+    let alive = true;
 
-      pg.obstacles = collectTextObstacles(host);
-      pg.setLayout({ left: 6, top: 6, right: w - 6, bottom: h - 6 }, homeX, homeY, radius);
+    const syncAnchor = () => {
+      const home = measureAnchorHome();
+      if (!home) return;
+      const p = physRef.current;
+      p.homeX = home.x;
+      p.homeY = home.y;
+      p.radius = home.radius;
+      p.anchorVisible = home.visible;
+      setEffectiveSize((prev) => (prev === home.tunedSize ? prev : home.tunedSize));
 
-      const wrap = actorWrapRef.current;
-      if (wrap) {
-        wrap.style.transform = `translate3d(${pg.posX.toFixed(2)}px, ${pg.posY.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${pg.spinDeg.toFixed(2)}deg)`;
+      const pg = pgRef.current;
+      if (roamModeRef.current === "perched") {
+        setInView((prev) => (prev === home.visible ? prev : home.visible));
+        if (pg) {
+          pg.obstacles = [];
+          pg.setLayout(getViewportArenaBounds(), home.x, home.y, home.radius);
+          pg.posX = home.x;
+          pg.posY = home.y;
+        }
+        applyActorTransform(home.x, home.y, 0);
         setLayoutReady(true);
+      } else if (roamModeRef.current === "roaming" && pg) {
+        pg.setLayout(getViewportArenaBounds(), home.x, home.y, home.radius);
+        if (
+          !pg.dragging &&
+          Math.abs(window.scrollY - p.settledScrollY) > SCROLL_RETURN_THRESHOLD
+        ) {
+          startReturnHome();
+        }
       }
     };
+
+    syncAnchorRef.current = syncAnchor;
 
     import("../../vendor/flx-pip")
       .then((mod) => {
@@ -301,27 +391,41 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
         if (!pgRef.current) {
           pgRef.current = new mod.PipPlaygroundController();
         }
-        syncLayout();
+        syncAnchor();
       })
       .catch(() => {
         // Keep clean static fallback
       });
 
+    let rafTick = 0;
+    const onScrollOrResize = () => {
+      if (rafTick) return;
+      rafTick = requestAnimationFrame(() => {
+        rafTick = 0;
+        syncAnchor();
+      });
+    };
+
     let ro: ResizeObserver | null = null;
-    if (stageRef.current && typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => syncLayout());
-      ro.observe(stageRef.current);
+    const host = arenaRef?.current || anchorRef.current?.parentElement;
+    if (host && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(onScrollOrResize);
+      ro.observe(host);
     }
+
+    syncAnchor();
+    window.addEventListener("scroll", onScrollOrResize, { capture: true, passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
 
     return () => {
       alive = false;
+      syncAnchorRef.current = null;
+      if (rafTick) cancelAnimationFrame(rafTick);
       ro?.disconnect();
-      if (physRef.current.rafId) {
-        cancelAnimationFrame(physRef.current.rafId);
-        physRef.current.rafId = 0;
-      }
+      window.removeEventListener("scroll", onScrollOrResize, { capture: true });
+      window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [isActive, size, arenaRef]);
+  }, [baseAllowed, arenaRef, measureAnchorHome, applyActorTransform, startReturnHome]);
 
   // React organically to study events (quiz answers, streaks, downloads, grades)
   useEffect(() => {
@@ -333,11 +437,18 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       if (ev.kind === "answer-streak") {
         pip.triggerCelebrate();
         pip.triggerCapHop(1.35);
-        if (pg && !pg.dragging) {
-          pg.vx = (Math.random() > 0.5 ? 1 : -1) * 210;
-          pg.vy = -340;
-          pg.spinVel = 380;
+        if (pg && !pg.dragging && roamModeRef.current === "perched") {
+          const p = physRef.current;
+          pg.obstacles = [];
+          pg.setLayout(getViewportArenaBounds(), p.homeX, p.homeY, p.radius);
+          pg.posX = p.homeX;
+          pg.posY = p.homeY;
+          pg.vx = (Math.random() > 0.5 ? 1 : -1) * 320;
+          pg.vy = -440;
+          pg.spinVel = 420;
           pg.motionState = "ballistic";
+          p.settledScrollY = window.scrollY;
+          setMode("roaming");
           wakePhysics();
         }
       } else if (
@@ -354,13 +465,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
         pip.triggerGlance(ev.dx, ev.dy, 1200);
       }
     });
-  }, [reactToStudyEvents, isActive, wakePhysics]);
-
-  const toStageCoords = (clientX: number, clientY: number) => {
-    const r = stageRef.current?.getBoundingClientRect();
-    if (!r) return { x: 60, y: 60 };
-    return { x: clientX - r.left, y: clientY - r.top };
-  };
+  }, [reactToStudyEvents, isActive, setMode, wakePhysics]);
 
   const clearTouchHold = () => {
     if (physRef.current.touchHoldTimer) {
@@ -374,9 +479,21 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     const pip = pipHandleRef.current;
     const rig = pip?.rig;
     if (!pg || !rig) return;
-    const pt = toStageCoords(clientX, clientY);
-    pg.onGrabStart(pt.x, pt.y, rig);
-    pip?.wake();
+
+    const p = physRef.current;
+    const wasPerched = roamModeRef.current === "perched";
+    const bounds = getViewportArenaBounds();
+    pg.obstacles = [];
+    pg.setLayout(bounds, p.homeX, p.homeY, p.radius);
+    if (wasPerched) {
+      pg.posX = p.homeX;
+      pg.posY = p.homeY;
+    }
+
+    p.settledScrollY = window.scrollY;
+    setMode("roaming");
+    pg.onGrabStart(clientX, clientY, rig);
+    pip.wake();
     try {
       el.setPointerCapture(pointerId);
     } catch {
@@ -397,7 +514,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       return;
     }
 
-    // Mobile scroll-safe touch disambiguation: tap / double-tap / hold-or-horizontal-throw!
+    // Mobile scroll-safe touch disambiguation: tap / double-tap / hold-or-horizontal-throw
     const p = physRef.current;
     clearTouchHold();
     p.touchPid = e.pointerId;
@@ -441,8 +558,8 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     }
 
     if (!pg.dragging) return;
-    const pt = toStageCoords(e.clientX, e.clientY);
-    pg.onPointerMove(pt.x, pt.y, rig);
+    pg.onPointerMove(e.clientX, e.clientY, rig);
+    applyActorTransform(pg.posX, pg.posY, pg.spinDeg);
     wakePhysics();
   };
 
@@ -475,11 +592,26 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     } catch {
       // Ignore already-released capture
     }
+    p.lastReleaseAt = performance.now();
+    p.settledScrollY = window.scrollY;
     setIsDragging(false);
+
+    // If user barely tapped Pip right on his home perch, return to perched immediately
+    const nearHome = Math.hypot(pg.posX - p.homeX, pg.posY - p.homeY) < 16;
+    if (pg.motionState === "hover-idle" && nearHome) {
+      pg.resetHome();
+      pg.posX = p.homeX;
+      pg.posY = p.homeY;
+      applyActorTransform(p.homeX, p.homeY, 0);
+      clearVfxCanvas();
+      setMode("perched");
+      return;
+    }
+
     wakePhysics();
   };
 
-  // Static SVG mode: clean minimal zero-CPU perched icon
+  // Static SVG mode: clean minimal zero-CPU perched icon directly inside the headline
   if (isStatic) {
     return (
       <div className={`pip-headline-arena is-static ${className}`} aria-hidden="true">
@@ -490,36 +622,53 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     );
   }
 
+  const showLiveActor = baseAllowed && layoutReady && (inView || isRoaming);
+  const layerNode =
+    typeof document !== "undefined"
+      ? createPortal(
+          <div
+            className={`pip-free-viewport-layer ${isRoaming ? "is-roaming" : ""} ${ignoreBackgroundPause ? "is-modal-layer" : ""} ${showLiveActor ? "is-visible" : ""} ${className}`}
+            aria-hidden={!showLiveActor}
+          >
+            {isRoaming && (
+              <canvas ref={vfxCanvasRef} className="pip-free-vfx" aria-hidden="true" />
+            )}
+            <div
+              ref={actorWrapRef}
+              className={`pip-arena-actor ${isDragging ? "is-dragging" : ""} ${isRoaming ? "is-roaming" : ""}`}
+              onPointerDown={handleActorPointerDown}
+              onPointerMove={handleActorPointerMove}
+              onPointerUp={handleActorPointerEnd}
+              onPointerCancel={handleActorPointerEnd}
+              onDoubleClick={() => {
+                pipHandleRef.current?.triggerCelebrate();
+                pipHandleRef.current?.triggerCapHop(1.25);
+              }}
+              title="الأستاذ Pip — أمسكه وارمِه بحرية في كامل الشاشة!"
+            >
+              <AdaptivePip
+                size={effectiveSize}
+                state={initialState}
+                accessory="grad-cap"
+                interactive={false}
+                eyeTrack={!isDragging}
+                paused={!isActive}
+                ariaLabel="الأستاذ Pip التفاعلي — اسحبه وارمِه في كامل الشاشة"
+                onPipRef={(el) => {
+                  pipHandleRef.current = el;
+                  if (el) syncAnchorRef.current?.();
+                }}
+              />
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
-    <div ref={stageRef} className={`pip-headline-arena ${className}`}>
-      <canvas ref={vfxCanvasRef} className="pip-arena-vfx" aria-hidden="true" />
-      <div
-        ref={actorWrapRef}
-        className={`pip-arena-actor ${isDragging ? "is-dragging" : ""}`}
-        style={{ opacity: layoutReady ? 1 : 0, transition: "opacity 0.14s ease" }}
-        onPointerDown={handleActorPointerDown}
-        onPointerMove={handleActorPointerMove}
-        onPointerUp={handleActorPointerEnd}
-        onPointerCancel={handleActorPointerEnd}
-        onDoubleClick={() => {
-          pipHandleRef.current?.triggerCelebrate();
-          pipHandleRef.current?.triggerCapHop(1.25);
-        }}
-        title="الأستاذ Pip — أمسكه وارمِه بحرية أو انقر نقراً مزدوجاً للاحتفال!"
-      >
-        <AdaptivePip
-          size={effectiveSize}
-          state={initialState}
-          accessory="grad-cap"
-          interactive={false}
-          eyeTrack={!isDragging}
-          paused={!isActive}
-          ariaLabel="الأستاذ Pip التفاعلي — اسحبه وارمِه للعب"
-          onPipRef={(el) => {
-            pipHandleRef.current = el;
-          }}
-        />
-      </div>
-    </div>
+    <>
+      <div ref={anchorRef} className="pip-headline-anchor" aria-hidden="true" />
+      {layerNode}
+    </>
   );
 };

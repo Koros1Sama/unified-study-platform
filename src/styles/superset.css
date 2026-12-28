@@ -11121,6 +11121,11 @@ html[data-mode="light"] .pv-vip-link.is-wa {
   padding-top: 16px;
 }
 
+.pip-headline-anchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .pip-headline-arena {
   position: absolute;
   inset: 0;
@@ -11129,15 +11134,39 @@ html[data-mode="light"] .pv-vip-link.is-wa {
   overflow: visible;
   border-radius: inherit;
 }
-.pip-arena-vfx {
-  position: absolute;
+.pip-free-viewport-layer {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  z-index: 45;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.pip-free-viewport-layer.is-visible {
+  opacity: 1;
+}
+.pip-free-viewport-layer.is-roaming {
+  z-index: 1350;
+}
+.pip-free-viewport-layer.is-modal-layer {
+  z-index: 2150;
+}
+.pip-free-vfx,
+.pip-arena-vfx {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
 }
+.pip-travel-vfx {
+  z-index: 1349;
+}
+.pip-travel-carrier.is-roaming {
+  z-index: 1350;
+}
 .pip-arena-actor {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   pointer-events: auto;
@@ -11148,9 +11177,16 @@ html[data-mode="light"] .pv-vip-link.is-wa {
   will-change: transform;
   z-index: 2;
 }
+.pip-arena-actor.is-roaming {
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--acc) 36%, rgba(0, 0, 0, 0.45)));
+}
 .pip-arena-actor.is-dragging {
   cursor: grabbing;
   touch-action: none;
+}
+.pip-free-viewport-layer:not(.is-visible) .pip-arena-actor,
+.pip-travel-carrier:not(.is-visible) .pip-travel-interactive {
+  pointer-events: none;
 }
 .pip-headline-static-perch {
   position: absolute;

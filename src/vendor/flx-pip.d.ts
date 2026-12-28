@@ -65,11 +65,13 @@ export declare class PipPlaygroundController {
   spinDeg: number;
   spinVel: number;
   bounceCombo: number;
+  thrusterGlow: number;
   dragging: boolean;
   obstacles: PipBoundsRect[];
   trail: Array<{ x: number; y: number; age: number }>;
   sparks: Array<{ x: number; y: number; vx: number; vy: number; age: number; life: number; sz: number; col: string }>;
   rings: Array<{ x: number; y: number; r0: number; r1: number; age: number; life: number; col: string }>;
+  popups: Array<{ x: number; y: number; vy: number; age: number; life: number; text: string; col: string }>;
   constructor();
   setLayout(bounds: PipBoundsRect, homeX: number, homeY: number, radius?: number): void;
   resetHome(): void;

@@ -1,15 +1,23 @@
 // ==============================================================================
 // المنصة التعليمية الموحدة — الأستاذ Pip المتنقّل والحر في السلايدات (TravelingSlidePip)
 // ONE single living Professor Pip with graduation cap & pendulum tassel:
-// 1. Top of page (.headline): Free-Hover Throw Playground (grab, fling, wall-bounce)
-// 2. Reading a video slide: Sticky Rail Follow (glides smoothly alongside slide + notes)
-// 3. Scrolling between video slides: Ghost Carry Corridor + Anticipatory Launch at
-//    bottom 25% of screen so you ALWAYS watch Pip visibly swoop from slide A -> slide B!
+// 1. Top of page (.headline) OR any docked slide: drag to break free into a FULL
+//    100vw x 100vh pinball playground (wall bounces, trails, sparks, combo popups!)
+// 2. Quick click on a docked slide still opens its Pip explainer video instantly.
+// 3. Scrolling / clicking back to study smoothly flies Pip back to his active
+//    slide rail or headline perch (with Sticky Rail Follow + Ghost Carry Corridor).
 // 4. Smart silent reminder wink once per lecture if an unwatched Pip video exists.
 // ==============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AdaptivePip } from "../common/AdaptivePip";
+import {
+  computeHeadlineHomePerch,
+  drawPlaygroundVfx,
+  getViewportArenaBounds,
+  syncHiDpiCanvas,
+} from "../../lib/pipPlaygroundVfx";
 import {
   shouldAvoidLoadingPipEngine,
   subscribePipStudyEvents,
@@ -18,7 +26,6 @@ import {
 } from "../../lib/pipPrefs";
 import type {
   FlxPipElementHandle,
-  PipBoundsRect,
   PipPlaygroundController,
 } from "../../vendor/flx-pip";
 
@@ -53,6 +60,9 @@ type PipTargetMode =
 const HYSTERESIS_PX = 44;
 const FLIGHT_STIFFNESS = 175;
 const FLIGHT_DAMPING = 20;
+const DOCK_DRAG_THRESHOLD_PX = 8;
+const SCROLL_RETURN_THRESHOLD = 95;
+const CLICK_RETURN_GRACE_MS = 450;
 
 function sampleSlideDocks(container: HTMLElement): SlideDockSample[] {
   const nodes = container.querySelectorAll<HTMLElement>("[data-pip-dock-slot]");
@@ -70,7 +80,6 @@ function sampleSlideDocks(container: HTMLElement): SlideDockSample[] {
     const cr = card ? card.getBoundingClientRect() : r;
     const slotCy = r.top + r.height * 0.5;
 
-    // On desktop rail, glide smoothly alongside the slide + its notes so Pip never leaves early!
     let stickyY = slotCy;
     if (variant === "rail") {
       const minY = Math.max(92, Math.min(slotCy, cr.top + 84));
@@ -103,7 +112,6 @@ function resolveSlidePipTarget(
   const vh = window.innerHeight || 800;
   const allDocks = sampleSlideDocks(container);
 
-  // Explicit hover/focus request always wins when visible
   if (requestedRef) {
     const req = allDocks.find(
       (d) => d.ref === requestedRef && d.cardBottom > 56 && d.cardTop < vh - 20
@@ -111,14 +119,12 @@ function resolveSlidePipTarget(
     if (req) return { kind: "dock", dock: req };
   }
 
-  // Anticipatory active band: docks from top edge down to bottom 25% of viewport (0.93 * vh)
   const activeDocks = allDocks.filter((d) => {
     const topBound = d.variant === "rail" ? d.cardBottom > 110 : d.slotCy > 64;
     const botBound = d.slotCy < vh * 0.93;
     return topBound && botBound;
   });
 
-  // Check if top headline is prominently visible (prefer Free-Hover Headline at top of page)
   const headlineEl = container.querySelector<HTMLElement>("[data-pip-slides-headline]");
   const headRect = headlineEl ? headlineEl.getBoundingClientRect() : null;
   const headlineVisible = Boolean(
@@ -134,7 +140,6 @@ function resolveSlidePipTarget(
 
     for (let i = 0; i < activeDocks.length; i++) {
       const d = activeDocks[i];
-      // Favor a newly entering lower slide slightly once the upper slide card is almost gone
       const dist = Math.abs(d.stickyY - sweetY);
       if (d.ref === currentRef) {
         currentEntry = d;
@@ -151,26 +156,21 @@ function resolveSlidePipTarget(
         ? currentEntry
         : best;
 
-    // If headline is right at the top and the first video slide is still low on screen, start in headline!
     if (headlineVisible && headRect && window.scrollY < 70 && chosen.slotCy > vh * 0.72) {
       const isRtl = getComputedStyle(container).direction === "rtl";
-      const hx = isRtl ? headRect.left + 58 : headRect.right - 58;
-      const hy = headRect.top + headRect.height * 0.5;
-      return { kind: "headline", cx: hx, cy: hy, size: 78, rect: headRect };
+      const perch = computeHeadlineHomePerch(headRect, isRtl, 34);
+      return { kind: "headline", cx: perch.x, cy: perch.y, size: 78, rect: headRect };
     }
 
     return { kind: "dock", dock: chosen };
   }
 
-  // Top of page with no video slide in reading zone -> Free-Hover Playground inside .headline!
   if (headlineVisible && headRect) {
     const isRtl = getComputedStyle(container).direction === "rtl";
-    const hx = isRtl ? headRect.left + 58 : headRect.right - 58;
-    const hy = headRect.top + headRect.height * 0.5;
-    return { kind: "headline", cx: hx, cy: hy, size: 78, rect: headRect };
+    const perch = computeHeadlineHomePerch(headRect, isRtl, 34);
+    return { kind: "headline", cx: perch.x, cy: perch.y, size: 78, rect: headRect };
   }
 
-  // Ghost Carry Corridor: stay cruising gently beside the page if a video slide is nearby!
   let nearestAbove: SlideDockSample | null = null;
   let nearestBelow: SlideDockSample | null = null;
   for (let i = 0; i < allDocks.length; i++) {
@@ -198,23 +198,6 @@ function resolveSlidePipTarget(
   return { kind: "hidden" };
 }
 
-function collectHeadlineObstacles(headEl: HTMLElement): PipBoundsRect[] {
-  const hr = headEl.getBoundingClientRect();
-  const els = headEl.querySelectorAll<HTMLElement>("h1, p, .kicker");
-  const out: PipBoundsRect[] = [];
-  for (let i = 0; i < els.length; i++) {
-    const r = els[i].getBoundingClientRect();
-    if (r.width < 12 || r.height < 8) continue;
-    out.push({
-      left: r.left - hr.left - 6,
-      top: r.top - hr.top - 4,
-      right: r.right - hr.left + 6,
-      bottom: r.bottom - hr.top + 4,
-    });
-  }
-  return out;
-}
-
 export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
   containerRef,
   paused,
@@ -234,44 +217,24 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
   );
   const isDisabled = paused || shouldAvoidLoadingPipEngine(prefs, liveStatus);
 
-  useEffect(() => {
-    const onBlur = () => {
-      winFocusedRef.current = false;
-      if (physRef.current.rafId) {
-        cancelAnimationFrame(physRef.current.rafId);
-        physRef.current.rafId = 0;
-      }
-      if (pgRef.current?.dragging && pipHandleRef.current?.rig) {
-        pgRef.current.onGrabRelease(pipHandleRef.current.rig);
-      }
-      setIsThrowing(false);
-    };
-    const onFocus = () => {
-      winFocusedRef.current = true;
-      syncTargetRef.current?.(0);
-    };
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, []);
-
   const [activeDockRef, setActiveDockRef] = useState<string | null>(null);
   const [modeKind, setModeKind] = useState<"headline" | "dock" | "corridor" | "hidden">("hidden");
   const [pipSize, setPipSize] = useState<number>(78);
   const [isVisibleOnScreen, setIsVisibleOnScreen] = useState<boolean>(false);
   const [isFlying, setIsFlying] = useState<boolean>(false);
+  const [isRoaming, setIsRoaming] = useState<boolean>(false);
   const [isThrowing, setIsThrowing] = useState<boolean>(false);
 
   const carrierRef = useRef<HTMLDivElement | null>(null);
+  const vfxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pipHandleRef = useRef<FlxPipElementHandle | null>(null);
   const pgRef = useRef<PipPlaygroundController | null>(null);
   const activeDockRefVal = useRef<string | null>(null);
   const modeKindRef = useRef<"headline" | "dock" | "corridor" | "hidden">("hidden");
+  const isRoamingRef = useRef<boolean>(false);
   const requestedDockRefVal = useRef<string | null>(requestedDockRef);
   const syncTargetRef = useRef<((scrollDeltaY?: number) => void) | null>(null);
+  const startLoopRef = useRef<(() => void) | null>(null);
   const winkedLectureRef = useRef<string>("");
   requestedDockRefVal.current = requestedDockRef;
 
@@ -292,16 +255,101 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     rafId: 0,
     lastT: 0,
     lastScrollY: typeof window !== "undefined" ? window.scrollY : 0,
+    settledScrollY: 0,
+    lastReleaseAt: 0,
     suppressClickUntil: 0,
     prevBounceCombo: 0,
     prevPgVx: 0,
     prevPgVy: 0,
+    mousePending: null as { startX: number; startY: number; pointerId: number; el: HTMLElement } | null,
     touchPid: -1,
     touchStartX: 0,
     touchStartY: 0,
     touchMode: "idle" as "idle" | "pending" | "drag" | "scroll",
     touchHoldTimer: 0,
   });
+
+  const clearVfxCanvas = useCallback(() => {
+    const canvas = vfxCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }, []);
+
+  const exitRoaming = useCallback(() => {
+    if (!isRoamingRef.current) return;
+    isRoamingRef.current = false;
+    setIsRoaming(false);
+    setIsThrowing(false);
+    const pg = pgRef.current;
+    if (pg) {
+      if (pg.dragging && pipHandleRef.current?.rig) {
+        pg.onGrabRelease(pipHandleRef.current.rig);
+      }
+      pg.resetHome();
+    }
+    clearVfxCanvas();
+    physRef.current.inFlight = true;
+    physRef.current.flightStartDist = 140;
+    setIsFlying(true);
+    syncTargetRef.current?.(0);
+    startLoopRef.current?.();
+  }, [clearVfxCanvas]);
+
+  useEffect(() => {
+    const onBlur = () => {
+      winFocusedRef.current = false;
+      physRef.current.mousePending = null;
+      if (physRef.current.rafId) {
+        cancelAnimationFrame(physRef.current.rafId);
+        physRef.current.rafId = 0;
+      }
+      if (pgRef.current?.dragging && pipHandleRef.current?.rig) {
+        pgRef.current.onGrabRelease(pipHandleRef.current.rig);
+      }
+      setIsThrowing(false);
+    };
+    const onFocus = () => {
+      winFocusedRef.current = true;
+      if (isRoamingRef.current && pgRef.current?.hasActiveMotion()) {
+        startLoopRef.current?.();
+      } else {
+        syncTargetRef.current?.(0);
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  // Polite return back to slide dock / headline when resuming study
+  useEffect(() => {
+    if (!isRoaming) return;
+
+    const onOutsidePointerDown = (e: PointerEvent) => {
+      if (!isRoamingRef.current) return;
+      const pg = pgRef.current;
+      if (!pg || pg.dragging || pg.motionState !== "hover-idle") return;
+      if (performance.now() - physRef.current.lastReleaseAt < CLICK_RETURN_GRACE_MS) return;
+      const carrier = carrierRef.current;
+      if (carrier && e.target instanceof Node && carrier.contains(e.target)) return;
+      exitRoaming();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") exitRoaming();
+    };
+
+    window.addEventListener("pointerdown", onOutsidePointerDown, { capture: true, passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onOutsidePointerDown, { capture: true });
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isRoaming, exitRoaming]);
 
   const handlePipRef = useCallback((el: FlxPipElementHandle | null) => {
     pipHandleRef.current = el;
@@ -312,7 +360,6 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     onActiveDockChange(isDisabled ? null : activeDockRef);
   }, [activeDockRef, isDisabled, onActiveDockChange]);
 
-  // Subtle silent reminder wink once per lecture if an unwatched Pip video is available
   useEffect(() => {
     if (isDisabled || !hasUnwatchedVideoInLecture || !lectureKey) return;
     if (winkedLectureRef.current === lectureKey) return;
@@ -326,7 +373,6 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     return () => window.clearTimeout(timer);
   }, [isDisabled, hasUnwatchedVideoInLecture, lectureKey, isVisibleOnScreen]);
 
-  // Listen to study reactions (marking slide reviewed, etc.)
   useEffect(() => {
     if (isDisabled) return;
     return subscribePipStudyEvents((ev) => {
@@ -345,7 +391,6 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     });
   }, [isDisabled]);
 
-  // Lazy-load PipPlaygroundController for Free-Hover Throw inside the Slides .headline
   useEffect(() => {
     if (isDisabled || pgRef.current) return;
     let alive = true;
@@ -362,7 +407,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     };
   }, [isDisabled]);
 
-  // Main unified tracking + spring flight + headline Free-Hover physics loop
+  // Main unified tracking + spring flight + full-viewport pinball physics loop
   useEffect(() => {
     const phys = physRef.current;
     if (isDisabled) {
@@ -372,11 +417,16 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       }
       phys.hasPos = false;
       phys.inFlight = false;
+      phys.mousePending = null;
+      isRoamingRef.current = false;
       modeKindRef.current = "hidden";
+      setIsRoaming(false);
+      setIsThrowing(false);
       setModeKind("hidden");
       setIsVisibleOnScreen(false);
       setActiveDockRef(null);
       setIsFlying(false);
+      clearVfxCanvas();
       return;
     }
 
@@ -396,38 +446,45 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       const pg = pgRef.current;
       const pip = pipHandleRef.current;
 
-      // Active Free-Hover Throw inside the Slides .headline!
-      if (modeKindRef.current === "headline" && pg && !phys.inFlight && (pg.dragging || pg.hasActiveMotion())) {
-        const headEl = container?.querySelector<HTMLElement>("[data-pip-slides-headline]");
-        if (headEl && pip?.rig) {
-          const hr = headEl.getBoundingClientRect();
+      // Active Full-Viewport Pinball Playground!
+      if (isRoamingRef.current && pg) {
+        if (pip?.rig) {
           pg.step(dt, pip.rig);
           pip.wake();
-          const ax = (pg.vx - phys.prevPgVx) / dt;
-          const ay = (pg.vy - phys.prevPgVy) / dt;
-          phys.prevPgVx = pg.vx;
-          phys.prevPgVy = pg.vy;
-          if (Math.abs(ax) > 120 || Math.abs(ay) > 120) {
-            pip.feedAccel(ax * 0.45, Math.abs(ay) * 0.45);
-          }
-          if (pg.bounceCombo > phys.prevBounceCombo) {
-            phys.prevBounceCombo = pg.bounceCombo;
-            pip.triggerCapHop(1.15);
-          } else if (pg.bounceCombo === 0) {
-            phys.prevBounceCombo = 0;
-          }
-          phys.x = hr.left + pg.posX;
-          phys.y = hr.top + pg.posY;
-          phys.spinDeg = pg.spinDeg;
-          applyTransform(phys.x, phys.y, 0, phys.spinDeg);
-          if (pg.dragging || pg.hasActiveMotion()) {
-            phys.rafId = requestAnimationFrame(stepLoop);
-          }
-          return;
         }
+        const ax = (pg.vx - phys.prevPgVx) / dt;
+        const ay = (pg.vy - phys.prevPgVy) / dt;
+        phys.prevPgVx = pg.vx;
+        phys.prevPgVy = pg.vy;
+        if (pip && (Math.abs(ax) > 120 || Math.abs(ay) > 120)) {
+          pip.feedAccel(ax * 0.45, Math.abs(ay) * 0.45);
+        }
+        if (pg.bounceCombo > phys.prevBounceCombo) {
+          phys.prevBounceCombo = pg.bounceCombo;
+          pip?.triggerCapHop(1.18);
+        } else if (pg.bounceCombo === 0) {
+          phys.prevBounceCombo = 0;
+        }
+        phys.x = pg.posX;
+        phys.y = pg.posY;
+        phys.spinDeg = pg.spinDeg;
+        applyTransform(phys.x, phys.y, 0, phys.spinDeg);
+
+        const canvas = vfxCanvasRef.current;
+        if (canvas) {
+          const ctx = syncHiDpiCanvas(canvas, window.innerWidth, window.innerHeight);
+          if (ctx) drawPlaygroundVfx(ctx, pg, window.innerWidth, window.innerHeight);
+        }
+
+        if (pg.dragging || pg.hasActiveMotion()) {
+          phys.rafId = requestAnimationFrame(stepLoop);
+        } else {
+          phys.settledScrollY = window.scrollY;
+          clearVfxCanvas();
+        }
+        return;
       }
 
-      // Refresh live target while flying so moving targets land crisply
       if (container) {
         const liveTarget = resolveSlidePipTarget(
           container,
@@ -495,10 +552,23 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       phys.lastT = performance.now();
       phys.rafId = requestAnimationFrame(stepLoop);
     };
+    startLoopRef.current = startLoop;
 
     const syncTarget = (scrollDeltaY = 0) => {
       const container = containerRef.current;
       if (!container) return;
+
+      if (isRoamingRef.current && pgRef.current) {
+        const radius = Math.round((phys.lastSize || 78) * 0.44);
+        pgRef.current.setLayout(getViewportArenaBounds(), phys.tx || phys.x, phys.ty || phys.y, radius);
+        if (
+          !pgRef.current.dragging &&
+          Math.abs(window.scrollY - phys.settledScrollY) > SCROLL_RETURN_THRESHOLD
+        ) {
+          exitRoaming();
+        }
+        return;
+      }
 
       const target = resolveSlidePipTarget(
         container,
@@ -546,31 +616,6 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       setPipSize((prev) => (Math.abs(prev - targetSize) >= 4 ? targetSize : prev));
       setIsVisibleOnScreen(true);
 
-      // Keep Headline Free-Hover controller bounds synced whenever headline is active
-      if (target.kind === "headline" && pgRef.current) {
-        const headEl = container.querySelector<HTMLElement>("[data-pip-slides-headline]");
-        if (headEl) {
-          const hr = target.rect;
-          const radius = Math.round(targetSize * 0.44);
-          pgRef.current.obstacles = collectHeadlineObstacles(headEl);
-          pgRef.current.setLayout(
-            { left: 6, top: 6, right: hr.width - 6, bottom: hr.height - 6 },
-            targetX - hr.left,
-            targetY - hr.top,
-            radius
-          );
-          if (pgRef.current.dragging || pgRef.current.hasActiveMotion()) {
-            phys.x = hr.left + pgRef.current.posX;
-            phys.y = hr.top + pgRef.current.posY;
-            applyTransform(phys.x, phys.y, 0, pgRef.current.spinDeg);
-            startLoop();
-            return;
-          }
-        }
-      } else if (prevKind === "headline" && pgRef.current) {
-        pgRef.current.resetHome();
-      }
-
       if (!phys.hasPos) {
         phys.hasPos = true;
         phys.x = targetX;
@@ -602,7 +647,6 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       }
 
       if (!phys.inFlight) {
-        // Gentle spring follow when sliding smoothly along the same rail/corridor
         const drift = Math.hypot(targetX - phys.x, targetY - phys.y);
         if (drift > 4) {
           startLoop();
@@ -642,6 +686,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
 
     return () => {
       syncTargetRef.current = null;
+      startLoopRef.current = null;
       cancelAnimationFrame(initRaf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
@@ -650,7 +695,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
         phys.rafId = 0;
       }
     };
-  }, [isDisabled, containerRef, layoutVersion]);
+  }, [isDisabled, containerRef, layoutVersion, clearVfxCanvas, exitRoaming]);
 
   useEffect(() => {
     if (!isDisabled) syncTargetRef.current?.(0);
@@ -669,34 +714,61 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     }
   };
 
-  const startHeadlineGrab = (clientX: number, clientY: number, pointerId: number, el: HTMLElement) => {
-    const headEl = containerRef.current?.querySelector<HTMLElement>("[data-pip-slides-headline]");
+  const beginViewportGrab = (clientX: number, clientY: number, pointerId: number, el: HTMLElement) => {
     const pg = pgRef.current;
     const pip = pipHandleRef.current;
     const rig = pip?.rig;
-    if (!headEl || !pg || !rig) return;
-    const hr = headEl.getBoundingClientRect();
-    pg.onGrabStart(clientX - hr.left, clientY - hr.top, rig);
-    pip?.wake();
+    if (!pg || !rig) return;
+
+    const phys = physRef.current;
+    const radius = Math.round(pipSize * 0.44);
+    const wasRoaming = isRoamingRef.current;
+    pg.obstacles = [];
+    pg.setLayout(getViewportArenaBounds(), phys.tx || phys.x, phys.ty || phys.y, radius);
+    if (!wasRoaming) {
+      pg.posX = phys.x;
+      pg.posY = phys.y;
+    }
+
+    phys.inFlight = false;
+    setIsFlying(false);
+    phys.settledScrollY = window.scrollY;
+    isRoamingRef.current = true;
+    setIsRoaming(true);
+
+    pg.onGrabStart(clientX, clientY, rig);
+    pip.wake();
     try {
       el.setPointerCapture(pointerId);
     } catch {
-      // Ignore capture failures
+      // Ignore synthetic capture failures
     }
     setIsThrowing(true);
     suppressPlayBriefly();
-    syncTargetRef.current?.(0);
+    startLoopRef.current?.();
   };
 
-  const handleHeadlinePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (modeKindRef.current !== "headline" || !pgRef.current || !pipHandleRef.current?.rig) return;
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pgRef.current || !pipHandleRef.current?.rig) return;
     e.stopPropagation();
+
     if (e.pointerType !== "touch") {
       if (e.button !== 0) return;
       e.preventDefault();
-      startHeadlineGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
+      if (modeKindRef.current === "headline" || isRoamingRef.current) {
+        beginViewportGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
+      } else {
+        // On a docked slide: quick click still opens the video; drag >= 8px breaks Pip free!
+        physRef.current.mousePending = {
+          startX: e.clientX,
+          startY: e.clientY,
+          pointerId: e.pointerId,
+          el: e.currentTarget,
+        };
+      }
       return;
     }
+
     const p = physRef.current;
     clearTouchHold();
     p.touchPid = e.pointerId;
@@ -708,14 +780,29 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       p.touchHoldTimer = 0;
       if (p.touchMode !== "pending") return;
       p.touchMode = "drag";
-      startHeadlineGrab(p.touchStartX, p.touchStartY, p.touchPid, el);
+      beginViewportGrab(p.touchStartX, p.touchStartY, p.touchPid, el);
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // Ignore unsupported haptics
+      }
     }, 240);
   };
 
-  const handleHeadlinePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const pg = pgRef.current;
     const rig = pipHandleRef.current?.rig;
     if (!pg || !rig) return;
+
+    if (e.pointerType !== "touch" && physRef.current.mousePending && !pg.dragging) {
+      const mp = physRef.current.mousePending;
+      if (Math.hypot(e.clientX - mp.startX, e.clientY - mp.startY) >= DOCK_DRAG_THRESHOLD_PX) {
+        physRef.current.mousePending = null;
+        beginViewportGrab(e.clientX, e.clientY, mp.pointerId, mp.el);
+      }
+      return;
+    }
+
     if (e.pointerType === "touch" && physRef.current.touchMode === "pending") {
       const dx = e.clientX - physRef.current.touchStartX;
       const dy = e.clientY - physRef.current.touchStartY;
@@ -727,20 +814,26 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
         clearTouchHold();
         physRef.current.touchMode = "drag";
-        startHeadlineGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
+        beginViewportGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
       }
       return;
     }
+
     if (!pg.dragging) return;
-    const headEl = containerRef.current?.querySelector<HTMLElement>("[data-pip-slides-headline]");
-    if (!headEl) return;
-    const hr = headEl.getBoundingClientRect();
-    pg.onPointerMove(e.clientX - hr.left, e.clientY - hr.top, rig);
-    syncTargetRef.current?.(0);
+    pg.onPointerMove(e.clientX, e.clientY, rig);
+    physRef.current.x = pg.posX;
+    physRef.current.y = pg.posY;
+    physRef.current.spinDeg = pg.spinDeg;
+    const node = carrierRef.current;
+    if (node) {
+      node.style.transform = `translate3d(${pg.posX.toFixed(2)}px, ${pg.posY.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${pg.spinDeg.toFixed(2)}deg)`;
+    }
+    startLoopRef.current?.();
   };
 
-  const handleHeadlinePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     clearTouchHold();
+    physRef.current.mousePending = null;
     physRef.current.touchMode = "idle";
     const pg = pgRef.current;
     const rig = pipHandleRef.current?.rig;
@@ -751,58 +844,83 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     } catch {
       // Ignore capture errors
     }
+    physRef.current.lastReleaseAt = performance.now();
+    physRef.current.settledScrollY = window.scrollY;
     setIsThrowing(false);
     suppressPlayBriefly();
-    syncTargetRef.current?.(0);
+
+    const nearAnchor = Math.hypot(pg.posX - physRef.current.tx, pg.posY - physRef.current.ty) < 18;
+    if (pg.motionState === "hover-idle" && nearAnchor) {
+      exitRoaming();
+      return;
+    }
+
+    startLoopRef.current?.();
   };
 
+  const vfxPortal =
+    isRoaming && typeof document !== "undefined"
+      ? createPortal(
+          <canvas ref={vfxCanvasRef} className="pip-free-vfx pip-travel-vfx" aria-hidden="true" />,
+          document.body
+        )
+      : null;
+
   return (
-    <div
-      ref={carrierRef}
-      className={`pip-travel-carrier ${isVisibleOnScreen ? "is-visible" : ""} ${isFlying ? "is-flying" : ""} ${modeKind === "headline" ? "is-headline-free" : ""} ${isThrowing ? "is-throwing" : ""}`}
-      aria-hidden={!isVisibleOnScreen}
-    >
+    <>
+      {vfxPortal}
       <div
-        className="pip-travel-interactive"
-        onPointerDown={modeKind === "headline" ? handleHeadlinePointerDown : undefined}
-        onPointerMove={modeKind === "headline" ? handleHeadlinePointerMove : undefined}
-        onPointerUp={modeKind === "headline" ? handleHeadlinePointerEnd : undefined}
-        onPointerCancel={modeKind === "headline" ? handleHeadlinePointerEnd : undefined}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (performance.now() < physRef.current.suppressClickUntil) return;
-          if (modeKindRef.current === "dock") {
-            const target = activeDockRefVal.current;
-            if (target) {
-              pipHandleRef.current?.setState("greet");
-              pipHandleRef.current?.triggerCapHop(0.8);
-              onActivateDockedSlide(target);
-            }
-          } else {
-            pipHandleRef.current?.setState("tap");
-            pipHandleRef.current?.triggerCapHop(0.9);
-          }
-        }}
-        title={
-          modeKind === "headline"
-            ? "الأستاذ Pip — أمسكه وارمِه بحرية داخل الترويسة!"
-            : "شاهد شرح الأستاذ Pip المتحرك لهذه الشريحة"
-        }
+        ref={carrierRef}
+        className={`pip-travel-carrier ${isVisibleOnScreen || isRoaming ? "is-visible" : ""} ${isFlying ? "is-flying" : ""} ${modeKind === "headline" || isRoaming ? "is-headline-free" : ""} ${isRoaming ? "is-roaming" : ""} ${isThrowing ? "is-throwing" : ""}`}
+        aria-hidden={!isVisibleOnScreen && !isRoaming}
       >
-        <AdaptivePip
-          size={pipSize}
-          state="idle"
-          accessory="grad-cap"
-          interactive={modeKind !== "headline"}
-          eyeTrack={!isThrowing}
-          paused={!isVisibleOnScreen || paused}
-          touchMode="scroll-safe"
-          ariaLabel="الأستاذ Pip التفاعلي"
-          onPipRef={handlePipRef}
-          onPet={suppressPlayBriefly}
-          onDoubleTap={suppressPlayBriefly}
-        />
+        <div
+          className="pip-travel-interactive"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          onDoubleClick={() => {
+            pipHandleRef.current?.triggerCelebrate();
+            pipHandleRef.current?.triggerCapHop(1.25);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (performance.now() < physRef.current.suppressClickUntil) return;
+            if (isRoamingRef.current) return;
+            if (modeKindRef.current === "dock") {
+              const target = activeDockRefVal.current;
+              if (target) {
+                pipHandleRef.current?.setState("greet");
+                pipHandleRef.current?.triggerCapHop(0.8);
+                onActivateDockedSlide(target);
+              }
+            } else {
+              pipHandleRef.current?.setState("tap");
+              pipHandleRef.current?.triggerCapHop(0.9);
+            }
+          }}
+          title={
+            modeKind === "headline" || isRoaming
+              ? "الأستاذ Pip — أمسكه وارمِه بحرية في كامل الشاشة!"
+              : "انقر لمشاهدة شرح Pip، أو اسحبه للعب والرمي في كامل الشاشة"
+          }
+        >
+          <AdaptivePip
+            size={pipSize}
+            state="idle"
+            accessory="grad-cap"
+            interactive={false}
+            eyeTrack={!isThrowing}
+            paused={(!isVisibleOnScreen && !isRoaming) || paused}
+            touchMode="scroll-safe"
+            ariaLabel="الأستاذ Pip التفاعلي"
+            onPipRef={handlePipRef}
+            onPet={suppressPlayBriefly}
+            onDoubleTap={suppressPlayBriefly}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 };
