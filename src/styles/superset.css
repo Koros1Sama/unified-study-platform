@@ -8538,6 +8538,75 @@ html[data-mode="light"] .pip-inline-cta {
   border-radius: inherit;
 }
 
+.vexp-chapter-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--sf) 82%, transparent);
+  pointer-events: none;
+}
+
+.vexp-chapters-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 1px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.vexp-chapters-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.vexp-ch-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ln-s);
+  background: var(--sf2);
+  color: var(--ink-m);
+  font-family: var(--fa);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.vexp-ch-pill:hover {
+  border-color: var(--acc);
+  color: var(--ink);
+}
+.vexp-ch-pill.is-active {
+  background: color-mix(in srgb, var(--acc) 16%, var(--sf2));
+  border-color: var(--acc);
+  color: var(--ink);
+}
+.vexp-ch-pill:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.vexp-ch-time {
+  font-family: var(--fm);
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: var(--acc);
+  opacity: 0.92;
+}
+
+.vexp-ch-title {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .vexp-range {
   position: relative;
   width: 100%;

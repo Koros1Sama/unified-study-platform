@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { Icons } from "../icons/SvgIcons";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
 import {
+  extractVideoChapters,
   formatDurationCompact,
   getVideoBySlug,
   loadKineticCaptions,
@@ -379,9 +380,10 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     };
   }, [isOpen, video, videoSrc, subjectCode, navState.seekToSec, retryCount]);
 
-  // Lazily fetch ~2 KB gzipped kinetic captions ONLY when captions are enabled
+  // Lazily fetch tiny (~2-3 KB gzipped) track once per opened video so BOTH clickable chapters
+  // AND instant zero-wait captions toggle work with near-zero bandwidth (cached in memory!)
   useEffect(() => {
-    if (!isOpen || !video?.captions_url || !captionsOn) return;
+    if (!isOpen || !video?.captions_url) return;
     let alive = true;
     setCaptionsLoading(true);
     setCaptionsFailed(false);
@@ -397,7 +399,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     return () => {
       alive = false;
     };
-  }, [isOpen, video?.captions_url, captionsOn]);
+  }, [isOpen, video?.captions_url, video]);
 
   // Smooth rAF time sync + continuous analytics slice tick ONLY while playing (0% CPU when paused)
   useEffect(() => {
@@ -821,6 +823,26 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     if (!captionsOn || !captionTrack) return null;
     return findActiveCue(captionTrack.cues, currentTime);
   }, [captionsOn, captionTrack, currentTime]);
+
+  const chapters = useMemo(() => extractVideoChapters(captionTrack), [captionTrack]);
+  const activeChapterIdx = useMemo(() => {
+    if (chapters.length < 2) return -1;
+    let idx = 0;
+    for (let i = 0; i < chapters.length; i++) {
+      if (currentTime + 0.25 >= chapters[i].t) idx = i;
+      else break;
+    }
+    return idx;
+  }, [chapters, currentTime]);
+
+  const chaptersStripRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (activeChapterIdx < 0 || !chaptersStripRef.current) return;
+    const btn = chaptersStripRef.current.children[activeChapterIdx] as HTMLElement | undefined;
+    if (btn && typeof btn.scrollIntoView === "function") {
+      btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [activeChapterIdx]);
 
   if (!isOpen || !video) return null;
 
@@ -1481,6 +1503,17 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                   style={{ width: `${Math.max(bufferedPct, cachedPct)}%` }}
                 />
                 <div className="vexp-range-fill" style={{ width: `${progressPct}%` }} />
+                {chapters.length >= 2 &&
+                  chapters.slice(1).map((ch, i) => {
+                    const leftPct = Math.min(98, Math.max(2, (ch.t / effectiveDuration) * 100));
+                    return (
+                      <span
+                        key={`${ch.t}-${i}`}
+                        className="vexp-chapter-tick"
+                        style={{ left: `${leftPct}%` }}
+                      />
+                    );
+                  })}
               </div>
               <input
                 type="range"
@@ -1495,6 +1528,36 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
             </div>
             <span className="vexp-time">{formatDurationCompact(effectiveDuration)}</span>
           </div>
+
+          {/* Clickable Video Chapters Strip (auto-extracted from ~2KB captions JSON, zero extra network!) */}
+          {chapters.length >= 2 && (
+            <div
+              ref={chaptersStripRef}
+              className="vexp-chapters-bar"
+              role="navigation"
+              aria-label="فصول الفيديو"
+              dir="rtl"
+            >
+              {chapters.map((ch, idx) => {
+                const isActive = idx === activeChapterIdx;
+                return (
+                  <button
+                    key={`${ch.t}-${idx}`}
+                    type="button"
+                    className={`vexp-ch-pill ${isActive ? "is-active" : ""}`}
+                    onClick={() => handleSeek(ch.t)}
+                    aria-current={isActive ? "true" : undefined}
+                    title={`الانتقال إلى: ${ch.title} (${formatDurationCompact(ch.t)})`}
+                  >
+                    <span className="vexp-ch-time">
+                      <bdi dir="ltr">{formatDurationCompact(ch.t)}</bdi>
+                    </span>
+                    <span className="vexp-ch-title">{ch.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Primary Actions Row */}
           <div className="vexp-actions-row">

@@ -90,11 +90,52 @@ export interface KineticCaptionCue {
   w: Array<[string, number, number]>;
 }
 
+export interface VideoChapter {
+  /** Start second */
+  t: number;
+  /** End second */
+  e: number;
+  /** Short Arabic chapter title */
+  title: string;
+}
+
 export interface KineticCaptionTrack {
   v: number;
   slug: string;
   dur: number;
+  chapters?: VideoChapter[];
   cues: KineticCaptionCue[];
+}
+
+const OUTRO_CHAPTER_TITLE = "المنصة التعليمية الموحدة";
+
+/**
+ * Returns clean clickable video chapters from either explicit `track.chapters`
+ * (exported automatically by Studio v5.5+) OR grouped consecutive `cues[].p` scene pills
+ * (gives instant clickable chapters to every existing video on the platform!).
+ */
+export function extractVideoChapters(track: KineticCaptionTrack | null): VideoChapter[] {
+  if (!track) return [];
+  let raw: VideoChapter[] = [];
+  if (Array.isArray(track.chapters) && track.chapters.length > 0) {
+    raw = track.chapters
+      .filter((c) => c && typeof c.title === "string" && c.title.trim().length > 0 && Number.isFinite(c.t))
+      .map((c) => ({ t: Math.max(0, Number(c.t)), e: Math.max(0, Number(c.e ?? c.t)), title: c.title.trim() }));
+  } else if (Array.isArray(track.cues) && track.cues.length > 0) {
+    for (const cue of track.cues) {
+      const title = (cue.p || "").trim();
+      if (!title) continue;
+      if (raw.length > 0 && raw[raw.length - 1].title === title) {
+        raw[raw.length - 1].e = Math.max(raw[raw.length - 1].e, cue.e);
+      } else {
+        raw.push({ t: Math.max(0, cue.s), e: Math.max(cue.s, cue.e), title });
+      }
+    }
+  }
+  if (raw.length >= 2 && raw[raw.length - 1].title === OUTRO_CHAPTER_TITLE) {
+    raw = raw.slice(0, -1);
+  }
+  return raw;
 }
 
 let cachedManifest: VideoExplainerManifest | null = null;
