@@ -4,9 +4,11 @@
 // Optional Cloud Sync Integration · 11-Theme & Light/Dark Aware · Zero Emojis
 // ==============================================================================
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Icons } from "../icons/SvgIcons";
+import { AdaptivePip } from "./AdaptivePip";
+import type { FlxPipElementHandle } from "../../vendor/flx-pip";
 import { db } from "../../lib/db";
 import {
   buildAllGradeCourses,
@@ -81,6 +83,7 @@ export const PortalModal: React.FC<PortalModalProps> = ({
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
   const [liveProgressMap, setLiveProgressMap] = useState<Record<string, SubjectLiveStats>>({});
+  const portalPipRef = useRef<FlxPipElementHandle | null>(null);
 
   // إعادة قراءة الدرجات وإحصائيات التقدم الحقيقية عند فتح البوابة أو بعد المزامنة السحابية
   useEffect(() => {
@@ -187,6 +190,10 @@ export const PortalModal: React.FC<PortalModalProps> = ({
         else nextGrades[courseId] = entry;
         return { ...prev, grades: nextGrades };
       });
+      if (entry && portalPipRef.current) {
+        if ((entry.total ?? 0) >= 85) portalPipRef.current.triggerCelebrate();
+        else portalPipRef.current.setState("tap");
+      }
     },
     [updateGradesStore]
   );
@@ -572,8 +579,17 @@ export const PortalModal: React.FC<PortalModalProps> = ({
 
           {/* ── الترويسة والإحصائيات الحية (مستوحاة ومطوّرة من بوابة CS3) ── */}
           <header className="usp-hub-hero">
-            <div className="usp-hub-emblem">
-              <Icons.GraduationCap size={26} />
+            <div className="usp-hub-emblem usp-hub-pip-emblem">
+              <AdaptivePip
+                size={84}
+                state="greet"
+                interactive={true}
+                paused={!isOpen || isGradeSheetOpen}
+                ariaLabel="شخصية Pip الترحيبية في بوابة المقررات"
+                onPipRef={(el) => {
+                  portalPipRef.current = el;
+                }}
+              />
             </div>
             <h1>
               بوابة <b>CS3</b> الدراسية الشاملة

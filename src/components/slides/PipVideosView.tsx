@@ -6,7 +6,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
+import { AdaptivePip } from "../common/AdaptivePip";
 import { resolveLocalAssetUrl } from "../../lib/dataService";
+import type { FlxPipElementHandle } from "../../vendor/flx-pip";
 import {
   formatDurationCompact,
   getSubjectVideoGroups,
@@ -44,6 +46,7 @@ interface PipVideosViewProps {
   lectures: Lecture[];
   manifest: VideoExplainerManifest | null;
   onJumpToSlide?: (slideRef: string) => void;
+  externalModalOpen?: boolean;
 }
 
 interface CardCacheState {
@@ -62,7 +65,9 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
   lectures,
   manifest,
   onJumpToSlide,
+  externalModalOpen = false,
 }) => {
+  const heroPipRef = useRef<FlxPipElementHandle | null>(null);
   const [selectedLec, setSelectedLec] = useState<string>("all");
   const [cachedBySlug, setCachedBySlug] = useState<Record<string, CardCacheState>>({});
   const [resumeBySlug, setResumeBySlug] = useState<Record<string, LocalVideoResumeEntry>>(() =>
@@ -271,6 +276,7 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
           subjectCode,
           durationSec: video.duration_sec || 0
         });
+        heroPipRef.current?.triggerCelebrate();
       } catch {
         // Pause or transient error keeps all saved 256KB chunks intact in IndexedDB
       } finally {
@@ -330,10 +336,18 @@ export const PipVideosView: React.FC<PipVideosViewProps> = ({
       {/* Native Studio Section Header */}
       <div className="headline pv-headline">
         <div className="pv-head-row">
-          <span className="pip-static-emblem pv-head-pip" aria-hidden="true">
-            <img src={PIP_DARK_SRC} alt="" className="pip-svg-dark" width={54} height={54} />
-            <img src={PIP_LIGHT_SRC} alt="" className="pip-svg-light" width={54} height={54} />
-          </span>
+          <div className="pv-head-pip pv-head-pip-live">
+            <AdaptivePip
+              size={76}
+              state={downloadingSlug ? "curious" : "greet"}
+              interactive={true}
+              paused={Boolean(activeModal || externalModalOpen)}
+              ariaLabel="شخصية Pip الترحيبية لقسم الفيديوهات"
+              onPipRef={(el) => {
+                heroPipRef.current = el;
+              }}
+            />
+          </div>
           <div className="pv-head-copy">
             <h1 className="pv-title">فيديوهات شرح Pip</h1>
             <p className="pv-sub">

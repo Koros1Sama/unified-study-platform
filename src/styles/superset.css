@@ -10861,3 +10861,244 @@ html[data-mode="light"] .pv-vip-link.is-wa {
   border-color: color-mix(in srgb, var(--acc) 45%, var(--ln));
   background: color-mix(in srgb, var(--acc) 10%, var(--sf2));
 }
+
+/* ------------------------------------------------------------------------------
+   Living Adaptive Pip (3D WebGL2 -> 2.5D Canvas2D -> Zero-CPU SVG)
+   + Traveling Single-Instance Slide Companion + Quality & Battery Settings
+   ------------------------------------------------------------------------------ */
+.brand .lm.lm-pip-brand {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.brand-pip-img {
+  width: 36px;
+  height: 36px;
+  display: block;
+  border-radius: 10px;
+  filter: drop-shadow(0 3px 8px rgba(56, 189, 248, 0.28));
+  transition: transform 0.22s var(--ease), filter 0.22s ease;
+}
+.brand:hover .brand-pip-img {
+  transform: scale(1.06) rotate(-3deg);
+  filter: drop-shadow(0 5px 12px rgba(56, 189, 248, 0.44));
+}
+
+.pip-adaptive-live,
+.pip-adaptive-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.pip-travel-carrier {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 42;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+.pip-travel-carrier.is-visible {
+  opacity: 1;
+}
+.pip-travel-interactive {
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+.pip-travel-carrier.is-flying .pip-travel-interactive {
+  filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--acc) 40%, rgba(0, 0, 0, 0.45)));
+}
+
+/* Landing Dock Slot inside PipVideoBadge (Rail + Mobile Inline) */
+.pip-dock-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  transform: none !important;
+}
+.pip-dock-slot.pip-static-emblem-rail {
+  width: 78px;
+  height: 78px;
+}
+.pip-dock-slot.pip-static-emblem-sm {
+  width: 52px;
+  height: 52px;
+}
+.pip-dock-pad-ring {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--acc) 42%, var(--ln));
+  background: radial-gradient(
+    circle at 50% 55%,
+    color-mix(in srgb, var(--acc) 14%, transparent) 0%,
+    transparent 72%
+  );
+  transition: border-color 0.22s ease, transform 0.24s var(--ease), opacity 0.22s ease;
+}
+.pip-dock-slot.is-occupied .pip-dock-pad-ring {
+  inset: 10px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--acc) 26%, transparent);
+  opacity: 0.65;
+}
+.pip-dock-slot.is-awaiting .pip-dock-pad-ring {
+  opacity: 0.92;
+}
+.pip-dock-beacon-ic {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--acc) 16%, var(--sf2));
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--ln));
+  color: var(--acc);
+  transition: transform 0.2s var(--ease), background-color 0.2s ease;
+}
+.pip-dock-slot.pip-static-emblem-sm .pip-dock-beacon-ic {
+  width: 28px;
+  height: 28px;
+}
+.pip-rail-trigger.is-living:hover .pip-dock-beacon-ic,
+.pip-inline-trigger.is-living:hover .pip-dock-beacon-ic {
+  transform: scale(1.08);
+  background: color-mix(in srgb, var(--acc) 25%, var(--sf2));
+}
+.pip-rail-trigger.is-pip-here,
+.pip-inline-trigger.is-pip-here {
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 10%, var(--sf));
+}
+
+/* Living Hero Pip Containers (Portal, Videos Hub, 80% Appreciation) */
+.usp-hub-emblem.usp-hub-pip-emblem {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  padding: 4px;
+  overflow: visible;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--acc) 20%, var(--sf2)) 0%,
+    var(--sf2) 72%
+  );
+  border: 1px solid color-mix(in srgb, var(--acc) 38%, var(--ln));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26);
+}
+.pv-head-pip-live {
+  width: 78px;
+  height: 78px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--acc) 16%, transparent) 0%,
+    transparent 74%
+  );
+}
+.usp-vip-pip.usp-vip-pip-live {
+  width: 76px;
+  height: 76px;
+  overflow: visible;
+}
+
+/* Pip Quality & Battery Settings inside Settings Accordion */
+.pip-settings-group {
+  border-top: 1px dashed color-mix(in srgb, var(--ln) 75%, transparent);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.pip-set-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pip-set-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+.pip-set-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+}
+.pip-set-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-m);
+  background: var(--sf2);
+  border: 1px solid var(--ln);
+}
+.pip-set-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acc);
+  flex-shrink: 0;
+}
+.pip-set-status-pill.is-3d .pip-set-status-dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 75%, transparent);
+}
+.pip-set-status-pill.is-2\.5d .pip-set-status-dot {
+  background: #38bdf8;
+}
+.pip-set-status-pill.is-static .pip-set-status-dot {
+  background: var(--ink-m);
+}
+.pip-set-retest-btn {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 10%, var(--sf2));
+  color: var(--acc);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pip-set-retest-btn:hover {
+  background: color-mix(in srgb, var(--acc) 18%, var(--sf2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pip-travel-carrier {
+    display: none !important;
+  }
+}

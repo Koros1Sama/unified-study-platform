@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icons } from "../icons/SvgIcons";
-import { resolveLocalAssetUrl } from "../../lib/dataService";
+import { AdaptivePip } from "../common/AdaptivePip";
 import {
   buildOwnerFeedbackLinks,
   OWNER_CONTACT,
@@ -20,8 +20,6 @@ interface VideoAppreciationModalProps {
   onClose: () => void;
 }
 
-const PIP_DARK_SRC = resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg");
-const PIP_LIGHT_SRC = resolveLocalAssetUrl("icons/pip/pip-hero-ceramic.svg");
 const EXIT_DURATION_MS = 220;
 const RING_RADIUS = 23;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -237,10 +235,15 @@ export const VideoAppreciationModal: React.FC<VideoAppreciationModalProps> = ({
 
         <div className="usp-vip-top usp-vip-stagger" style={{ "--vip-d": "40ms" } as React.CSSProperties}>
           <div className="usp-vip-hero">
-            <span className="usp-vip-pip" aria-hidden="true">
+            <span className="usp-vip-pip usp-vip-pip-live">
               <span className="usp-vip-pip-pulse" />
-              <img src={PIP_DARK_SRC} alt="" className="pip-svg-dark" width={54} height={54} />
-              <img src={PIP_LIGHT_SRC} alt="" className="pip-svg-light" width={54} height={54} />
+              <AdaptivePip
+                size={72}
+                state="celebrate"
+                interactive={true}
+                paused={!isOpen || stage === "closing"}
+                ariaLabel="Pip يحتفل بإنجازك"
+              />
             </span>
 
             <div className="usp-vip-badges">

@@ -6,8 +6,8 @@
 
 const RUNTIME_PREFIX = "usp-runtime-";
 const OFFLINE_PREFIX = "usp-offline-";
-const CORE = "usp-core-v87";
-const RUNTIME = "usp-runtime-v87";
+const CORE = "usp-core-v88";
+const RUNTIME = "usp-runtime-v88";
 
 const VIDEO_DB_NAME = "usp_video_cache_v2";
 const VIDEO_DB_VERSION = 1;
@@ -25,6 +25,8 @@ const CORE_ASSETS = [
   "./icons/icon-32.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/pip/pip-hero-carbon.svg",
+  "./icons/pip/pip-hero-ceramic.svg",
   "./data/subjects.json"
 ];
 

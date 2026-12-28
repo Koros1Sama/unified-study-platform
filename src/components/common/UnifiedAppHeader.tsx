@@ -15,16 +15,17 @@ import {
 import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode, QuestionSmartMode } from "../../types";
 import { DEFAULT_DISPLAY_SIZING, type DisplaySizingPrefs } from "../../lib/displayPrefs";
 import { DisplaySizingSection } from "./DisplaySizingSection";
+import { PipQualitySettings } from "./PipQualitySettings";
 
 export const THEME_LIST = [
+  { id: "obsidian", name: "أوبسيديان Pip" },
+  { id: "ocean", name: "المحيط الكحلي" },
+  { id: "neon", name: "نيون سايبر" },
   { id: "amber", name: "كهرماني دافئ" },
   { id: "amber-classic", name: "كهرماني كلاسيكي" },
-  { id: "obsidian", name: "أوبسيديان ملكي" },
   { id: "emerald", name: "زمردي ليلي" },
-  { id: "ocean", name: "المحيط الكحلي" },
   { id: "amethyst", name: "جمشت بنفسجي" },
   { id: "crimson", name: "قرمزي داكن" },
-  { id: "neon", name: "نيون سايبر" },
   { id: "mist", name: "ضباب النهار" },
   { id: "sage", name: "مريمية الصباح" },
   { id: "rose", name: "وردي مخملي" }
@@ -407,13 +408,15 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
           style={{ cursor: "pointer" }}
           title="انقر لتبديل المادة الدراسية (المقررات)"
         >
-          <span className="lm" id="brandHome" title="بوابة المقررات" aria-label="المقررات">
-            <svg className="svg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-              <path d="M9 7h6"/>
-              <path d="M9 11h6"/>
-            </svg>
+          <span className="lm lm-pip-brand" id="brandHome" title="بوابة المقررات — هوية المنصة" aria-label="المقررات">
+            <img
+              src={resolveLocalAssetUrl("icons/icon.svg")}
+              alt=""
+              width={32}
+              height={32}
+              className="brand-pip-img"
+              decoding="async"
+            />
           </span>
           <span className="brand-copy">
             <span id="brandName" className="brand-name-row">
@@ -1013,6 +1016,9 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                     onChange={onChangeDisplaySizing}
                     onReset={onResetDisplaySizing}
                   />
+
+                  {/* جودة شخصية Pip الحية (تلقائي / 3D / 2.5D / ثابت) وخفض البطارية التلقائي */}
+                  <PipQualitySettings />
                 </div>
               )}
             </div>

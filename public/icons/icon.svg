@@ -1,30 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="المنصة التعليمية الموحدة — Pip">
+  <title>Study Platform · Pip</title>
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#161c2d" />
-      <stop offset="100%" stop-color="#0b0e17" />
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131f38"/>
+      <stop offset="58%" stop-color="#080d18"/>
+      <stop offset="100%" stop-color="#05070e"/>
     </linearGradient>
-    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="75%" y2="75%">
-      <stop offset="0%" stop-color="#f5c464" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#f5c464" stop-opacity="0.0" />
+    <radialGradient id="aura" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="62%" stop-color="#2dd4bf" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="52%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="collar" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="52%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#28236e"/>
+    </linearGradient>
+    <radialGradient id="visor" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#111d3b"/>
+      <stop offset="100%" stop-color="#04060d"/>
+    </radialGradient>
+    <linearGradient id="led" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ccfbf1"/>
+      <stop offset="48%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="cur" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ecfeff"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="book" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="32%" stop-color="#5eead4"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="capTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
   </defs>
 
-  <!-- Dark base canvas -->
-  <rect width="512" height="512" fill="#0b0e17"/>
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#aura)"/>
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="none" stroke="url(#rim)" stroke-width="10"/>
 
-  <!-- Luxury Badge matching .brand .lm in top corner -->
-  <rect x="28" y="28" width="456" height="456" rx="112" fill="url(#bgGrad)"/>
-  <rect x="28" y="28" width="456" height="456" rx="112" fill="url(#glowGrad)"/>
+  <!-- Glowing Open Book Pedestal -->
+  <g fill="none" stroke="url(#book)" stroke-linecap="round" stroke-linejoin="round" transform="translate(256 392)">
+    <path d="M -134 2 C -84 -12 -28 -4 0 20 C 28 -4 84 -12 134 2" stroke-width="11"/>
+    <path d="M -114 -14 C -72 -25 -24 -16 0 4 C 24 -16 72 -25 114 -14" stroke-width="6.5" opacity="0.88"/>
+  </g>
 
-  <!-- Inner highlight -->
-  <rect x="36" y="36" width="440" height="440" rx="104" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.08"/>
+  <!-- Authentic Pip Carbon-Indigo Chassis -->
+  <g transform="translate(248 266) scale(0.78) translate(-256 -256) rotate(-3 256 256)">
+    <rect x="64" y="166" width="384" height="202" rx="101" fill="#334155" stroke="#080a12" stroke-width="7"/>
+    <rect x="64" y="152" width="384" height="202" rx="101" fill="url(#collar)" stroke="#080a12" stroke-width="7"/>
+    <rect x="78" y="164" width="356" height="178" rx="89" fill="url(#shell)"/>
+    <path d="M 152 167 L 360 167" fill="none" stroke="#ffffff" stroke-opacity="0.48" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="88" y="226" width="46" height="54" rx="14" fill="url(#badge)" stroke="#0f172a" stroke-width="3"/>
+    <polygon points="114,236 100,254 110,254 106,271 122,250 112,250" fill="#0b0d14"/>
+    <rect x="150" y="186" width="244" height="134" rx="67" fill="url(#visor)" stroke="#0f766e" stroke-width="4"/>
+    <rect x="214" y="218" width="34" height="70" rx="17" fill="url(#led)"/>
+    <rect x="296" y="218" width="34" height="70" rx="17" fill="url(#led)"/>
+    <rect x="224" y="228" width="14" height="46" rx="7" fill="#ccfbf1" opacity="0.88"/>
+    <rect x="306" y="228" width="14" height="46" rx="7" fill="#ccfbf1" opacity="0.88"/>
+    <rect x="408" y="238" width="7" height="30" rx="3.5" fill="#1e293b"/>
+    <circle cx="411.5" cy="253" r="2.8" fill="#2dd4bf"/>
+  </g>
 
-  <!-- Glowing accent border -->
-  <rect x="28" y="28" width="456" height="456" rx="112" fill="none" stroke="#f5c464" stroke-width="12" stroke-opacity="0.75"/>
+  <!-- Orbiting Pip Cursor -->
+  <g transform="translate(398 188) rotate(-14) scale(0.95)">
+    <path d="M -14 -26 L -14 21 L -2 10 L 7 27 L 14 24 L 5 7 L 22 5 Z" fill="url(#cur)" stroke="#0f172a" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
 
-  <!-- Symbol from .brand .lm -->
-  <g fill="none" stroke="#f5c464" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" transform="translate(72, 72) scale(0.72)">
-    <path d="M256 120c-50-40-120-40-160-20v240c40-20 110-20 160 20 50-40 120-40 160-20v-240c-40-20-110-20-160 20z"/><path d="M256 120v240"/><circle cx="256" cy="74" r="16" fill="#f5c464" stroke="none"/>
+  <!-- Sleek Graduation Cap Seated on Pip's Crown -->
+  <g transform="translate(248 186) rotate(-2.5)">
+    <path d="M -46 -32 L -50 -2 C -28 9 28 9 50 -2 L 46 -32 Z" fill="#172033"/>
+    <path d="M -48 -5 C -27 6 27 6 48 -5" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/>
+    <polygon points="0,-78 90,-44 0,-11 -90,-44" fill="url(#capTop)" stroke="#7dd3fc" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M 0 -45 Q 38 -39 66 -22 L 66 8" fill="none" stroke="#5eead4" stroke-width="3.8" stroke-linecap="round"/>
+    <polygon points="62,6 70,6 74,23 58,23" fill="#2dd4bf"/>
+    <ellipse cx="0" cy="-45" rx="7" ry="4.5" fill="#27344f" stroke="#7dd3fc" stroke-width="1.8"/>
   </g>
 </svg>

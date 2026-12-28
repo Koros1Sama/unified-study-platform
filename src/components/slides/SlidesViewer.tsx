@@ -8,12 +8,19 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { LightboxModal } from "./LightboxModal";
 import { PipVideoBadge } from "./PipVideoBadge";
+import { TravelingSlidePip } from "./TravelingSlidePip";
 import { VideoExplainerModal } from "./VideoExplainerModal";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
 import { Icons } from "../icons/SvgIcons";
 import { LectureSourceBar } from "../common/LectureSourceBar";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
+import {
+  emitPipStudyEvent,
+  shouldAvoidLoadingPipEngine,
+  usePipLiveStatus,
+  usePipPrefs
+} from "../../lib/pipPrefs";
 import {
   getSlideVideoEntry,
   loadVideoExplainerManifest,
@@ -64,6 +71,7 @@ interface SlidesViewerProps {
   boardPhotosByLecture?: Record<string, number>;
   totalBoardPhotos?: number;
   onOpenBoards?: (lectureId?: string) => void;
+  externalModalOpen?: boolean;
 }
 
 const INITIAL_VISIBLE_COUNT = 30;
@@ -92,7 +100,8 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   onAskAiLecture,
   boardPhotosByLecture,
   totalBoardPhotos = 0,
-  onOpenBoards
+  onOpenBoards,
+  externalModalOpen = false
 }) => {
   const [internalLectureId, setInternalLectureId] = useState<string>(() => lectures[0]?.id || "L1");
   const activeLectureId = controlledLectureId ?? internalLectureId;
@@ -157,6 +166,13 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   const [copiedSlideRef, setCopiedSlideRef] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_COUNT);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const slidesViewRef = useRef<HTMLDivElement | null>(null);
+  const [activePipDockRef, setActivePipDockRef] = useState<string | null>(null);
+  const [hoveredPipDockRef, setHoveredPipDockRef] = useState<string | null>(null);
+  const hoverClearTimerRef = useRef<number | null>(null);
+  const [pipPrefs] = usePipPrefs();
+  const pipLiveStatus = usePipLiveStatus();
+  const livingPipEnabled = !shouldAvoidLoadingPipEngine(pipPrefs, pipLiveStatus);
   const handledTargetRef = useRef<string | null>(null);
   const prevAutoTranslateRef = useRef(autoTranslate);
   const prevAutoExplainRef = useRef(autoExplain);
@@ -185,6 +201,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   const handleOpenSlideVideo = useCallback(
     (slide: SlideItem, video: SlideVideoEntry, triggerEl?: HTMLButtonElement | null) => {
       videoTriggerRef.current = triggerEl ?? null;
+      emitPipStudyEvent({ kind: "video-open" });
       setActiveVideoModal({
         video,
         slideRef: slide.ref,
@@ -192,6 +209,36 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
       });
     },
     []
+  );
+
+  const handleRequestPipDock = useCallback((slideRef: string) => {
+    if (hoverClearTimerRef.current !== null) {
+      window.clearTimeout(hoverClearTimerRef.current);
+      hoverClearTimerRef.current = null;
+    }
+    setHoveredPipDockRef(slideRef);
+    hoverClearTimerRef.current = window.setTimeout(() => {
+      hoverClearTimerRef.current = null;
+      setHoveredPipDockRef(null);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (hoverClearTimerRef.current !== null) {
+        window.clearTimeout(hoverClearTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleActivateDockedSlide = useCallback(
+    (slideRef: string) => {
+      const targetSlide = slides.find((s) => s.ref === slideRef);
+      if (!targetSlide) return;
+      const vid = getSlideVideoEntry(videoManifest, subjectCode, slideRef);
+      if (vid) handleOpenSlideVideo(targetSlide, vid, null);
+    },
+    [slides, videoManifest, subjectCode, handleOpenSlideVideo]
   );
 
   const handleCloseSlideVideo = useCallback(() => {
@@ -772,6 +819,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                 e.stopPropagation();
                 rememberLastPage(slide.ref);
                 onToggleSeenSlide(slide.ref);
+                emitPipStudyEvent({ kind: isSeen ? "slide-unreviewed" : "slide-reviewed" });
               }}
               title={isSeen ? "تمت القراءة (انقر للإلغاء)" : "تحديد كمقروء"}
             >
@@ -827,7 +875,7 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
   };
 
   return (
-    <div id="slidesView" className={isBookMode ? "book-reader-view" : undefined}>
+    <div id="slidesView" ref={slidesViewRef} className={isBookMode ? "book-reader-view" : undefined}>
       {/* الترويسة */}
       <div className="headline">
         <div className="kicker">
@@ -1386,13 +1434,16 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                     </button>
                   </div>
 
-                  {/* شارة Pip الثابتة المائلة بجانب الشريحة (على الحاسوب) أو شريط التشغيل المدمج (على الجوال) */}
+                  {/* محطة Pip التفاعلية بجانب الشريحة (على الحاسوب) أو شريط التشغيل المدمج (على الجوال) */}
                   {slideVideo && !isSplitBook && (
                     <aside className="pip-companion-col" aria-label={`شرح فيديو للشريحة ${slide.ref}`}>
                       <PipVideoBadge
                         video={slideVideo}
                         slideRef={slide.ref}
                         variant="rail"
+                        livingMode={livingPipEnabled}
+                        isDockedHere={activePipDockRef === slide.ref}
+                        onRequestDock={handleRequestPipDock}
                         onOpen={(btn) => handleOpenSlideVideo(slide, slideVideo, btn)}
                       />
                     </aside>
@@ -1404,6 +1455,9 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
                       video={slideVideo}
                       slideRef={slide.ref}
                       variant="inline"
+                      livingMode={livingPipEnabled}
+                      isDockedHere={activePipDockRef === slide.ref}
+                      onRequestDock={handleRequestPipDock}
                       onOpen={(btn) => handleOpenSlideVideo(slide, slideVideo, btn)}
                     />
                   )}
@@ -1472,6 +1526,16 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
           handleCloseLightbox();
           handleOpenSlideVideo(slide, video);
         }}
+      />
+
+      {/* شخصية Pip الحية الواحدة التي تطير وتتنقل بين محطات السلايدات المتتالية بسلاسة */}
+      <TravelingSlidePip
+        containerRef={slidesViewRef}
+        paused={Boolean(activeVideoModal || lightboxOpen || externalModalOpen)}
+        requestedDockRef={hoveredPipDockRef}
+        onActiveDockChange={setActivePipDockRef}
+        onActivateDockedSlide={handleActivateDockedSlide}
+        layoutVersion={`${subjectCode}:${activeLectureId}:${visibleLimit}:${seenFilter}:${slideSearchQuery}:${Boolean(videoManifest)}`}
       />
 
       {/* مشغّل فيديو الشرح العمودي + الترجمة التفاعلية الاختيارية */}

@@ -194,8 +194,15 @@ export const App: React.FC = () => {
   const isApplyingCloudRef = useRef<boolean>(false);
   const lastPulledUserRef = useRef<string | null>(null);
 
-  // الثيم والنمط (مسائي/نهاري) على مستوى التطبيق لضمان تزامن اختصار M مع الهيدر
-  const [theme, setTheme] = useState<string>(() => localStorage.getItem("unified_theme") || "amber");
+  // الثيم والنمط (مسائي/نهاري) على مستوى التطبيق — الهوية الافتراضية أوبسيديان Pip
+  const [theme, setTheme] = useState<string>(() => {
+    const saved = localStorage.getItem("unified_theme");
+    if (!localStorage.getItem("usp_brand_v2_theme_migrated")) {
+      localStorage.setItem("usp_brand_v2_theme_migrated", "1");
+      if (!saved || saved === "amber") return "obsidian";
+    }
+    return saved || "obsidian";
+  });
   const [mode, setMode] = useState<"dark" | "light">(() =>
     localStorage.getItem("unified_mode") === "light" ? "light" : "dark"
   );
@@ -205,6 +212,8 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute("data-mode", mode);
     localStorage.setItem("unified_theme", theme);
     localStorage.setItem("unified_mode", mode);
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.content = mode === "light" ? "#f5f8fc" : "#090a0f";
   }, [theme, mode]);
 
   // حالة الاتصال بالإنترنت وإشعار تحديث Service Worker والتنبيهات المؤقتة
@@ -1824,6 +1833,20 @@ export const App: React.FC = () => {
                     boardPhotosByLecture={boardPhotosByLecture}
                     totalBoardPhotos={totalBoardPhotos}
                     onOpenBoards={handleOpenBoards}
+                    externalModalOpen={
+                      isPortalOpen ||
+                      Boolean(appreciationPrompt) ||
+                      isOfflineModalOpen ||
+                      isGlobalSearchOpen ||
+                      isShortcutsOpen ||
+                      isAuthModalOpen ||
+                      isAdminReviewOpen ||
+                      isBmModalOpen ||
+                      isRequestSubjectOpen ||
+                      showGuideModal ||
+                      Boolean(reportContext) ||
+                      Boolean(askAiContext)
+                    }
                     autoTranslate={!isArabicOnly && autoTranslateSlides}
                     autoExplain={autoExplainSlides}
                     onToggleAutoTranslate={handleToggleAutoTranslate}
@@ -2038,6 +2061,20 @@ export const App: React.FC = () => {
                     lectures={bundle?.lectures || []}
                     manifest={videoManifest}
                     onJumpToSlide={handleJumpToSlide}
+                    externalModalOpen={
+                      isPortalOpen ||
+                      Boolean(appreciationPrompt) ||
+                      isOfflineModalOpen ||
+                      isGlobalSearchOpen ||
+                      isShortcutsOpen ||
+                      isAuthModalOpen ||
+                      isAdminReviewOpen ||
+                      isBmModalOpen ||
+                      isRequestSubjectOpen ||
+                      showGuideModal ||
+                      Boolean(reportContext) ||
+                      Boolean(askAiContext)
+                    }
                   />
                 )}
 
