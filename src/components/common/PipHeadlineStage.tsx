@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AdaptivePip } from "./AdaptivePip";
 import {
+  computeCompanionCornerPerch,
   computeHeadlineHomePerch,
   drawPlaygroundVfx,
   getViewportArenaBounds,
@@ -77,6 +78,10 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [layoutReady, setLayoutReady] = useState(false);
 
+  const followActive = prefs.alwaysFollow && !ignoreBackgroundPause;
+  const followActiveRef = useRef<boolean>(followActive);
+  followActiveRef.current = followActive;
+
   const roamModeRef = useRef<RoamMode>("perched");
   const winFocusedRef = useRef<boolean>(
     typeof document !== "undefined" && typeof document.hasFocus === "function"
@@ -92,10 +97,13 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     prevBounceCombo: 0,
     prevVx: 0,
     prevVy: 0,
+    curX: 60,
+    curY: 100,
     homeX: 60,
     homeY: 100,
     radius: 34,
     anchorVisible: true,
+    inCompanion: false,
     settledScrollY: 0,
     lastReleaseAt: 0,
     touchPid: -1,
@@ -111,6 +119,8 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
   const isActive = baseAllowed && (inView || isRoaming);
 
   const applyActorTransform = useCallback((x: number, y: number, spinDeg = 0) => {
+    physRef.current.curX = x;
+    physRef.current.curY = y;
     const wrap = actorWrapRef.current;
     if (!wrap) return;
     wrap.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${spinDeg.toFixed(2)}deg)`;
@@ -129,12 +139,35 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
     if (!host) return null;
     const rect = host.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const visible = rect.width >= 80 && rect.height >= 48 && rect.bottom > 10 && rect.top < vh - 10;
+    const headlineVisible =
+      rect.width >= 80 && rect.height >= 48 && rect.bottom > 10 && rect.top < vh - 10;
+
+    if (!headlineVisible && followActiveRef.current) {
+      const compSize = Math.min(size, 68);
+      const compRadius = Math.round(compSize * 0.44);
+      const comp = computeCompanionCornerPerch(compRadius);
+      return {
+        x: comp.x,
+        y: comp.y,
+        radius: compRadius,
+        tunedSize: compSize,
+        visible: true,
+        isCompanion: true,
+      };
+    }
+
     const tunedSize = rect.width < 520 ? Math.min(size, 62) : size;
     const radius = Math.round(tunedSize * 0.44);
     const isRtl = getComputedStyle(host).direction === "rtl";
     const perch = computeHeadlineHomePerch(rect, isRtl, radius);
-    return { x: perch.x, y: perch.y, radius, tunedSize, visible };
+    return {
+      x: perch.x,
+      y: perch.y,
+      radius,
+      tunedSize,
+      visible: headlineVisible,
+      isCompanion: false,
+    };
   }, [arenaRef, size]);
 
   const setMode = useCallback((next: RoamMode) => {
@@ -219,6 +252,7 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
           p.homeX = home.x;
           p.homeY = home.y;
           p.anchorVisible = home.visible;
+          p.inCompanion = home.isCompanion;
         }
         const tx = p.homeX;
         const ty = p.anchorVisible ? p.homeY : -p.radius - 24;
@@ -355,10 +389,13 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       const home = measureAnchorHome();
       if (!home) return;
       const p = physRef.current;
+      const prevCompanion = p.inCompanion;
+      const prevVisible = p.anchorVisible;
       p.homeX = home.x;
       p.homeY = home.y;
       p.radius = home.radius;
       p.anchorVisible = home.visible;
+      p.inCompanion = home.isCompanion;
       setEffectiveSize((prev) => (prev === home.tunedSize ? prev : home.tunedSize));
 
       const pg = pgRef.current;
@@ -367,6 +404,15 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
         if (pg) {
           pg.obstacles = [];
           pg.setLayout(getViewportArenaBounds(), home.x, home.y, home.radius);
+          // Smoothly glide when transitioning between top headline <-> companion corner!
+          if (prevVisible && home.visible && prevCompanion !== home.isCompanion) {
+            pg.posX = p.curX;
+            pg.posY = p.curY;
+            pg.vx = 0;
+            pg.vy = 0;
+            startReturnHome();
+            return;
+          }
           pg.posX = home.x;
           pg.posY = home.y;
         }
@@ -426,6 +472,12 @@ export const PipHeadlineStage: React.FC<PipHeadlineStageProps> = ({
       window.removeEventListener("resize", onScrollOrResize);
     };
   }, [baseAllowed, arenaRef, measureAnchorHome, applyActorTransform, startReturnHome]);
+
+  // Re-sync perch immediately whenever user toggles "alwaysFollow" in Settings
+  useEffect(() => {
+    if (!baseAllowed) return;
+    syncAnchorRef.current?.();
+  }, [followActive, baseAllowed]);
 
   // React organically to study events (quiz answers, streaks, downloads, grades)
   useEffect(() => {

@@ -16,6 +16,7 @@ import type { SubjectMeta, ActiveView, ZenZoomLevel, ExplanationMode, QuestionSm
 import { DEFAULT_DISPLAY_SIZING, type DisplaySizingPrefs } from "../../lib/displayPrefs";
 import { DisplaySizingSection } from "./DisplaySizingSection";
 import { PipQualitySettings } from "./PipQualitySettings";
+import { usePipPrefs } from "../../lib/pipPrefs";
 
 export const THEME_LIST = [
   { id: "obsidian", name: "أوبسيديان Pip" },
@@ -143,6 +144,16 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   const [isHidden, setIsHidden] = useState(false);
   const [isSetOpen, setIsSetOpen] = useState(false);
   const [openSettingGroup, setOpenSettingGroup] = useState<string | null>(null);
+  const [pipPrefs] = usePipPrefs();
+  const pipQualityShort =
+    pipPrefs.quality === "auto"
+      ? "تلقائي"
+      : pipPrefs.quality === "3d"
+        ? "3D"
+        : pipPrefs.quality === "2.5d"
+          ? "2.5D"
+          : "ثابت";
+  const pipPresenceShort = pipPrefs.alwaysFollow ? "مرافق دائم" : "فوق فقط";
   const setHoldTimerRef = useRef<number | null>(null);
   const setHoldTriggeredRef = useRef(false);
 
@@ -1016,8 +1027,49 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                     onChange={onChangeDisplaySizing}
                     onReset={onResetDisplaySizing}
                   />
+                </div>
+              )}
+            </div>
 
-                  {/* جودة شخصية Pip الحية (تلقائي / 3D / 2.5D / ثابت) وخفض البطارية التلقائي */}
+            {/* 2. قسم إعدادات الأستاذ Pip المستقل */}
+            <div className={`set-acc-item ${openSettingGroup === "pip" ? "is-open" : ""}`}>
+              <button
+                type="button"
+                className="set-acc-head"
+                onClick={() => toggleSettingGroup("pip")}
+                aria-expanded={openSettingGroup === "pip"}
+              >
+                <div className="set-acc-head-title">
+                  <span className="pip-static-emblem pip-nav-ic" aria-hidden="true">
+                    <img
+                      src={resolveLocalAssetUrl("icons/pip/pip-hero-carbon.svg")}
+                      alt=""
+                      className="pip-svg-dark"
+                      width={18}
+                      height={18}
+                    />
+                    <img
+                      src={resolveLocalAssetUrl("icons/pip/pip-hero-ceramic.svg")}
+                      alt=""
+                      className="pip-svg-light"
+                      width={18}
+                      height={18}
+                    />
+                  </span>
+                  <span>الأستاذ Pip (الشخصية الحية)</span>
+                </div>
+                <div className="set-acc-head-meta">
+                  <span className="set-acc-badge">
+                    {pipQualityShort} · {pipPresenceShort}
+                  </span>
+                  <span className="set-acc-chevron">
+                    <Icons.ChevronDown size={15} />
+                  </span>
+                </div>
+              </button>
+
+              {openSettingGroup === "pip" && (
+                <div className="set-acc-body">
                   <PipQualitySettings />
                 </div>
               )}

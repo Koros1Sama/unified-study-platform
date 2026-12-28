@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AdaptivePip } from "../common/AdaptivePip";
 import {
+  computeCompanionCornerPerch,
   computeHeadlineHomePerch,
   drawPlaygroundVfx,
   getViewportArenaBounds,
@@ -55,6 +56,7 @@ type PipTargetMode =
   | { kind: "headline"; cx: number; cy: number; size: number; rect: DOMRect }
   | { kind: "dock"; dock: SlideDockSample }
   | { kind: "corridor"; cx: number; cy: number; size: number; lookDir: number }
+  | { kind: "companion"; cx: number; cy: number; size: number }
   | { kind: "hidden" };
 
 const HYSTERESIS_PX = 44;
@@ -107,7 +109,8 @@ function resolveSlidePipTarget(
   currentRef: string | null,
   requestedRef: string | null,
   lastAnchorX: number,
-  lastSize: number
+  lastSize: number,
+  alwaysFollow: boolean
 ): PipTargetMode {
   const vh = window.innerHeight || 800;
   const allDocks = sampleSlideDocks(container);
@@ -195,6 +198,11 @@ function resolveSlidePipTarget(
     };
   }
 
+  if (alwaysFollow) {
+    const comp = computeCompanionCornerPerch(30);
+    return { kind: "companion", cx: comp.x, cy: comp.y, size: 68 };
+  }
+
   return { kind: "hidden" };
 }
 
@@ -218,7 +226,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
   const isDisabled = paused || shouldAvoidLoadingPipEngine(prefs, liveStatus);
 
   const [activeDockRef, setActiveDockRef] = useState<string | null>(null);
-  const [modeKind, setModeKind] = useState<"headline" | "dock" | "corridor" | "hidden">("hidden");
+  const [modeKind, setModeKind] = useState<"headline" | "dock" | "corridor" | "companion" | "hidden">("hidden");
   const [pipSize, setPipSize] = useState<number>(78);
   const [isVisibleOnScreen, setIsVisibleOnScreen] = useState<boolean>(false);
   const [isFlying, setIsFlying] = useState<boolean>(false);
@@ -230,7 +238,9 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
   const pipHandleRef = useRef<FlxPipElementHandle | null>(null);
   const pgRef = useRef<PipPlaygroundController | null>(null);
   const activeDockRefVal = useRef<string | null>(null);
-  const modeKindRef = useRef<"headline" | "dock" | "corridor" | "hidden">("hidden");
+  const modeKindRef = useRef<"headline" | "dock" | "corridor" | "companion" | "hidden">("hidden");
+  const alwaysFollowRef = useRef<boolean>(prefs.alwaysFollow);
+  alwaysFollowRef.current = prefs.alwaysFollow;
   const isRoamingRef = useRef<boolean>(false);
   const requestedDockRefVal = useRef<string | null>(requestedDockRef);
   const syncTargetRef = useRef<((scrollDeltaY?: number) => void) | null>(null);
@@ -491,12 +501,17 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
           activeDockRefVal.current,
           requestedDockRefVal.current,
           phys.lastAnchorX,
-          phys.lastSize
+          phys.lastSize,
+          alwaysFollowRef.current
         );
         if (liveTarget.kind === "dock") {
           phys.tx = liveTarget.dock.slotCx;
           phys.ty = liveTarget.dock.stickyY;
-        } else if (liveTarget.kind === "headline" || liveTarget.kind === "corridor") {
+        } else if (
+          liveTarget.kind === "headline" ||
+          liveTarget.kind === "corridor" ||
+          liveTarget.kind === "companion"
+        ) {
           phys.tx = liveTarget.cx;
           phys.ty = liveTarget.cy;
         }
@@ -575,7 +590,8 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
         activeDockRefVal.current,
         requestedDockRefVal.current,
         phys.lastAnchorX,
-        phys.lastSize
+        phys.lastSize,
+        alwaysFollowRef.current
       );
 
       if (target.kind === "hidden") {
@@ -699,7 +715,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
 
   useEffect(() => {
     if (!isDisabled) syncTargetRef.current?.(0);
-  }, [requestedDockRef, isDisabled]);
+  }, [requestedDockRef, isDisabled, prefs.alwaysFollow]);
 
   if (isDisabled) return null;
 
@@ -755,7 +771,11 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
     if (e.pointerType !== "touch") {
       if (e.button !== 0) return;
       e.preventDefault();
-      if (modeKindRef.current === "headline" || isRoamingRef.current) {
+      if (
+        modeKindRef.current === "headline" ||
+        modeKindRef.current === "companion" ||
+        isRoamingRef.current
+      ) {
         beginViewportGrab(e.clientX, e.clientY, e.pointerId, e.currentTarget);
       } else {
         // On a docked slide: quick click still opens the video; drag >= 8px breaks Pip free!
@@ -871,7 +891,7 @@ export const TravelingSlidePip: React.FC<TravelingSlidePipProps> = ({
       {vfxPortal}
       <div
         ref={carrierRef}
-        className={`pip-travel-carrier ${isVisibleOnScreen || isRoaming ? "is-visible" : ""} ${isFlying ? "is-flying" : ""} ${modeKind === "headline" || isRoaming ? "is-headline-free" : ""} ${isRoaming ? "is-roaming" : ""} ${isThrowing ? "is-throwing" : ""}`}
+        className={`pip-travel-carrier ${isVisibleOnScreen || isRoaming ? "is-visible" : ""} ${isFlying ? "is-flying" : ""} ${modeKind === "headline" || modeKind === "companion" || isRoaming ? "is-headline-free" : ""} ${isRoaming ? "is-roaming" : ""} ${isThrowing ? "is-throwing" : ""}`}
         aria-hidden={!isVisibleOnScreen && !isRoaming}
       >
         <div

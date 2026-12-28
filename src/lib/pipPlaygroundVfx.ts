@@ -35,6 +35,25 @@ export function computeHeadlineHomePerch(
   return { x, y };
 }
 
+export function computeCompanionCornerPerch(radius: number): { x: number; y: number } {
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+  const isRtl =
+    typeof document !== "undefined"
+      ? getComputedStyle(document.documentElement).direction === "rtl"
+      : true;
+  if (vw >= 1120) {
+    // Wide desktop: open outer side margin clear of cards and sidebar
+    const x = isRtl ? vw - radius - 18 : radius + 18;
+    const y = Math.max(96, vh - radius - 72);
+    return { x, y };
+  }
+  // Compact / mobile: bottom trailing corner opposite to toasts and clear of nav bar
+  const x = isRtl ? radius + 16 : vw - radius - 16;
+  const y = Math.max(96, vh - radius - 80);
+  return { x, y };
+}
+
 function cleanPopupLabel(raw: string): string {
   return raw.replace(EMOJI_STRIP_RE, "").replace(/\s{2,}/g, " ").trim();
 }

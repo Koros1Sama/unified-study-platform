@@ -14,6 +14,7 @@ export interface PipPrefs {
   batterySaver: boolean;
   sound: boolean;
   matchTheme: boolean;
+  alwaysFollow: boolean;
 }
 
 export interface PipCuratedThemeSkin {
@@ -117,6 +118,7 @@ export const DEFAULT_PIP_PREFS: PipPrefs = {
   batterySaver: true,
   sound: false,
   matchTheme: true,
+  alwaysFollow: false,
 };
 
 let currentLiveStatus: PipLiveStatus = {
@@ -147,6 +149,7 @@ export function loadPipPrefs(): PipPrefs {
       batterySaver: typeof parsed.batterySaver === "boolean" ? parsed.batterySaver : true,
       sound: typeof parsed.sound === "boolean" ? parsed.sound : false,
       matchTheme: typeof parsed.matchTheme === "boolean" ? parsed.matchTheme : true,
+      alwaysFollow: typeof parsed.alwaysFollow === "boolean" ? parsed.alwaysFollow : false,
     };
   } catch {
     return { ...DEFAULT_PIP_PREFS };

@@ -1058,21 +1058,17 @@ export const PortalModal: React.FC<PortalModalProps> = ({
             )}
           </section>
 
-          {/* ── لوحة التفضيلات السريعة (تظهر داخل صفحة البوابة الكاملة #hub فقط) ── */}
+          {/* ── لوحة التفضيلات السريعة وقسم الأستاذ Pip المستقل (تظهر داخل صفحة البوابة الكاملة #hub فقط) ── */}
           {isFullPage && onChangeMode && onChangeTheme && (
-            <section className="usp-hub-prefs-panel" aria-label="التفضيلات السريعة وإعدادات Pip">
-              <div className="usp-hub-prefs-head">
-                <Icons.Settings size={17} />
-                <h3>تفضيلات المنصة وشخصية Pip</h3>
-              </div>
+            <>
+              <section className="usp-hub-prefs-panel" aria-label="الإضاءة والثيمات">
+                <div className="usp-hub-prefs-head">
+                  <Icons.Sun size={17} />
+                  <h3>الإضاءة والثيمات</h3>
+                </div>
 
-              <div className="usp-hub-prefs-grid">
                 <div className="setgroup">
-                  <div className="setlabel">
-                    <Icons.Sun size={15} />
-                    <span>الإضاءة والثيمات</span>
-                  </div>
-                  <div className="setopts" style={{ marginBottom: 8 }}>
+                  <div className="setopts" style={{ marginBottom: 10 }}>
                     <button
                       type="button"
                       className={`set-opt ${mode === "dark" ? "on" : ""}`}
@@ -1105,10 +1101,16 @@ export const PortalModal: React.FC<PortalModalProps> = ({
                     ))}
                   </div>
                 </div>
+              </section>
 
+              <section className="usp-hub-prefs-panel usp-hub-pip-panel" aria-label="إعدادات الأستاذ Pip">
+                <div className="usp-hub-prefs-head">
+                  <Icons.Interactive size={17} />
+                  <h3>إعدادات الأستاذ Pip</h3>
+                </div>
                 <PipQualitySettings />
-              </div>
-            </section>
+              </section>
+            </>
           )}
         </div>
   );
