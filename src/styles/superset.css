@@ -10825,3 +10825,39 @@ html[data-mode="light"] .pv-vip-link.is-wa {
 .usp-test-diag-item b.is-warn {
   color: var(--warn);
 }
+
+/* Topbar Quick Admin Button (owner devices only) & Subtle Settings Footer Trigger */
+.usp-top-admin-btn {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--ln)) !important;
+  color: var(--acc) !important;
+}
+.set-admin-strip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px 2px;
+  border-top: 1px dashed color-mix(in srgb, var(--ln) 65%, transparent);
+  margin-top: 2px;
+}
+.set-admin-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-m);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.set-admin-trigger:hover {
+  opacity: 1;
+  color: var(--acc);
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--ln));
+  background: color-mix(in srgb, var(--acc) 10%, var(--sf2));
+}

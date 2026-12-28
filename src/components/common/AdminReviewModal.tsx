@@ -178,6 +178,10 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
     }
 
     sessionStorage.setItem(SESSION_KEY, token.trim());
+    try {
+      localStorage.setItem("usp_admin_device_v1", "1");
+      window.dispatchEvent(new Event("usp-admin-device-change"));
+    } catch {}
     setSecret(token.trim());
     setAuthenticated(true);
     setRequests(res.requests);
@@ -638,6 +642,10 @@ export const AdminReviewModal: React.FC<AdminReviewModalProps> = ({
                   className="btn btn-sm"
                   onClick={() => {
                     sessionStorage.removeItem(SESSION_KEY);
+                    try {
+                      localStorage.removeItem("usp_admin_device_v1");
+                      window.dispatchEvent(new Event("usp-admin-device-change"));
+                    } catch {}
                     setSecret("");
                     setSecretInput("");
                     setAuthenticated(false);

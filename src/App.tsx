@@ -417,6 +417,29 @@ export const App: React.FC = () => {
   const [isAdminReviewOpen, setIsAdminReviewOpen] = useState<boolean>(() => {
     return typeof window !== "undefined" && window.location.hash.toLowerCase() === "#admin";
   });
+  const [isAdminDevice, setIsAdminDevice] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("usp_admin_device_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const syncAdminFlag = () => {
+      try {
+        setIsAdminDevice(localStorage.getItem("usp_admin_device_v1") === "1");
+      } catch {
+        setIsAdminDevice(false);
+      }
+    };
+    window.addEventListener("usp-admin-device-change", syncAdminFlag);
+    window.addEventListener("storage", syncAdminFlag);
+    return () => {
+      window.removeEventListener("usp-admin-device-change", syncAdminFlag);
+      window.removeEventListener("storage", syncAdminFlag);
+    };
+  }, []);
   const adminTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
   // مقياس وحجم الخط وأحجام وكثافة الصفحة
@@ -1175,8 +1198,13 @@ export const App: React.FC = () => {
         return;
       }
 
-      // اختصار سري للمشرف: Ctrl+Shift+A لفتح لوحة المراجعة والموافقة
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "a") {
+      // اختصاران سريان للمشرف بدون تعارض مع Chrome وبدون Alt (يعملان بالعربي والإنجليزي عبر e.code):
+      // Ctrl + . (النقطة)  أو  Ctrl + Shift + L
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        ((!e.shiftKey && e.code === "Period") || (e.shiftKey && e.code === "KeyL"))
+      ) {
         e.preventDefault();
         setIsAdminReviewOpen((prev) => !prev);
         return;
@@ -1671,6 +1699,8 @@ export const App: React.FC = () => {
         user={authUser}
         syncStatus={cloudSyncStatus}
         onOpenAuth={() => setIsAuthModalOpen(true)}
+        isAdminDevice={isAdminDevice}
+        onOpenAdmin={() => setIsAdminReviewOpen(true)}
       />
 
       {/* التخطيط الكانوني الأصيل (.layout) */}

@@ -81,6 +81,8 @@ interface UnifiedAppHeaderProps {
   user?: User | null;
   syncStatus?: CloudSyncStatus;
   onOpenAuth?: () => void;
+  isAdminDevice?: boolean;
+  onOpenAdmin?: () => void;
 }
 
 export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
@@ -133,11 +135,24 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   openSettingsRequest = null,
   user = null,
   syncStatus = "idle",
-  onOpenAuth
+  onOpenAuth,
+  isAdminDevice = false,
+  onOpenAdmin
 }) => {
   const [isHidden, setIsHidden] = useState(false);
   const [isSetOpen, setIsSetOpen] = useState(false);
   const [openSettingGroup, setOpenSettingGroup] = useState<string | null>(null);
+  const setHoldTimerRef = useRef<number | null>(null);
+  const setHoldTriggeredRef = useRef(false);
+
+  const clearSetHold = () => {
+    if (setHoldTimerRef.current !== null) {
+      window.clearTimeout(setHoldTimerRef.current);
+      setHoldTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearSetHold, []);
   const importInputRef = useRef<HTMLInputElement>(null);
   const isBookLayout = currentSubject.page_layout === "book";
   const isArabicOnly = Boolean(
@@ -834,14 +849,57 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
             </button>
           )}
 
-          {/* زر فتح قائمة الإعدادات والثيمات */}
+          {/* زر دخول سريع للمشرف في التوبار العلوي (يظهر تلقائياً فقط على أجهزتك بعد أول تسجيل دخول للمشرف!) */}
+          {isAdminDevice && onOpenAdmin && (
+            <button
+              type="button"
+              className="top-btn usp-top-admin-btn"
+              id="btnAdminQuick"
+              onClick={() => {
+                setIsSetOpen(false);
+                onOpenAdmin();
+              }}
+              title="لوحة المشرف والإحصائيات (Ctrl+. أو Ctrl+Shift+L)"
+              aria-label="فتح لوحة المشرف"
+            >
+              <Icons.Shield size={15} />
+              <span className="txt">المشرف</span>
+            </button>
+          )}
+
+          {/* زر فتح قائمة الإعدادات والثيمات (يدعم الضغط المطوّل 0.6s أو النقر الأيمن لفتح لوحة المشرف مباشرة من الأعلى) */}
           <button
             ref={btnSetRef}
             type="button"
             className={`top-btn ${isSetOpen ? "on" : ""}`}
             id="btnSet"
+            onPointerDown={(e) => {
+              if (!onOpenAdmin || e.button !== 0) return;
+              setHoldTriggeredRef.current = false;
+              clearSetHold();
+              setHoldTimerRef.current = window.setTimeout(() => {
+                setHoldTimerRef.current = null;
+                setHoldTriggeredRef.current = true;
+                setIsSetOpen(false);
+                onOpenAdmin();
+              }, 600);
+            }}
+            onPointerUp={clearSetHold}
+            onPointerLeave={clearSetHold}
+            onPointerCancel={clearSetHold}
+            onContextMenu={(e) => {
+              if (!onOpenAdmin) return;
+              e.preventDefault();
+              clearSetHold();
+              setIsSetOpen(false);
+              onOpenAdmin();
+            }}
             onClick={(e) => {
               e.stopPropagation();
+              if (setHoldTriggeredRef.current) {
+                setHoldTriggeredRef.current = false;
+                return;
+              }
               setIsSetOpen((prev) => !prev);
             }}
             title="الإعدادات والثيمات"
@@ -1437,6 +1495,24 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
                 </div>
               )}
             </div>
+
+            {/* مدخل علوي هادئ داخل الإعدادات بدون تمرير للتذييل — متاح من أي جهاز جديد */}
+            {onOpenAdmin && (
+              <div className="set-admin-strip">
+                <button
+                  type="button"
+                  className="set-admin-trigger"
+                  onClick={() => {
+                    setIsSetOpen(false);
+                    onOpenAdmin();
+                  }}
+                  title="لوحة المشرف والإحصائيات (Ctrl+. أو Ctrl+Shift+L)"
+                >
+                  <Icons.Shield size={13} />
+                  <span>لوحة المشرف</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
