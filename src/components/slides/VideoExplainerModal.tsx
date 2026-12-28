@@ -217,6 +217,10 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   const [captionsFailed, setCaptionsFailed] = useState(false);
 
   const videoSrc = useMemo(() => (video ? resolveVideoUrl(video.video_url, video) : ""), [video]);
+  const posterUrl = useMemo(
+    () => (video?.poster_url ? resolveVideoUrl(video.poster_url, video) : ""),
+    [video]
+  );
   const fallbackVideoSrc = useMemo(
     () => (video ? resolveVideoFallbackUrl(video.video_url, video) : ""),
     [video]
@@ -428,6 +432,29 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
     const t = window.setTimeout(() => setResumedFromSec(null), 6000);
     return () => window.clearTimeout(t);
   }, [resumedFromSec, isPlaying]);
+
+  const handleSavePoster = useCallback(async () => {
+    if (!posterUrl || !video) return;
+    const fname = `${video.slug || "lesson"}_summary.jpg`;
+    try {
+      const res = await fetch(posterUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      triggerBlobFileSave(blob, fname);
+    } catch {
+      window.open(posterUrl, "_blank", "noopener,noreferrer");
+    }
+  }, [posterUrl, video]);
+
+  const handlePracticeAfterVideo = useCallback(() => {
+    if (!video) return;
+    onClose();
+    window.dispatchEvent(
+      new CustomEvent("usp-practice-after-video", {
+        detail: { subjectCode, slideRef, slug: video.slug },
+      })
+    );
+  }, [video, onClose, subjectCode, slideRef]);
 
   const togglePlay = useCallback(() => {
     const el = videoRef.current;
@@ -974,6 +1001,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               ref={videoRef}
               className="vexp-video"
               src={cacheChecked ? activeVideoSrc : undefined}
+              poster={posterUrl || undefined}
               crossOrigin={activeVideoSrc.startsWith("http") ? "anonymous" : undefined}
               playsInline
               preload="auto"
@@ -1137,15 +1165,37 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
               </div>
             )}
 
-            {/* End-of-Episode Next CTA (0px stolen during playback!) */}
-            {hasEnded && nextEpisodeTarget && !refsSheetOpen && (
-              <div className="vexp-next-overlay">
-                <button type="button" className="vexp-next-btn" onClick={jumpToNextEpisode}>
-                  <span>
-                    الحلقة التالية ({nextEpisodeTarget.video.episode_code || nextEpisodeTarget.primaryRef}):{" "}
-                    {nextEpisodeTarget.video.title_ar} ←
-                  </span>
-                </button>
+            {/* End-of-Episode Action Stack: Next Episode + Practice Quiz Bridge + 1-Tap Summary Save */}
+            {hasEnded && !refsSheetOpen && (
+              <div className="vexp-next-overlay" dir="rtl">
+                {nextEpisodeTarget && (
+                  <button type="button" className="vexp-next-btn" onClick={jumpToNextEpisode}>
+                    <span>
+                      الحلقة التالية ({nextEpisodeTarget.video.episode_code || nextEpisodeTarget.primaryRef}):{" "}
+                      {nextEpisodeTarget.video.title_ar} ←
+                    </span>
+                  </button>
+                )}
+                <div className="vexp-end-actions">
+                  <button
+                    type="button"
+                    className="vexp-end-btn is-quiz"
+                    onClick={handlePracticeAfterVideo}
+                  >
+                    <span>طبّق الآن: أسئلة هذه المحاضرة ←</span>
+                  </button>
+                  {posterUrl && (
+                    <button
+                      type="button"
+                      className="vexp-end-btn"
+                      onClick={handleSavePoster}
+                      title="حفظ بطاقة ملخص القوانين كصورة صغيرة (~60 KB)"
+                    >
+                      <Icons.Download size={14} />
+                      <span>حفظ الملخص (صورة)</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1632,6 +1682,18 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
                           ? "الترجمة: مفعّلة"
                           : "ترجمة"}
                   </span>
+                </button>
+              )}
+
+              {posterUrl && (
+                <button
+                  type="button"
+                  className="vexp-ctrl-btn"
+                  onClick={handleSavePoster}
+                  title="حفظ بطاقة ملخص القوانين كصورة (~60 KB)"
+                >
+                  <Icons.Download size={14} />
+                  <span>ملخص</span>
                 </button>
               )}
 

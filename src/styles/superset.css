@@ -8607,6 +8607,44 @@ html[data-mode="light"] .pip-inline-cta {
   text-overflow: ellipsis;
 }
 
+.vexp-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.vexp-end-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-family: var(--fa);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.vexp-end-btn:hover {
+  border-color: var(--acc);
+  transform: translateY(-1px);
+}
+.vexp-end-btn.is-quiz {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: rgba(6, 78, 59, 0.88);
+  color: #ecfdf5;
+}
+.vexp-end-btn.is-quiz:hover {
+  background: rgba(4, 120, 87, 0.94);
+}
+
 .vexp-range {
   position: relative;
   width: 100%;

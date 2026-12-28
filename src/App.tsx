@@ -1617,6 +1617,25 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  // Video -> Practice Quiz Bridge: jump directly to lecture questions right after finishing a video!
+  useEffect(() => {
+    const onPracticeAfterVideo = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ slideRef?: string }>).detail || {};
+      const refStr = String(detail.slideRef || "");
+      const m = refStr.match(/^(L\d+)/i);
+      const lecId = m ? m[1].toUpperCase() : null;
+      if (lecId && bundle?.lectures?.some((l) => l.id.toUpperCase() === lecId)) {
+        setActiveLectureId(lecId);
+      } else {
+        setActiveLectureId("all");
+      }
+      setActiveView("questions");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("usp-practice-after-video", onPracticeAfterVideo);
+    return () => window.removeEventListener("usp-practice-after-video", onPracticeAfterVideo);
+  }, [bundle]);
+
   useEffect(() => {
     if (!bundle) return;
     if (activeView === "videos" && !videoManifestLoaded) return;
