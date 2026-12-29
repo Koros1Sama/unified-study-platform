@@ -1417,6 +1417,11 @@ function hashPip3DPose(f, skin, isDark, pxSize) {
   mixQ(skin.led[0], 60);   mixQ(skin.led[1], 60);   mixQ(skin.led[2], 60);
   mixQ(skin.badgeDark, 10);
   mixI(f.alertCrimson ? 1 : 0);
+  if (f.capEnabled) {
+    mixI(1);
+    mixQ(f.capHop || 0, 220);
+    mixQ(f.tasselAng || 0, 120);
+  }
   if ((f.fxMode || 0) > 0.5 || f.telemetryMode > 0.5) {
     mixQ(f.timeSec, 30);
   } else if (f.curVis > 0.05) {
@@ -1449,6 +1454,7 @@ uniform vec4 uEyeStyle;
 uniform vec4 uEyeEmit;
 uniform vec4 uCursor0;
 uniform vec4 uCursor1;
+uniform vec4 uCap;
 uniform vec4 uColCollar;
 uniform vec4 uColShell;
 uniform vec4 uColShellDeep;
@@ -1461,6 +1467,8 @@ uniform vec4 uColCursor;
 const float CAM_D = 3.515625;
 const mat2 kRotKey  = mat2(0.9838437, -0.1790296, 0.1790296, 0.9838437);
 const mat2 kRotPort = mat2(0.9713380,  0.2377026,-0.2377026, 0.9713380);
+const mat2 kCapTilt = mat2(0.9286646, -0.3709205, 0.3709205, 0.9286646);
+const mat2 kRot45   = mat2(0.7071068,  0.7071068,-0.7071068, 0.7071068);
 const vec3 kTetra[4] = vec3[4](
   vec3( 0.57735, -0.57735, -0.57735),
   vec3(-0.57735, -0.57735,  0.57735),
@@ -1510,6 +1518,42 @@ float opExtrusion(vec3 p, float d2d, float h) {
 float opSmoothSub(float dSub, float dBase, float k) {
   float h = clamp(0.5 - 0.5 * (dBase + dSub) / k, 0.0, 1.0);
   return mix(dBase, -dSub, h) + k * h * (1.0 - h);
+}
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float sdTaperedTassel(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return (length(pa - ba * h) - mix(r1, r2, h)) * 0.94;
+}
+vec3 toCapLocal(vec3 q) {
+  vec3 qc = q - vec3(0.0, 0.410 + uCap.y, -0.018);
+  qc.yz = kCapTilt * qc.yz;
+  return qc;
+}
+float sdCapShell(vec3 qc) {
+  vec3 qCr = qc - vec3(0.0, 0.056, 0.0);
+  float dCrown = opExtrusion(qCr.xzy, sdStadium2D(qCr.xz, 0.088, 0.150), 0.088) - 0.016;
+  vec3 qBd = qc - vec3(0.0, 0.160, 0.0);
+  qBd.xz = kRot45 * qBd.xz;
+  float dBoard = sdRoundBox3D(qBd, vec3(0.312, 0.014, 0.312), 0.011);
+  return min(dCrown, dBoard);
+}
+float sdCapTassel(vec3 qc) {
+  vec3 qBtn = qc - vec3(0.0, 0.188, 0.0);
+  float dBtn = opExtrusion(qBtn.xzy, length(qBtn.xz) - 0.028, 0.005) - 0.008;
+  vec3 rimA = vec3(0.318, 0.172, 0.148);
+  float dTopCord = sdCapsule(qc, vec3(0.0, 0.190, 0.0), rimA, 0.011);
+  vec3 tDir = normalize(vec3(0.05 - sin(uCap.z), -cos(uCap.z) * 0.92, 0.52));
+  vec3 knotP = rimA + tDir * 0.142;
+  vec3 tipP = knotP + tDir * 0.102;
+  float dHang = sdCapsule(qc, rimA, knotP, 0.0105);
+  float dKnot = length(qc - knotP) - 0.022;
+  float dPlume = sdTaperedTassel(qc, knotP + tDir * 0.012, tipP, 0.014, 0.038);
+  return min(min(dBtn, dTopCord), min(dHang, min(dKnot, dPlume)));
 }
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -1590,7 +1634,14 @@ float mapBodyOnly(vec3 pWorld, FrameData fd) {
   vec3 qKey = q - vec3(-0.505, 0.0, 0.185);
   qKey.xz = kRotKey * qKey.xz;
   float dKey = sdRoundBox3D(qKey, vec3(0.066, 0.072, 0.026), 0.026);
-  return min(dCarved, min(dGlass, dKey)) * fd.minS;
+  float dRes = min(dCarved, min(dGlass, dKey));
+  if (uCap.x > 0.5) {
+    vec3 qc = toCapLocal(q);
+    if (length(qc - vec3(0.0, 0.10, 0.0)) < 0.54) {
+      dRes = min(dRes, sdCapShell(qc));
+    }
+  }
+  return dRes * fd.minS;
 }
 
 MapRes mapPip(vec3 pWorld, FrameData fd) {
@@ -1620,6 +1671,17 @@ MapRes mapPip(vec3 pWorld, FrameData fd) {
   float dKeyS   = dKey * fd.minS;
   if (dGlassS < res.d) { res.d = dGlassS; res.mat = 3.0; }
   if (dKeyS < res.d)   { res.d = dKeyS;   res.mat = 4.0; }
+
+  if (uCap.x > 0.5) {
+    vec3 qc = toCapLocal(q);
+    float capBound = (length(qc - vec3(0.08, 0.09, 0.05)) - 0.60) * fd.minS;
+    if (capBound < res.d) {
+      float dCapS = sdCapShell(qc) * fd.minS;
+      float dTasS = sdCapTassel(qc) * fd.minS;
+      if (dCapS < res.d) { res.d = dCapS; res.mat = 6.0; }
+      if (dTasS < res.d) { res.d = dTasS; res.mat = 7.0; }
+    }
+  }
 
   if (uCursor0.w > 0.01) {
     vec3 dp = pWorld - uCursor0.xyz;
@@ -1683,9 +1745,11 @@ vec4 shadeRay(vec2 pUV, FrameData fd, float dark01) {
   vec2 shP = (pUV - vec2(uBodyMotion.x * 0.85, -0.58)) / vec2(0.52 - hoverLift * 0.12, 0.068);
   float floorShadow = exp(-dot(shP, shP) * 2.4) * (1.0 - hoverLift * 0.4) * (1.0 - uRenderCfg.y);
 
-  vec3 ocB = ro - fd.bodyOff;
+  vec3 bCenter = fd.bodyOff + vec3(0.0, uCap.x > 0.5 ? 0.12 : 0.0, 0.0);
+  float bRad = uCap.x > 0.5 ? 1.04 : 0.88;
+  vec3 ocB = ro - bCenter;
   float bB = dot(ocB, rd);
-  float discB = bB * bB - (dot(ocB, ocB) - 0.88 * 0.88);
+  float discB = bB * bB - (dot(ocB, ocB) - bRad * bRad);
   float tStart = 1e5, tEnd = -1e5;
   if (discB >= 0.0) {
     float sB = sqrt(discB);
@@ -1854,7 +1918,7 @@ vec4 shadeRay(vec2 pUV, FrameData fd, float dark01) {
       float keySpec = pow(clamp(dot(N, H1), 0.0, 1.0), 64.0) * 0.35;
       col = mix(keyBase * (0.48 + 0.65 * NoL1) * uBodyMotion.w + vec3(1.0, 0.92, 0.75) * keySpec, boltCol, boltMask);
       col += vec3(0.98, 0.55, 0.04) * fres * 0.32 * uBodyMotion.w;
-    } else {
+    } else if (hitMat < 5.5) {
       float cDim = mix(0.45, 1.0, clamp(uCursor0.w, 0.0, 1.0));
       vec3 cHi = mix(uColCursor.rgb, vec3(0.92, 1.0, 0.99), mix(0.20, 0.55, dark01));
       vec3 cBase = mix(uColCursor.rgb * 0.82, cHi, smoothstep(0.18, 0.72, N.y + 0.35 * N.z));
@@ -1862,6 +1926,38 @@ vec4 shadeRay(vec2 pUV, FrameData fd, float dark01) {
       col = (cBase * (0.68 + 0.45 * NoL1) + vec3(1.0) * cSpec + uColCursor.rgb * fres * 0.35) * cDim;
       float cInk = smoothstep(0.38, 0.12, NoV);
       col = mix(col, vec3(0.010, 0.020, 0.042), cInk * mix(0.88, 0.55, dark01));
+    } else if (hitMat < 6.5) {
+      // True 3D Raymarched Graduation Cap (Satin Academic Navy-Slate + Luminous Trim Band)
+      float ao = calcAO(pos, N, fd);
+      float sh = calcShadow(pos + N * 0.005, L1, fd);
+      vec3 qc = toCapLocal(q);
+      float isCrown = 1.0 - smoothstep(0.128, 0.142, qc.y);
+      float trimBand = isCrown * (1.0 - smoothstep(0.010, 0.020, abs(qc.y - 0.062)));
+      float topFace = smoothstep(0.165, 0.180, qc.y);
+      vec3 capLo = mix(vec3(0.024, 0.036, 0.072), vec3(0.018, 0.027, 0.058), dark01);
+      vec3 capHi = mix(vec3(0.088, 0.120, 0.205), vec3(0.074, 0.104, 0.180), dark01);
+      vec3 capBase = mix(capLo, capHi, clamp(topFace * 0.65 + smoothstep(-0.35, 0.35, qc.z) * 0.35, 0.0, 1.0));
+      float capSpec = pow(clamp(dot(N, H1), 0.0, 1.0), 44.0) * mix(0.30, 0.48, topFace);
+      float capSpec2 = pow(clamp(dot(N, H2), 0.0, 1.0), 26.0) * 0.14;
+      vec3 capDiff = capBase * (0.38 * envBounce + 0.94 * NoL1 * sh + 0.24 * NoL2);
+      vec3 capRim = (uColRimCool.rgb * 0.85 + vec3(0.22, 0.34, 0.54)) * fres * mix(0.65, 0.98, topFace);
+      vec3 capCol = (capDiff + vec3(0.88, 0.95, 1.0) * (capSpec * sh + capSpec2 + softbox * 0.16 * topFace) + capRim) * ao;
+      vec3 trimEmit = mix(uColLed.rgb, uColCursor.rgb, 0.35) * (0.95 + 0.35 * NoL1);
+      col = mix(capCol, trimEmit, trimBand * 0.94);
+      float capInk = smoothstep(0.28, 0.07, NoV);
+      col = mix(col, mix(vec3(0.010, 0.016, 0.034), uColRimCool.rgb * 0.22 + vec3(0.018, 0.028, 0.056), dark01), capInk * mix(0.75, 0.38, dark01));
+    } else {
+      // True 3D Cap Button, Cord & Swinging 3D Pendulum Tassel (Theme-synced luminous accent)
+      vec3 qc = toCapLocal(q);
+      float isButton = smoothstep(0.065, 0.022, length(qc.xz)) * smoothstep(0.168, 0.184, qc.y);
+      float rib = 0.88 + 0.12 * sin(atan(qc.z - 0.18, qc.x - 0.30) * 14.0);
+      vec3 tasCol = mix(uColLed.rgb, uColCursor.rgb, 0.55) * rib;
+      vec3 btnCol = mix(vec3(0.055, 0.082, 0.148), uColCursor.rgb * 0.75, fres * 0.65);
+      vec3 baseT = mix(tasCol, btnCol, isButton);
+      float tSpec = pow(clamp(dot(N, H1), 0.0, 1.0), 72.0) * 0.46;
+      col = baseT * (0.58 + 0.58 * NoL1 + 0.22 * NoL2) + vec3(0.95, 0.99, 1.0) * tSpec + uColCursor.rgb * fres * 0.38;
+      float tInk = smoothstep(0.34, 0.09, NoV);
+      col = mix(col, vec3(0.010, 0.018, 0.036), tInk * mix(0.72, 0.42, dark01));
     }
 
     float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -1983,7 +2079,7 @@ class PipWebGL2Renderer {
     const names = [
       'uViewport','uRenderCfg','uBodyPose','uBodyMotion',
       'uEyeL','uEyeR','uEyeMorphL','uEyeMorphR','uEyeStyle','uEyeEmit',
-      'uCursor0','uCursor1','uColCollar','uColShell','uColShellDeep',
+      'uCursor0','uCursor1','uCap','uColCollar','uColShell','uColShellDeep',
       'uColVisor','uColLed','uColRimWarm','uColRimCool','uColCursor'
     ];
     this.loc = {};
@@ -2065,6 +2161,7 @@ class PipWebGL2Renderer {
     gl.uniform4f(loc.uEyeEmit, e[16], e[17], baked.fxMode || 0.0, baked.fxAmt || 0.0);
     gl.uniform4f(loc.uCursor0, baked.curX, baked.curY, baked.curZ, baked.curVis);
     gl.uniform4f(loc.uCursor1, 1.0, baked.curRot, 0.0, baked.statusPulse);
+    gl.uniform4f(loc.uCap, baked.capEnabled ? 1.0 : 0.0, baked.capHop || 0.0, baked.tasselAng || 0.0, 0.0);
     gl.uniform4f(loc.uColCollar, skin.collar[0], skin.collar[1], skin.collar[2], skin.collarMetal);
     gl.uniform4f(loc.uColShell, skin.shell[0], skin.shell[1], skin.shell[2], skin.shellMetal);
     gl.uniform4f(loc.uColShellDeep, skin.shellDeep[0], skin.shellDeep[1], skin.shellDeep[2], skin.shellRough);
@@ -3206,7 +3303,8 @@ function generatePipBrandSvg(skinId = 0, {
 function renderPipBrandPng(skinId = 0, {
   size = 512, isDark = true, primary = '#10B981', secondary = '#38BDF8',
   includeCursor = false, yawDeg = 0, pitchDeg = 4, rollDeg = 0,
-  eyePreset = 10, telemetryMode = 0, transparentBg = true
+  eyePreset = 10, telemetryMode = 0, transparentBg = true,
+  accessory = 'none', capHop = 0, tasselAng = 0
 } = {}) {
   const px = clamp(Math.round(size), 32, 1024);
   const skin = resolveSkin(skinId, isDark, primary, secondary);
@@ -3217,7 +3315,10 @@ function renderPipBrandPng(skinId = 0, {
     curX: 0.72, curY: 0.44, curZ: 0.22, curRot: -0.22,
     curVis: includeCursor ? 1.0 : 0.0,
     badgeGlow: 1.0, statusPulse: 1.0, timeSec: 0.0,
-    telemetryMode, fxMode: 0, fxAmt: 0, alertCrimson: false
+    telemetryMode, fxMode: 0, fxAmt: 0, alertCrimson: false,
+    capEnabled: accessory === 'grad-cap' ? 1 : 0,
+    capHop: clamp(capHop, 0, 0.12),
+    tasselAng: clamp(tasselAng, -0.78, 0.78)
   };
 
   const tmpHost = document.createElement('div');
@@ -3935,7 +4036,8 @@ export class FlxPipElement extends BaseHTMLElement {
 
   _syncAccessoryLayer() {
     if (!this._wrap) return;
-    if (this._accessory === 'none') {
+    // WebGL2 3D renders the True 3D SDF Graduation Cap directly inside FRAG_SRC (zero 2D overlay canvas!)
+    if (this._accessory === 'none' || this._glRenderer) {
       if (this._accCanvas) {
         this._accCanvas.remove();
         this._accCanvas = null;
@@ -4487,6 +4589,14 @@ export class FlxPipElement extends BaseHTMLElement {
 
     const skin = this._getSkin();
     const isDark = this._isDark;
+    const hasCap = this._accessory === 'grad-cap';
+    if (hasCap && this.rig.maxFps > 0 && !this.rig.reducedMotion) {
+      this._capPhys.step(dt, f);
+    }
+    f.capEnabled = hasCap ? 1 : 0;
+    f.capHop = hasCap ? clamp(this._capPhys.capHop / 256, 0, 0.12) : 0;
+    f.tasselAng = hasCap ? this._capPhys.tasselAng : 0;
+
     let bobX = 0, bobY = 0;
     let hoistZero = false;
     if (this._glRenderer) {
@@ -4505,10 +4615,8 @@ export class FlxPipElement extends BaseHTMLElement {
       }
     }
 
-    if (this._accessory === 'grad-cap' && this._accCanvas && this._accCtx) {
-      if (this.rig.maxFps > 0 && !this.rig.reducedMotion) {
-        this._capPhys.step(dt, f);
-      }
+    // 2D Cap overlay only runs on Tier-1 2.5D Canvas2D (WebGL2 3D draws it natively in 3D SDF!)
+    if (hasCap && !this._glRenderer && this._accCanvas && this._accCtx) {
       const qHop = Math.round(this._capPhys.capHop * 4);
       const qTas = Math.round(this._capPhys.tasselAng * 120);
       const accHash = hashPip3DPose(f, skin, isDark, this._accCanvas.width) ^ (qHop * 2654435761) ^ (qTas * 1597334677);
