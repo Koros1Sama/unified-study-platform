@@ -6,7 +6,11 @@
 
 import type { User } from "@supabase/supabase-js";
 import { getUserDisplayName } from "./authSyncService";
-import { isSupabaseConfigured, supabase } from "./supabase";
+import {
+  getSupabaseClient,
+  hasStoredSupabaseSession,
+  isSupabaseConfigured
+} from "./supabaseLoader";
 
 const VISITOR_STORAGE_KEY = "usp_vid_v1";
 const VISITOR_COOKIE_NAME = "usp_vid_v1";
@@ -100,6 +104,10 @@ let cachedAuthAccessToken = "";
 let cachedAuthUserId: string | null = null;
 let authSessionListenerBound = false;
 
+export function getCachedAnalyticsAuthUserId(): string | null {
+  return cachedAuthUserId;
+}
+
 export function syncAnalyticsAuthSession(userId: string | null, accessToken?: string): void {
   cachedAuthUserId = userId;
   if (typeof accessToken === "string") {
@@ -110,18 +118,21 @@ export function syncAnalyticsAuthSession(userId: string | null, accessToken?: st
 }
 
 function ensureAuthTokenCache(): void {
-  if (authSessionListenerBound || !supabase) return;
+  if (authSessionListenerBound || !isSupabaseConfigured || !hasStoredSupabaseSession()) return;
   authSessionListenerBound = true;
-  supabase.auth
-    .getSession()
-    .then(({ data }) => {
-      cachedAuthUserId = data.session?.user?.id ?? null;
-      cachedAuthAccessToken = data.session?.access_token ?? "";
-    })
-    .catch(() => {});
-  supabase.auth.onAuthStateChange((_ev, session) => {
-    cachedAuthUserId = session?.user?.id ?? null;
-    cachedAuthAccessToken = session?.access_token ?? "";
+  void getSupabaseClient().then((supabase) => {
+    if (!supabase) return;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        cachedAuthUserId = data.session?.user?.id ?? null;
+        cachedAuthAccessToken = data.session?.access_token ?? "";
+      })
+      .catch(() => {});
+    supabase.auth.onAuthStateChange((_ev, session) => {
+      cachedAuthUserId = session?.user?.id ?? null;
+      cachedAuthAccessToken = session?.access_token ?? "";
+    });
   });
 }
 

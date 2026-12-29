@@ -57,7 +57,7 @@ export function usePwaInstall(): PwaInstallState {
     if (!dismissed) {
       const timer = setTimeout(() => {
         setShowFirstOpenBanner(true);
-      }, 1500);
+      }, 4500);
       return () => clearTimeout(timer);
     }
   }, []);

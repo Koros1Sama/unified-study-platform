@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import type { User } from "@supabase/supabase-js";
-import { supabase, isSupabaseConfigured } from "./supabase";
+import { getSupabaseClient, isSupabaseConfigured } from "./supabaseLoader";
 import { DataService, type FullProgressBackup } from "./dataService";
 import {
   loadGradesStore,
@@ -43,7 +43,7 @@ export interface CloudSyncSummary {
 }
 
 export function isCloudAuthReady(): boolean {
-  return isSupabaseConfigured && Boolean(supabase);
+  return isSupabaseConfigured;
 }
 
 export function getUserDisplayName(user: User | null): string {
@@ -268,6 +268,7 @@ export const AuthSyncService = {
   },
 
   async pushLocalSnapshot(user: User, force = false): Promise<CloudSyncSummary | null> {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("المزامنة السحابية غير مفعّلة في هذا البناء.");
     const snapshot = await this.buildLocalSnapshot();
     const fp = computePayloadFingerprint(snapshot);
@@ -299,6 +300,7 @@ export const AuthSyncService = {
     restoredPreferences: Record<string, string>;
     mergedPayload: CloudSyncPayload;
   }> {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("المزامنة السحابية غير مفعّلة في هذا البناء.");
 
     const localSnapshot = await this.buildLocalSnapshot();
@@ -370,6 +372,7 @@ export const AuthSyncService = {
   },
 
   async signIn(email: string, password: string) {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("خدمة الحسابات غير متوفرة حالياً.");
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -380,6 +383,7 @@ export const AuthSyncService = {
   },
 
   async signUp(email: string, password: string, displayName?: string) {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("خدمة الحسابات غير متوفرة حالياً.");
     const cleanName = (displayName || "").trim();
     const { data, error } = await supabase.auth.signUp({
@@ -394,6 +398,7 @@ export const AuthSyncService = {
   },
 
   async resetPassword(email: string) {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("خدمة الحسابات غير متوفرة حالياً.");
     const redirectTo =
       typeof window !== "undefined"
@@ -406,6 +411,7 @@ export const AuthSyncService = {
   },
 
   async updateDisplayName(displayName: string) {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("خدمة الحسابات غير متوفرة حالياً.");
     const clean = displayName.trim();
     const { data, error } = await supabase.auth.updateUser({
@@ -416,6 +422,7 @@ export const AuthSyncService = {
   },
 
   async updatePassword(newPassword: string) {
+    const supabase = await getSupabaseClient();
     if (!supabase) throw new Error("خدمة الحسابات غير متوفرة حالياً.");
     const { data, error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
@@ -424,6 +431,7 @@ export const AuthSyncService = {
 
   async signOut() {
     lastPushedFingerprint = "";
+    const supabase = await getSupabaseClient();
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) throw error;

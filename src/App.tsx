@@ -7,7 +7,11 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from "react";
 import type { User } from "@supabase/supabase-js";
 import { DataService, type SubjectBundle } from "./lib/dataService";
-import { supabase } from "./lib/supabase";
+import {
+  getSupabaseClient,
+  hasStoredSupabaseSession,
+  isSupabaseConfigured
+} from "./lib/supabaseLoader";
 import {
   AuthSyncService,
   type CloudSyncStatus,
@@ -35,22 +39,11 @@ import { Icons } from "./components/icons/SvgIcons";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { UnifiedAppHeader } from "./components/common/UnifiedAppHeader";
 import { CompanionNavigation } from "./components/common/CompanionNavigation";
-import { PortalModal } from "./components/common/PortalModal";
 import { PwaInstallBanner } from "./components/common/PwaInstallBanner";
-import { PwaInstallGuideModal } from "./components/common/PwaInstallGuideModal";
 import { usePwaInstall } from "./lib/usePwaInstall";
-import { BookmarkLabelModal } from "./components/common/BookmarkLabelModal";
-import { GlobalSearchModal } from "./components/common/GlobalSearchModal";
-import { ShortcutsCheatsheetModal } from "./components/common/ShortcutsCheatsheetModal";
-import { OfflineManagerModal } from "./components/common/OfflineManagerModal";
-import { ReportIssueModal } from "./components/common/ReportIssueModal";
-import { RequestSubjectModal } from "./components/common/RequestSubjectModal";
-import { AskAiModal } from "./components/common/AskAiModal";
-import { AuthModal } from "./components/common/AuthModal";
 import { hasInteractiveStudios, usesConceptStudios } from "./components/interactive/studioRegistry";
 import type { ReportContext } from "./lib/submissionsService";
 import type { AskAiContext } from "./lib/askAiPrompt";
-import { SlidesViewer } from "./components/slides/SlidesViewer";
 import {
   getSubjectVideoGroups,
   loadVideoExplainerManifest,
@@ -64,13 +57,6 @@ import {
   markAppreciationSeenForSubject,
   type SubjectGenuineWatchSummary
 } from "./lib/videoAppreciation";
-import { VideoAppreciationModal } from "./components/slides/VideoAppreciationModal";
-import { TheoreticalSummaryView } from "./components/summary/TheoreticalSummaryView";
-import { SummaryOfSummaryView } from "./components/emergency/SummaryOfSummaryView";
-import { ExplanatoryTablesView } from "./components/tables/ExplanatoryTablesView";
-import { UnifiedQuestionBankView } from "./components/questions/UnifiedQuestionBankView";
-import { QuestionBankExplorer } from "./components/questions/QuestionBankExplorer";
-import { DefinitionsView } from "./components/definitions/DefinitionsView";
 import type {
   SubjectMeta,
   ActiveView,
@@ -80,6 +66,28 @@ import type {
   BookmarkLabels
 } from "./types";
 
+// Lazy-loaded study views (keep initial bundle ultra-lean for mobile & metered networks)
+const SlidesViewer = lazy(() =>
+  import("./components/slides/SlidesViewer").then((m) => ({ default: m.SlidesViewer }))
+);
+const TheoreticalSummaryView = lazy(() =>
+  import("./components/summary/TheoreticalSummaryView").then((m) => ({ default: m.TheoreticalSummaryView }))
+);
+const SummaryOfSummaryView = lazy(() =>
+  import("./components/emergency/SummaryOfSummaryView").then((m) => ({ default: m.SummaryOfSummaryView }))
+);
+const ExplanatoryTablesView = lazy(() =>
+  import("./components/tables/ExplanatoryTablesView").then((m) => ({ default: m.ExplanatoryTablesView }))
+);
+const UnifiedQuestionBankView = lazy(() =>
+  import("./components/questions/UnifiedQuestionBankView").then((m) => ({ default: m.UnifiedQuestionBankView }))
+);
+const QuestionBankExplorer = lazy(() =>
+  import("./components/questions/QuestionBankExplorer").then((m) => ({ default: m.QuestionBankExplorer }))
+);
+const DefinitionsView = lazy(() =>
+  import("./components/definitions/DefinitionsView").then((m) => ({ default: m.DefinitionsView }))
+);
 const ExamSimulator = lazy(() =>
   import("./components/questions/ExamSimulator").then((m) => ({ default: m.ExamSimulator }))
 );
@@ -98,14 +106,49 @@ const PatternsLabView = lazy(() =>
 const LabAppendixView = lazy(() =>
   import("./components/lab/LabAppendixView").then((m) => ({ default: m.LabAppendixView }))
 );
-const AdminReviewModal = lazy(() =>
-  import("./components/common/AdminReviewModal").then((m) => ({ default: m.AdminReviewModal }))
-);
 const PipVideosView = lazy(() =>
   import("./components/slides/PipVideosView").then((m) => ({ default: m.PipVideosView }))
 );
 const BoardsGalleryView = lazy(() =>
   import("./components/boards/BoardsGalleryView").then((m) => ({ default: m.BoardsGalleryView }))
+);
+
+// Lazy-loaded dialogs & modals (0 KB downloaded until explicitly opened)
+const PortalModal = lazy(() =>
+  import("./components/common/PortalModal").then((m) => ({ default: m.PortalModal }))
+);
+const GlobalSearchModal = lazy(() =>
+  import("./components/common/GlobalSearchModal").then((m) => ({ default: m.GlobalSearchModal }))
+);
+const OfflineManagerModal = lazy(() =>
+  import("./components/common/OfflineManagerModal").then((m) => ({ default: m.OfflineManagerModal }))
+);
+const AuthModal = lazy(() =>
+  import("./components/common/AuthModal").then((m) => ({ default: m.AuthModal }))
+);
+const AskAiModal = lazy(() =>
+  import("./components/common/AskAiModal").then((m) => ({ default: m.AskAiModal }))
+);
+const ReportIssueModal = lazy(() =>
+  import("./components/common/ReportIssueModal").then((m) => ({ default: m.ReportIssueModal }))
+);
+const RequestSubjectModal = lazy(() =>
+  import("./components/common/RequestSubjectModal").then((m) => ({ default: m.RequestSubjectModal }))
+);
+const BookmarkLabelModal = lazy(() =>
+  import("./components/common/BookmarkLabelModal").then((m) => ({ default: m.BookmarkLabelModal }))
+);
+const ShortcutsCheatsheetModal = lazy(() =>
+  import("./components/common/ShortcutsCheatsheetModal").then((m) => ({ default: m.ShortcutsCheatsheetModal }))
+);
+const PwaInstallGuideModal = lazy(() =>
+  import("./components/common/PwaInstallGuideModal").then((m) => ({ default: m.PwaInstallGuideModal }))
+);
+const VideoAppreciationModal = lazy(() =>
+  import("./components/slides/VideoAppreciationModal").then((m) => ({ default: m.VideoAppreciationModal }))
+);
+const AdminReviewModal = lazy(() =>
+  import("./components/common/AdminReviewModal").then((m) => ({ default: m.AdminReviewModal }))
 );
 
 export const App: React.FC = () => {
@@ -186,9 +229,14 @@ export const App: React.FC = () => {
   const answerStreakRef = useRef<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // الحساب الاختياري والمزامنة السحابية عبر Supabase
+  // الحساب الاختياري والمزامنة السحابية عبر Supabase (كسول للضيوف لتوفير 227 KB عند الإقلاع)
   const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authResolved, setAuthResolved] = useState<boolean>(() => !supabase);
+  const [authResolved, setAuthResolved] = useState<boolean>(
+    () => !isSupabaseConfigured || !hasStoredSupabaseSession()
+  );
+  const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState<boolean>(false);
+  const authListenerBoundRef = useRef<boolean>(false);
+  const authUnsubRef = useRef<(() => void) | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const h = window.location.hash.toLowerCase();
@@ -347,40 +395,61 @@ export const App: React.FC = () => {
     });
   }, [authResolved, authUser, currentSubjectCode, activeView]);
 
-  // تهيئة جلسة Supabase Auth الاختيارية والاستماع لتغيّرات الدخول والخروج
+  // تهيئة جلسة Supabase Auth كسولياً فقط عند وجود جلسة محفوظة أو فتح نافذة الحساب
   useEffect(() => {
-    if (!supabase) {
+    if (!isSupabaseConfigured) {
       setAuthResolved(true);
       return;
     }
+    if (authListenerBoundRef.current) return;
+    if (!hasStoredSupabaseSession() && !isAuthModalOpen) {
+      setAuthResolved(true);
+      return;
+    }
+    authListenerBoundRef.current = true;
     let active = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        const u = data.session?.user ?? null;
-        syncAnalyticsAuthSession(u?.id ?? null, data.session?.access_token ?? "");
-        setAuthUser(u);
-      })
-      .catch(() => null)
-      .finally(() => {
-        if (active) setAuthResolved(true);
-      });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const u = session?.user ?? null;
-      syncAnalyticsAuthSession(u?.id ?? null, session?.access_token ?? "");
-      setAuthUser(u);
-      if (!u) {
-        lastPulledUserRef.current = null;
-        setCloudSyncSummary(null);
-        setCloudSyncStatus("idle");
+    void getSupabaseClient().then((client) => {
+      if (!active || !client) {
+        if (active) setAuthResolved(true);
+        return;
       }
+      client.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!active) return;
+          const u = data.session?.user ?? null;
+          syncAnalyticsAuthSession(u?.id ?? null, data.session?.access_token ?? "");
+          setAuthUser(u);
+        })
+        .catch(() => null)
+        .finally(() => {
+          if (active) setAuthResolved(true);
+        });
+
+      const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+        const u = session?.user ?? null;
+        syncAnalyticsAuthSession(u?.id ?? null, session?.access_token ?? "");
+        setAuthUser(u);
+        if (!u) {
+          lastPulledUserRef.current = null;
+          setCloudSyncSummary(null);
+          setCloudSyncStatus("idle");
+        }
+      });
+      authUnsubRef.current = () => sub.subscription.unsubscribe();
     });
 
     return () => {
       active = false;
-      sub.subscription.unsubscribe();
+    };
+  }, [isAuthModalOpen]);
+
+  useEffect(() => {
+    return () => {
+      authUnsubRef.current?.();
+      authUnsubRef.current = null;
+      authListenerBoundRef.current = false;
     };
   }, []);
 
@@ -1801,36 +1870,45 @@ export const App: React.FC = () => {
         onOpenAuth={() => setIsAuthModalOpen(true)}
         isAdminDevice={isAdminDevice}
         onOpenAdmin={() => setIsAdminReviewOpen(true)}
+        onSettingsOpenChange={setIsSettingsPanelOpen}
       />
 
       {/* إما صفحة البوابة الرئيسية الكاملة (#hub) أو التخطيط الكانوني للمقرر (.layout) */}
       {isFullHubPage ? (
-        <PortalModal
-          isOpen={true}
-          layout="page"
-          onClose={() => closeFullHubPage()}
-          subjects={subjects}
-          currentSubjectCode={currentSubjectCode}
-          onSelectSubject={(code) => {
-            setCurrentSubjectCode(code);
-            closeFullHubPage(code);
-          }}
-          onContinueVideo={(code) => {
-            setCurrentSubjectCode(code);
-            setActiveView("videos");
-            closeFullHubPage(code);
-          }}
-          onRequestSubject={() => setIsRequestSubjectOpen(true)}
-          onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
-          mode={mode}
-          onChangeMode={setMode}
-          theme={theme}
-          onChangeTheme={setTheme}
-          user={authUser}
-          syncStatus={cloudSyncStatus}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          onToast={showToast}
-        />
+        <Suspense
+          fallback={
+            <div className="pending-box" style={{ margin: "60px auto", maxWidth: 520 }}>
+              <div className="pb-t">جارٍ فتح البوابة الرئيسية...</div>
+            </div>
+          }
+        >
+          <PortalModal
+            isOpen={true}
+            layout="page"
+            onClose={() => closeFullHubPage()}
+            subjects={subjects}
+            currentSubjectCode={currentSubjectCode}
+            onSelectSubject={(code) => {
+              setCurrentSubjectCode(code);
+              closeFullHubPage(code);
+            }}
+            onContinueVideo={(code) => {
+              setCurrentSubjectCode(code);
+              setActiveView("videos");
+              closeFullHubPage(code);
+            }}
+            onRequestSubject={() => setIsRequestSubjectOpen(true)}
+            onOpenOfflineModal={() => setIsOfflineModalOpen(true)}
+            mode={mode}
+            onChangeMode={setMode}
+            theme={theme}
+            onChangeTheme={setTheme}
+            user={authUser}
+            syncStatus={cloudSyncStatus}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onToast={showToast}
+          />
+        </Suspense>
       ) : (
       <div className="layout">
         {/* السايدبار المكتبي (.side) */}
@@ -2336,115 +2414,151 @@ export const App: React.FC = () => {
       )}
 
       {/* نافذة تخصيص تسميات ألوان العلامات */}
-      <BookmarkLabelModal
-        isOpen={isBmModalOpen}
-        onClose={() => setIsBmModalOpen(false)}
-        labels={bmLabels}
-        onSave={handleSaveBmLabels}
-      />
+      {isBmModalOpen && (
+        <Suspense fallback={null}>
+          <BookmarkLabelModal
+            isOpen={isBmModalOpen}
+            onClose={() => setIsBmModalOpen(false)}
+            labels={bmLabels}
+            onSave={handleSaveBmLabels}
+          />
+        </Suspense>
+      )}
 
       {/* باحث ومستكشف المحتوى الشامل في كافة الأقسام (Ctrl+K) */}
-      <GlobalSearchModal
-        isOpen={isGlobalSearchOpen}
-        onClose={() => setIsGlobalSearchOpen(false)}
-        bundle={bundle}
-        onJumpToSlide={handleJumpToSlide}
-        onJumpToQuestion={handleJumpToQuestion}
-        onJumpToTable={handleJumpToTable}
-        onJumpToSummaryPart={handleJumpToSummaryPart}
-        onJumpToDefinition={handleJumpToDefinition}
-        onJumpToEmergency={handleJumpToEmergency}
-        onJumpToGlossary={handleJumpToGlossary}
-        onJumpToPattern={handleJumpToPattern}
-      />
+      {isGlobalSearchOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            isOpen={isGlobalSearchOpen}
+            onClose={() => setIsGlobalSearchOpen(false)}
+            bundle={bundle}
+            onJumpToSlide={handleJumpToSlide}
+            onJumpToQuestion={handleJumpToQuestion}
+            onJumpToTable={handleJumpToTable}
+            onJumpToSummaryPart={handleJumpToSummaryPart}
+            onJumpToDefinition={handleJumpToDefinition}
+            onJumpToEmergency={handleJumpToEmergency}
+            onJumpToGlossary={handleJumpToGlossary}
+            onJumpToPattern={handleJumpToPattern}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة دليل اختصارات لوحة المفاتيح والتحكم السريع */}
-      <ShortcutsCheatsheetModal
-        isOpen={isShortcutsOpen}
-        onClose={() => setIsShortcutsOpen(false)}
-      />
+      {isShortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutsCheatsheetModal
+            isOpen={isShortcutsOpen}
+            onClose={() => setIsShortcutsOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* مدير ومحمل الحزمة الأوفلاين المقاوم للشبكات */}
-      <OfflineManagerModal
-        isOpen={isOfflineModalOpen}
-        onClose={() => setIsOfflineModalOpen(false)}
-        currentSubjectCode={currentSubjectCode}
-        bundle={bundle}
-      />
+      {isOfflineModalOpen && (
+        <Suspense fallback={null}>
+          <OfflineManagerModal
+            isOpen={isOfflineModalOpen}
+            onClose={() => setIsOfflineModalOpen(false)}
+            currentSubjectCode={currentSubjectCode}
+            bundle={bundle}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة التبديل السريعة العائمة بين المقررات (مع زر فتح البوابة كاملة #hub) */}
-      <PortalModal
-        isOpen={isPortalOpen}
-        layout="modal"
-        onClose={() => setIsPortalOpen(false)}
-        onOpenFullHub={openFullHubPage}
-        subjects={subjects}
-        currentSubjectCode={currentSubjectCode}
-        onSelectSubject={(code) => {
-          setCurrentSubjectCode(code);
-          setIsFullHubPage(false);
-        }}
-        onRequestSubject={() => setIsRequestSubjectOpen(true)}
-        user={authUser}
-        syncStatus={cloudSyncStatus}
-        onOpenAuth={() => setIsAuthModalOpen(true)}
-        onToast={showToast}
-      />
+      {isPortalOpen && (
+        <Suspense fallback={null}>
+          <PortalModal
+            isOpen={isPortalOpen}
+            layout="modal"
+            onClose={() => setIsPortalOpen(false)}
+            onOpenFullHub={openFullHubPage}
+            subjects={subjects}
+            currentSubjectCode={currentSubjectCode}
+            onSelectSubject={(code) => {
+              setCurrentSubjectCode(code);
+              setIsFullHubPage(false);
+            }}
+            onRequestSubject={() => setIsRequestSubjectOpen(true)}
+            user={authUser}
+            syncStatus={cloudSyncStatus}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة تسجيل الدخول والحساب والمزامنة السحابية الاختيارية */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => {
-          setIsAuthModalOpen(false);
-          const h = window.location.hash.toLowerCase();
-          if (h === "#login" || h === "#account") {
-            try {
-              history.replaceState(null, "", window.location.pathname);
-            } catch {}
-          }
-        }}
-        user={authUser}
-        syncStatus={cloudSyncStatus}
-        syncSummary={cloudSyncSummary}
-        isOnline={isOnline}
-        onManualSync={async () => {
-          if (!authUser) return;
-          await performCloudPullAndMerge(authUser);
-        }}
-        onUserUpdated={(u) => {
-          setAuthUser(u);
-          if (u) {
-            lastPulledUserRef.current = null;
-          }
-        }}
-        onSuccessToast={showToast}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => {
+              setIsAuthModalOpen(false);
+              const h = window.location.hash.toLowerCase();
+              if (h === "#login" || h === "#account") {
+                try {
+                  history.replaceState(null, "", window.location.pathname);
+                } catch {}
+              }
+            }}
+            user={authUser}
+            syncStatus={cloudSyncStatus}
+            syncSummary={cloudSyncSummary}
+            isOnline={isOnline}
+            onManualSync={async () => {
+              if (!authUser) return;
+              await performCloudPullAndMerge(authUser);
+            }}
+            onUserUpdated={(u) => {
+              setAuthUser(u);
+              if (u) {
+                lastPulledUserRef.current = null;
+              }
+            }}
+            onSuccessToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة «اسأل AI» ونسخ البرومبت الموحّد بمعلومات المادة ومحتوى الشريحة المطوي */}
-      <AskAiModal
-        isOpen={Boolean(askAiContext)}
-        onClose={() => setAskAiContext(null)}
-        subject={currentSubjectMeta}
-        context={askAiContext}
-        onToast={showToast}
-      />
+      {Boolean(askAiContext) && (
+        <Suspense fallback={null}>
+          <AskAiModal
+            isOpen={Boolean(askAiContext)}
+            onClose={() => setAskAiContext(null)}
+            subject={currentSubjectMeta}
+            context={askAiContext}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة الإبلاغ عن خطأ في الترجمة أو الشرح أو الأسئلة */}
-      <ReportIssueModal
-        isOpen={Boolean(reportContext)}
-        onClose={() => setReportContext(null)}
-        context={reportContext}
-        onSuccessToast={showToast}
-      />
+      {Boolean(reportContext) && (
+        <Suspense fallback={null}>
+          <ReportIssueModal
+            isOpen={Boolean(reportContext)}
+            onClose={() => setReportContext(null)}
+            context={reportContext}
+            onSuccessToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة طلب إضافة مادة جديدة أو محتوى عبر رابط تيليجرام */}
-      <RequestSubjectModal
-        isOpen={isRequestSubjectOpen}
-        onClose={() => setIsRequestSubjectOpen(false)}
-        subjects={subjects}
-        currentSubjectCode={currentSubjectCode}
-        onSuccessToast={showToast}
-      />
+      {isRequestSubjectOpen && (
+        <Suspense fallback={null}>
+          <RequestSubjectModal
+            isOpen={isRequestSubjectOpen}
+            onClose={() => setIsRequestSubjectOpen(false)}
+            subjects={subjects}
+            currentSubjectCode={currentSubjectCode}
+            onSuccessToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* لوحة المراجعة والموافقة السرية للمشرف (تُحمّل عند الطلب فقط) */}
       {isAdminReviewOpen && (
@@ -2468,9 +2582,9 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
-      {/* بانر تثبيت تطبيق المنصة (PWA) عند أول فتح */}
+      {/* بانر تثبيت تطبيق المنصة (PWA) — يختفي تلقائياً أثناء فتح لوحة الإعدادات */}
       <PwaInstallBanner
-        isOpen={showFirstOpenBanner}
+        isOpen={showFirstOpenBanner && !isSettingsPanelOpen}
         onInstall={promptPwaInstall}
         onDismiss={dismissPwaBanner}
         onOpenGuide={openGuideModal}
@@ -2479,22 +2593,30 @@ export const App: React.FC = () => {
       />
 
       {/* نافذة الشكر الخاصة لمن شاهد >= 80% من شروحات المادة بمشاهدة حقيقية */}
-      <VideoAppreciationModal
-        isOpen={Boolean(appreciationPrompt)}
-        subjectName={appreciationPrompt?.subjectName || ""}
-        summary={appreciationPrompt?.summary || null}
-        onClose={() => setAppreciationPrompt(null)}
-      />
+      {Boolean(appreciationPrompt) && (
+        <Suspense fallback={null}>
+          <VideoAppreciationModal
+            isOpen={Boolean(appreciationPrompt)}
+            subjectName={appreciationPrompt?.subjectName || ""}
+            summary={appreciationPrompt?.summary || null}
+            onClose={() => setAppreciationPrompt(null)}
+          />
+        </Suspense>
+      )}
 
       {/* نافذة دليل تثبيت تطبيق المنصة (PWA) للابتوب والجوال */}
-      <PwaInstallGuideModal
-        isOpen={showGuideModal}
-        onClose={closeGuideModal}
-        isDesktop={isDesktop}
-        isIos={isIos}
-        hasNativePrompt={hasNativePrompt}
-        onPromptNative={promptPwaInstall}
-      />
+      {showGuideModal && (
+        <Suspense fallback={null}>
+          <PwaInstallGuideModal
+            isOpen={showGuideModal}
+            onClose={closeGuideModal}
+            isDesktop={isDesktop}
+            isIos={isIos}
+            hasNativePrompt={hasNativePrompt}
+            onPromptNative={promptPwaInstall}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -361,11 +361,46 @@ export interface ParsedLocationState {
   qId?: string;
 }
 
+const VALID_ACTIVE_VIEWS: ReadonlySet<ActiveView> = new Set<ActiveView>([
+  "slides",
+  "summary",
+  "emergency",
+  "tables",
+  "questions",
+  "interactive",
+  "explorer",
+  "exam",
+  "definitions",
+  "glossary",
+  "patterns",
+  "lab",
+  "videos",
+  "boards"
+]);
+
+const VIEW_ALIASES: Record<string, ActiveView> = {
+  allbank: "questions",
+  qbank: "questions",
+  models: "questions",
+  bank: "questions",
+  defs: "definitions",
+  def: "definitions",
+  video: "videos",
+  board: "boards"
+};
+
+function normalizeViewParam(raw?: string | null): ActiveView | undefined {
+  if (!raw) return undefined;
+  const key = raw.trim().toLowerCase();
+  if (VALID_ACTIVE_VIEWS.has(key as ActiveView)) return key as ActiveView;
+  return VIEW_ALIASES[key];
+}
+
 export function parseLocationHash(): ParsedLocationState {
   if (typeof window === "undefined") return {};
   const searchParams = new URLSearchParams(window.location.search || "");
   const querySubject = (searchParams.get("subject") || searchParams.get("s") || "").trim().toLowerCase() || undefined;
-  const queryView = (searchParams.get("view") as ActiveView | null) || undefined;
+  const queryView = normalizeViewParam(searchParams.get("view"));
   const queryLec = searchParams.get("lec") || undefined;
   const queryModel = searchParams.get("model") || undefined;
   const queryRef = searchParams.get("ref") || undefined;
@@ -410,14 +445,14 @@ export function parseLocationHash(): ParsedLocationState {
   if (hash.includes("=") || hash.includes("&")) {
     const params = new URLSearchParams(hash);
     const subject = (params.get("subject") || params.get("s") || "").trim().toLowerCase() || querySubject;
-    const view = (params.get("view") as ActiveView | null) || queryView;
+    const view = normalizeViewParam(params.get("view")) || queryView;
     const lec = params.get("lec") || queryLec;
     const model = params.get("model") || queryModel;
     const ref = params.get("ref") || queryRef;
     const qId = params.get("q") || params.get("qId") || queryQId;
     return {
       subject,
-      view: view || undefined,
+      view,
       lec,
       model,
       ref,
@@ -425,25 +460,10 @@ export function parseLocationHash(): ParsedLocationState {
     };
   }
 
-  // حالة اسم قسم مباشر: #slides, #tables, #summary, #questions, إلخ
-  const validViews: ActiveView[] = [
-    "slides",
-    "summary",
-    "emergency",
-    "tables",
-    "questions",
-    "interactive",
-    "explorer",
-    "exam",
-    "definitions",
-    "glossary",
-    "patterns",
-    "lab",
-    "videos",
-    "boards"
-  ];
-  if (validViews.includes(hash as ActiveView)) {
-    return { subject: querySubject, view: hash as ActiveView };
+  // حالة اسم قسم مباشر: #slides, #tables, #summary, #questions, أو اختصاراته
+  const directView = normalizeViewParam(hash);
+  if (directView) {
+    return { subject: querySubject, view: directView };
   }
 
   return {

@@ -31,11 +31,11 @@ import {
 } from "../../lib/videoDownloadCache";
 import {
   createVideoProgressTracker,
+  getCachedAnalyticsAuthUserId,
   getVideoResumePosition,
   type VideoProgressTracker,
 } from "../../lib/analyticsService";
 import { notifyVideoMilestoneCheck } from "../../lib/videoAppreciation";
-import { supabase } from "../../lib/supabase";
 
 interface VideoExplainerModalProps {
   isOpen: boolean;
@@ -196,13 +196,7 @@ export const VideoExplainerModal: React.FC<VideoExplainerModalProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!supabase) return;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        authUserIdRef.current = data.session?.user?.id ?? null;
-      })
-      .catch(() => {});
+    authUserIdRef.current = getCachedAnalyticsAuthUserId();
   }, [isOpen]);
 
   const [captionsOn, setCaptionsOn] = useState<boolean>(() => {

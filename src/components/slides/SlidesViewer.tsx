@@ -5,13 +5,18 @@
 // Quick Page Jumper · Resume Reading · Progressive Load-More · Zero Emojis
 // ==============================================================================
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { LightboxModal } from "./LightboxModal";
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from "react";
 import { PipVideoBadge } from "./PipVideoBadge";
 import { TravelingSlidePip } from "./TravelingSlidePip";
-import { VideoExplainerModal } from "./VideoExplainerModal";
 import { TranslatableSlideImage } from "./TranslatableSlideImage";
 import { SlideTranslationModeBar } from "./SlideTranslationModeBar";
+
+const LightboxModal = lazy(() =>
+  import("./LightboxModal").then((m) => ({ default: m.LightboxModal }))
+);
+const VideoExplainerModal = lazy(() =>
+  import("./VideoExplainerModal").then((m) => ({ default: m.VideoExplainerModal }))
+);
 import { Icons } from "../icons/SvgIcons";
 import { LectureSourceBar } from "../common/LectureSourceBar";
 import { resolveSlideReference, jumpDirectlyToSlide } from "../../lib/scrollRestoration";
@@ -1499,35 +1504,39 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         </div>
       )}
 
-      {/* نافذة اللايت بوكس المكبرة */}
-      <LightboxModal
-        isOpen={lightboxOpen}
-        slides={currentSlides}
-        currentIndex={currentSlideIndex}
-        onClose={handleCloseLightbox}
-        onNavigate={(idx) => {
-          setCurrentSlideIndex(idx);
-          if (currentSlides[idx]) rememberLastPage(currentSlides[idx].ref);
-        }}
-        isBookMode={isBookMode}
-        paperFilter={paperFilter}
-        onChangePaperFilter={handlePaperFilterChange}
-        arabicOnly={arabicOnly}
-        isArabicSlide={isArabicSlideItem}
-        slideImageMode={slideImageMode}
-        onChangeSlideImageMode={handleSlideImageModeChange}
-        smartTrigger={effectiveSmartTrigger}
-        onChangeSmartTrigger={handleSmartTriggerChange}
-        canTranslateSlide={canTranslateSlideItem}
-        subjectGlossary={glossary}
-        isSlideFlipped={(ref) => Boolean(flippedSlides[ref])}
-        onToggleSlideFlip={toggleSlideImageFlip}
-        getSlideVideo={(slide) => getSlideVideoEntry(videoManifest, subjectCode, slide.ref)}
-        onOpenSlideVideo={(slide, video) => {
-          handleCloseLightbox();
-          handleOpenSlideVideo(slide, video);
-        }}
-      />
+      {/* نافذة اللايت بوكس المكبرة (تُحمّل عند الطلب فقط) */}
+      {lightboxOpen && (
+        <Suspense fallback={null}>
+          <LightboxModal
+            isOpen={lightboxOpen}
+            slides={currentSlides}
+            currentIndex={currentSlideIndex}
+            onClose={handleCloseLightbox}
+            onNavigate={(idx) => {
+              setCurrentSlideIndex(idx);
+              if (currentSlides[idx]) rememberLastPage(currentSlides[idx].ref);
+            }}
+            isBookMode={isBookMode}
+            paperFilter={paperFilter}
+            onChangePaperFilter={handlePaperFilterChange}
+            arabicOnly={arabicOnly}
+            isArabicSlide={isArabicSlideItem}
+            slideImageMode={slideImageMode}
+            onChangeSlideImageMode={handleSlideImageModeChange}
+            smartTrigger={effectiveSmartTrigger}
+            onChangeSmartTrigger={handleSmartTriggerChange}
+            canTranslateSlide={canTranslateSlideItem}
+            subjectGlossary={glossary}
+            isSlideFlipped={(ref) => Boolean(flippedSlides[ref])}
+            onToggleSlideFlip={toggleSlideImageFlip}
+            getSlideVideo={(slide) => getSlideVideoEntry(videoManifest, subjectCode, slide.ref)}
+            onOpenSlideVideo={(slide, video) => {
+              handleCloseLightbox();
+              handleOpenSlideVideo(slide, video);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* شخصية Pip الحية الواحدة التي تبدأ حرة في الترويسة وتطير وتتنقل بين محطات السلايدات */}
       <TravelingSlidePip
@@ -1548,16 +1557,20 @@ export const SlidesViewer: React.FC<SlidesViewerProps> = ({
         layoutVersion={`${subjectCode}:${activeLectureId}:${visibleLimit}:${seenFilter}:${slideSearchQuery}:${Boolean(videoManifest)}`}
       />
 
-      {/* مشغّل فيديو الشرح العمودي + الترجمة التفاعلية الاختيارية */}
-      <VideoExplainerModal
-        isOpen={Boolean(activeVideoModal)}
-        video={activeVideoModal?.video ?? null}
-        slideRef={activeVideoModal?.slideRef ?? ""}
-        slideTitle={activeVideoModal?.slideTitle}
-        manifest={videoManifest}
-        subjectCode={subjectCode}
-        onClose={handleCloseSlideVideo}
-      />
+      {/* مشغّل فيديو الشرح العمودي + الترجمة التفاعلية الاختيارية (يُحمّل عند فتح الفيديو فقط) */}
+      {Boolean(activeVideoModal) && (
+        <Suspense fallback={null}>
+          <VideoExplainerModal
+            isOpen={Boolean(activeVideoModal)}
+            video={activeVideoModal?.video ?? null}
+            slideRef={activeVideoModal?.slideRef ?? ""}
+            slideTitle={activeVideoModal?.slideTitle}
+            manifest={videoManifest}
+            subjectCode={subjectCode}
+            onClose={handleCloseSlideVideo}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

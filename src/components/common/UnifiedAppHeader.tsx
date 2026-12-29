@@ -85,6 +85,7 @@ interface UnifiedAppHeaderProps {
   onOpenAuth?: () => void;
   isAdminDevice?: boolean;
   onOpenAdmin?: () => void;
+  onSettingsOpenChange?: (open: boolean) => void;
 }
 
 export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
@@ -139,10 +140,15 @@ export const UnifiedAppHeader: React.FC<UnifiedAppHeaderProps> = ({
   syncStatus = "idle",
   onOpenAuth,
   isAdminDevice = false,
-  onOpenAdmin
+  onOpenAdmin,
+  onSettingsOpenChange
 }) => {
   const [isHidden, setIsHidden] = useState(false);
   const [isSetOpen, setIsSetOpen] = useState(false);
+
+  useEffect(() => {
+    onSettingsOpenChange?.(isSetOpen);
+  }, [isSetOpen, onSettingsOpenChange]);
   const [openSettingGroup, setOpenSettingGroup] = useState<string | null>(null);
   const [isSliderPeeking, setIsSliderPeeking] = useState(false);
   const [pipPrefs] = usePipPrefs();

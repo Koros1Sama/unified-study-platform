@@ -27,7 +27,19 @@ export const APP_DATA_VERSION = 21;
 const SYNC_KEY_PREFIX = "unified_sync_";
 const BUNDLE_VERSION_KEY = "unified_bundle_version_";
 const CUSTOM_SUBJECTS_KEY = "unified_custom_subjects";
+const MAX_RAM_BUNDLES = 4;
 let subjectsCache: SubjectMeta[] = [];
+let subjectsInFlight: Promise<SubjectMeta[]> | null = null;
+const bundleRamCache = new Map<string, { version: number; bundle: SubjectBundle }>();
+
+function cacheBundleInRam(code: string, version: number, bundle: SubjectBundle): void {
+  if (bundleRamCache.has(code)) bundleRamCache.delete(code);
+  bundleRamCache.set(code, { version, bundle });
+  if (bundleRamCache.size > MAX_RAM_BUNDLES) {
+    const oldest = bundleRamCache.keys().next().value;
+    if (oldest) bundleRamCache.delete(oldest);
+  }
+}
 
 const BASE_URL = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "") + "/";
 const SLIDES_CDN_URL = String(import.meta.env.VITE_SLIDES_CDN_URL || "").trim().replace(/\/+$/, "");
@@ -446,32 +458,43 @@ async function toggleProgressListItem(
 
 export const DataService = {
   async getSubjects(): Promise<SubjectMeta[]> {
-    try {
-      const res = await fetch(resolveDataPath(`data/subjects.json?v=${APP_DATA_VERSION}`), {
-        cache: "no-cache"
-      });
-      if (res.ok && isJsonResponse(res)) {
-        const fetched: SubjectMeta[] = await res.json();
-        const merged = mergeWithCustomSubjects(fetched);
+    if (subjectsCache.length > 0) return subjectsCache;
+    if (subjectsInFlight) return subjectsInFlight;
+
+    subjectsInFlight = (async () => {
+      try {
+        const res = await fetch(resolveDataPath(`data/subjects.json?v=${APP_DATA_VERSION}`), {
+          cache: "no-cache"
+        });
+        if (res.ok && isJsonResponse(res)) {
+          const fetched: SubjectMeta[] = await res.json();
+          const merged = mergeWithCustomSubjects(fetched);
+          subjectsCache = merged;
+          void db.subjects.bulkPut(merged).catch(() => {});
+          return merged;
+        }
+      } catch (err) {
+        console.warn("Could not fetch subjects.json, using cached manifest", err);
+      }
+
+      const cached = await db.subjects.toArray();
+      if (cached.length > 0) {
+        const merged = mergeWithCustomSubjects(cached);
         subjectsCache = merged;
-        await db.subjects.bulkPut(merged);
         return merged;
       }
-    } catch (err) {
-      console.warn("Could not fetch subjects.json, using cached manifest", err);
-    }
 
-    const cached = await db.subjects.toArray();
-    if (cached.length > 0) {
-      const merged = mergeWithCustomSubjects(cached);
-      subjectsCache = merged;
-      return merged;
-    }
+      const fallback = mergeWithCustomSubjects(DEFAULT_SUBJECTS);
+      subjectsCache = fallback;
+      void db.subjects.bulkPut(fallback).catch(() => {});
+      return fallback;
+    })();
 
-    const fallback = mergeWithCustomSubjects(DEFAULT_SUBJECTS);
-    subjectsCache = fallback;
-    await db.subjects.bulkPut(fallback);
-    return fallback;
+    try {
+      return await subjectsInFlight;
+    } finally {
+      subjectsInFlight = null;
+    }
   },
 
   async saveCustomSubject(subject: SubjectMeta): Promise<SubjectMeta[]> {
@@ -487,6 +510,18 @@ export const DataService = {
     code: string,
     onDeltaSynced?: (updatedCount: number) => void
   ): Promise<SubjectBundle> {
+    if (subjectsCache.length === 0) {
+      await this.getSubjects();
+    }
+    const expectedVersion =
+      subjectsCache.find((s) => s.code === code)?.bundle_version || 8;
+
+    // Instant 0ms return when switching back to a recently visited subject in the same session
+    const ramHit = bundleRamCache.get(code);
+    if (ramHit && ramHit.version === expectedVersion) {
+      return ramHit.bundle;
+    }
+
     const [cachedLectures, cachedQuestions, cachedModels, cachedModules] = await Promise.all([
       db.lectures.where("subject_code").equals(code).sortBy("sort_order"),
       db.questions.where("subject_code").equals(code).toArray(),
@@ -495,12 +530,6 @@ export const DataService = {
     ]);
 
     const modules = extractModulesFromRecords(cachedModules);
-
-    if (subjectsCache.length === 0) {
-      await this.getSubjects();
-    }
-    const expectedVersion =
-      subjectsCache.find((s) => s.code === code)?.bundle_version || 8;
     const cachedVersion = Number(localStorage.getItem(`${BUNDLE_VERSION_KEY}${code}`) || 0);
     const hasCachedContent = cachedLectures.length > 0 || cachedQuestions.length > 0;
 
@@ -523,11 +552,14 @@ export const DataService = {
 
         this.syncDeltaFromSupabase(code)
           .then((count) => {
-            if (count > 0 && onDeltaSynced) onDeltaSynced(count);
+            if (count > 0) {
+              bundleRamCache.delete(code);
+              if (onDeltaSynced) onDeltaSynced(count);
+            }
           })
           .catch((e) => console.debug("Delta sync skipped:", e));
 
-        return {
+        const assembled: SubjectBundle = {
           meta: subjectRec || fallbackSubjectMeta(code),
           lectures: cachedLectures,
           slides: sortedSlides,
@@ -535,6 +567,8 @@ export const DataService = {
           question_models: sortedModels,
           questions: sortedQuestions
         };
+        cacheBundleInRam(code, expectedVersion, assembled);
+        return assembled;
       }
     }
 
@@ -544,11 +578,18 @@ export const DataService = {
       });
       if (res.ok && isJsonResponse(res)) {
         const bundle: SubjectBundle = await res.json();
-        await this.persistBundleToIndexedDB(bundle);
-        localStorage.setItem(
-          `${BUNDLE_VERSION_KEY}${code}`,
-          String(bundle.meta?.bundle_version || expectedVersion)
-        );
+        const ver = bundle.meta?.bundle_version || expectedVersion;
+        cacheBundleInRam(code, ver, bundle);
+        // Render immediately without stalling on thousands of IndexedDB writes; mark version only after commit succeeds
+        void this.persistBundleToIndexedDB(bundle)
+          .then(() => {
+            try {
+              localStorage.setItem(`${BUNDLE_VERSION_KEY}${code}`, String(ver));
+            } catch {
+              // ignore storage quota errors
+            }
+          })
+          .catch((e) => console.warn(`Background IDB persist failed for ${code}:`, e));
         return bundle;
       }
     } catch (err) {
